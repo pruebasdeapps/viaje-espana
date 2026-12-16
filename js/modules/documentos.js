@@ -401,7 +401,7 @@ function renderReservas() {
   if (tipoFilter && !tipoCounts.has(tipoFilter)) {
     if (tipoFilter !== 'Entrada') tipoFilter = '';
   }
-  if (tipoCounts.size > 1 || tipoFilter) {
+  if (false && (tipoCounts.size > 1 || tipoFilter)) {
     fragment.append(
       chips(
         [{ value: '', label: 'Todo', count: all.length }, ...TIPOS.filter((t) => tipoCounts.has(t) || t === tipoFilter).map((t) => ({ value: t, label: t, count: tipoCounts.get(t) || 0 }))],

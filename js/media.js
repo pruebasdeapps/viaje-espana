@@ -1,7 +1,7 @@
 // Fotos de recibos: compresión, subida a Supabase Storage y cola sin conexión.
 import { uploadFile, downloadFile, removeFile } from './storage.js';
 import { putFile, getFile, deleteFile } from './db.js';
-import { h } from './ui.js';
+import { h, toast } from './ui.js';
 
 const BUCKET = 'entradas';
 const QUEUE_KEY = 'viaje.uploadQueue';
@@ -49,12 +49,15 @@ function pickFromCamera() {
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
-    } catch (_) {
+    } catch (e) {
+      const why = e && e.name === 'NotAllowedError' ? 'Permiso de cámara denegado: actívalo en los ajustes del navegador para esta app.' : 'No se pudo abrir la cámara (' + ((e && e.name) || 'error') + ').';
+      toast(why, 'error');
       return resolve(await systemCamera());
     }
     const video = h('video', { autoplay: '', playsinline: '', muted: '' });
     video.muted = true;
     video.srcObject = stream;
+    video.play && video.play().catch(() => {});
     const stop = () => stream.getTracks().forEach((t) => t.stop());
     const close = (f) => {
       stop();
@@ -76,6 +79,9 @@ function pickFromCamera() {
       h('div', { class: 'cam__bar' }, h('button', { class: 'cam__cancel', type: 'button', onClick: () => close(null) }, 'Cancelar'), h('button', { class: 'cam__shoot', type: 'button', 'aria-label': 'Hacer foto', onClick: shoot }), h('span', { class: 'cam__sp' }))
     );
     document.body.append(wrap);
+    setTimeout(() => {
+      if (wrap.isConnected && !video.videoWidth) toast('La cámara no responde. Pulsa Cancelar y prueba «Elegir de la galería».', 'error');
+    }, 4000);
   });
 }
 

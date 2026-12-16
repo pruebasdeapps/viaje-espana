@@ -224,7 +224,7 @@ function renderInner() {
         attachContextMenu(r, () => actionsFor(l), { button: false });
         return r;
       });
-      return h('div', {}, h('div', { class: 'day-title' }, ciudad + ' · ' + rows.length), list(...rows));
+      return h('div', {}, list(...rows));
     });
 
     fragment.append(section(pais, h('div', { class: 'stack' }, ...cityBlocks)));

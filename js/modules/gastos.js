@@ -329,8 +329,7 @@ function expenseForm(item = {}) {
         h(
           'div',
           { class: 'receipt__btns' },
-          h('button', { class: 'btn btn--small', type: 'button', onClick: () => addPhoto(true) }, icon('camara', { size: 17, strokeWidth: 2 }), 'Hacer foto'),
-          h('button', { class: 'btn btn--small', type: 'button', onClick: () => addPhoto(false) }, icon('importar', { size: 17, strokeWidth: 2 }), 'Elegir de la galería')
+          h('button', { class: 'btn btn--small', type: 'button', onClick: () => addPhoto(false) }, icon('importar', { size: 17, strokeWidth: 2 }), 'Subir foto de la galería')
         )
       );
       return;
@@ -641,8 +640,7 @@ function gastosView(all) {
         'section',
         { class: 'section' },
         h('div', { class: 'section__header section__header--row' }, h('span', {}, dayLabel(fecha)), h('span', { class: 'section__total' }, fmtMoney(dayTotal, baseCurrency()))),
-        list(...gs.map(expenseRow)),
-        penNote(dayTotal)
+        list(...gs.map(expenseRow))
       )
     );
   }
@@ -806,8 +804,7 @@ function resumenView(items) {
               h('div', { class: 'daybars__col', title: fmtDate(f) + ': ' + fmtMoney(v, baseCurrency()) }, h('span', { class: 'daybars__bar', style: { height: Math.max(4, Math.round((v / maxD) * 100)) + '%' } }), h('small', {}, f === 'Sin fecha' ? '—' : String(Number(f.slice(8, 10)))))
             )
           ),
-          h('div', { class: 'muted small', style: { marginTop: '10px' } }, 'Media: ' + fmtMoney(total / dias.length, baseCurrency()) + ' por día'),
-          penNote(total)
+          h('div', { class: 'muted small', style: { marginTop: '10px' } }, 'Media: ' + fmtMoney(total / dias.length, baseCurrency()) + ' por día')
         )
       )
     );

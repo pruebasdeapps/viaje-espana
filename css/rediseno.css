@@ -223,3 +223,56 @@ body {
 .muted, .small, small { color: var(--ink-2); }
 .field__label, .xform__label { color: var(--ink-2); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ===== Formularios: sin cajas incrustadas; campos como píldoras suaves de cristal ===== */
+.field input, .field select, .field textarea {
+  background: rgba(47, 91, 255, 0.06) !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  padding: 9px 12px;
+  color: var(--ink);
+}
+.field input:focus, .field select:focus, .field textarea:focus {
+  background: rgba(47, 91, 255, 0.11) !important;
+  box-shadow: 0 0 0 3px rgba(47, 91, 255, 0.22) !important;
+}
+:root[data-theme="dark"] .field input, :root[data-theme="dark"] .field select, :root[data-theme="dark"] .field textarea { background: rgba(255, 255, 255, 0.09) !important; }
+.field:focus-within { background: transparent; }
+.field input[type="date"], .field input[type="time"] { min-height: 42px; }
+.xform__title, .xform__money input, .xform__money select, .xform__rate, .split__val {
+  background: var(--glass-strong) !important;
+  box-shadow: var(--glass-edge), 0 2px 8px rgba(23, 36, 80, 0.07) !important;
+  border-radius: 16px !important;
+}
+.xform__money input { color: var(--ink); }
+.xform__title:focus, .xform__money input:focus { box-shadow: var(--glass-edge), 0 0 0 3px rgba(47, 91, 255, 0.25) !important; outline: none; }
+
+/* Hojas (formularios) en cristal */
+.sheet {
+  background: rgba(244, 245, 248, 0.9);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  backdrop-filter: saturate(180%) blur(22px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 -10px 40px rgba(16, 24, 40, 0.18);
+}
+:root[data-theme="dark"] .sheet { background: rgba(22, 24, 30, 0.9); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 -10px 40px rgba(0, 0, 0, 0.5); }
+.sheet .list { background: rgba(255, 255, 255, 0.72) !important; }
+:root[data-theme="dark"] .sheet .list { background: rgba(255, 255, 255, 0.07) !important; }
+
+/* Iconos de «Añadir» siempre con fondo */
+.add-item__ic { background: var(--accent-soft); color: var(--accent); }
+.add-item__ic.qa__ic--sea { background: #e6efff; color: #2f5bff; }
+.add-item__ic.qa__ic--teal { background: #dff5f3; color: #0b7d78; }
+.add-item__ic.qa__ic--sun { background: #fff0d6; color: #a85a00; }
+.add-item__ic.qa__ic--coral { background: #ffe8e0; color: #c2410c; }
+.add-item__ic.qa__ic--plum { background: #efe7ff; color: #6d3fd1; }
+.add-item__ic.qa__ic--rose { background: #fde7f1; color: #be185d; }
+.add-item__ic.qa__ic--olive { background: #dff6e8; color: #0b7a4b; }
+.xform__details > summary { background: var(--glass-strong); border-radius: 14px; padding: 0 14px; box-shadow: var(--glass-edge); margin-bottom: 8px; }
+
+/* Simplificación */
+.setup > summary { list-style: none; cursor: pointer; }
+.setup > summary::-webkit-details-marker { display: none; }
+.more-settings > summary { cursor: pointer; list-style: none; min-height: 52px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--accent); background: var(--glass-strong); border-radius: 16px; box-shadow: var(--glass-edge), var(--glass-drop); margin: 8px 0 14px; }
+.more-settings > summary::-webkit-details-marker { display: none; }
+.more-settings[open] > summary { margin-bottom: 4px; }
