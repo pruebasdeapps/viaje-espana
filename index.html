@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Viaje a España</title>
   <meta name="description" content="Planificador de viaje offline: itinerario, gastos, equipaje, lugares y diario." />
-  <meta name="theme-color" content="#0b3d91" />
-  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#fbf8f3" />
+  <meta name="color-scheme" content="light" />
 
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" sizes="192x192" />
@@ -14,7 +14,7 @@
 
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Viaje" />
   <meta name="format-detection" content="telephone=no" />
 
@@ -26,18 +26,12 @@
   <link rel="modulepreload" href="js/icons.js" />
   <link rel="modulepreload" href="js/sync.js" />
   <link rel="modulepreload" href="js/platform.js" />
+  <link rel="modulepreload" href="js/modules/common.js" />
+  <link rel="modulepreload" href="js/modules/hoy.js" />
 
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <link rel="stylesheet" href="css/styles.css" />
-  <script>
-    (function () {
-      try {
-        var s = JSON.parse(localStorage.getItem('viaje.settings.v1') || '{}');
-        if (s.theme === 'dark' || s.theme === 'light') {
-          document.documentElement.setAttribute('data-theme', s.theme);
-        }
-      } catch (e) {}
-    })();
-  </script>
+  <script src="js/theme-boot.js"></script>
 </head>
 <body>
   <div id="app">

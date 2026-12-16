@@ -1,9 +1,11 @@
 import { CONFIG, SYNC_ENABLED } from './config.js';
 import { initStore, subscribe, getDedupeCount } from './store.js';
 import { get as getSetting, subscribe as onSetting } from './settings.js';
-import { initSync, onStatus, currentUser, syncNow, login, signup } from './sync.js';
+import { initSync, onStatus, currentUser, syncNow, login, signup, logout } from './sync.js';
+import { loadMyProfile, myProfile, fetchLoginList, cachedLoginList, claimAdmin, clearProfile, verifyAccessCode } from './profiles.js';
 import { persistStorage } from './db.js';
-import { h, clear, toast, icon, ensurePerson } from './ui.js';
+import { h, clear, toast, icon, ensurePerson, onViewCleanup, runViewCleanup, avatar } from './ui.js';
+import { openSearch } from './modules/buscar.js';
 
 import * as hoy from './modules/hoy.js';
 import * as itinerario from './modules/itinerario.js';
@@ -16,9 +18,16 @@ import * as checklist from './modules/checklist.js';
 import * as notas from './modules/notas.js';
 import * as enlaces from './modules/enlaces.js';
 import * as ajustes from './modules/ajustes.js';
+import * as recordatorios from './modules/recordatorios.js';
+import * as mapa from './modules/mapa.js';
+import { startReminderLoop } from './modules/recordatorios.js';
+import { flushUploads } from './media.js';
+import { maybeStartTour } from './tour.js';
 import { open as openAsistente } from './modules/asistente.js';
+import { autoSaveMine } from './modules/documentos.js';
+import { refreshFx, onFx } from './fx.js';
 
-const MODULES = { hoy, itinerario, lugares, gastos, hospedajes, mas, documentos, checklist, notas, enlaces, ajustes };
+const MODULES = { hoy, itinerario, lugares, gastos, hospedajes, mas, documentos, checklist, notas, enlaces, ajustes, recordatorios, mapa };
 
 const TABS = [
   { key: 'hoy', label: 'Hoy', icon: 'sol' },
@@ -28,7 +37,7 @@ const TABS = [
   { key: 'mas', label: 'Más', icon: 'mas' },
 ];
 
-const SECONDARY = ['documentos', 'checklist', 'notas', 'enlaces', 'hospedajes', 'ajustes'];
+const SECONDARY = ['documentos', 'checklist', 'notas', 'enlaces', 'hospedajes', 'ajustes', 'recordatorios'];
 
 function currentRoute() {
   const key = (location.hash.replace(/^#\/?/, '') || 'hoy').split('/')[0];
@@ -36,6 +45,7 @@ function currentRoute() {
 }
 
 function activeTab(key) {
+  if (key === 'mapa') return 'lugares';
   return SECONDARY.includes(key) ? 'mas' : key;
 }
 
@@ -43,24 +53,27 @@ function renderTabbar() {
   const nav = document.getElementById('tabbar');
   clear(nav);
   const active = activeTab(currentRoute());
+  const inner = h('div', { class: 'tabbar__inner' });
   for (const item of TABS) {
-    nav.append(
+    const on = item.key === active;
+    inner.append(
       h(
         'a',
-        { class: 'tab' + (item.key === active ? ' tab--active' : ''), href: '#/' + item.key },
-        icon(item.icon, { size: 26, strokeWidth: item.key === active ? 2.1 : 1.8 }),
+        { class: 'tab' + (on ? ' tab--active' : ''), href: '#/' + item.key, 'aria-current': on ? 'page' : null },
+        h('span', { class: 'tab__ic' }, icon(item.icon, { size: 23, strokeWidth: on ? 2.2 : 1.8 })),
         h('span', { class: 'tab__label' }, item.label)
       )
     );
   }
+  nav.append(inner);
 }
 
-function navButton(label, onClick, { iconName, ariaLabel } = {}) {
+function navButton(label, onClick, { iconName, ariaLabel, cls = '' } = {}) {
   return h(
     'button',
-    { class: 'nav-btn' + (iconName ? ' nav-btn--icon' : ''), onClick, 'aria-label': ariaLabel || label, type: 'button' },
-    iconName ? icon(iconName, { size: 24, strokeWidth: 1.9 }) : null,
-    label || null
+    { class: 'nav-btn' + (iconName && !label ? ' nav-btn--icon' : '') + (cls ? ' ' + cls : ''), onClick, 'aria-label': ariaLabel || label, title: ariaLabel || label, type: 'button' },
+    iconName ? icon(iconName, { size: 22, strokeWidth: 2 }) : null,
+    label ? h('span', {}, label) : null
   );
 }
 
@@ -71,46 +84,64 @@ function renderAppbar() {
   const mod = MODULES[key];
 
   const leading = h('div', { class: 'appbar__leading' });
-  if (SECONDARY.includes(key)) {
-    leading.append(navButton('Más', () => (location.hash = '#/mas')));
+  if (key === 'mapa') {
+    leading.append(navButton('Atrás', () => (history.length > 1 ? history.back() : (location.hash = '#/lugares')), { iconName: 'chevronL', cls: 'nav-btn--back' }));
+  } else if (SECONDARY.includes(key)) {
+    leading.append(navButton('Más', () => (location.hash = '#/mas'), { iconName: 'chevronL', cls: 'nav-btn--back' }));
+  } else {
+    leading.append(h('span', { class: 'appbar__brand' }, h('span', { class: 'appbar__logo' }, icon('sol', { size: 16, strokeWidth: 2.4 })), h('span', { class: 'appbar__brand-text' }, getSetting('tripName') || CONFIG.shortName)));
   }
 
-  const dot = h('span', { class: 'dot dot--idle', title: 'Estado' });
   const user = currentUser();
-  onStatus((s) => {
-    dot.className = 'dot dot--' + s.state;
-    dot.title = s.message || s.state;
+  const syncBtn = navButton('', () => (user ? syncNow() : (location.hash = '#/ajustes')), {
+    iconName: user ? 'refrescar' : 'persona',
+    ariaLabel: user ? 'Sincronizar' : 'Cuenta',
+    cls: 'nav-btn--sync',
   });
+  const off = onStatus((s) => {
+    syncBtn.dataset.state = s.state;
+    syncBtn.title = s.message || s.state;
+  });
+  onViewCleanup(off);
 
   const trailing = h('div', { class: 'appbar__trailing' });
+  trailing.append(navButton('', openSearch, { iconName: 'buscar', ariaLabel: 'Buscar en el viaje' }));
+  trailing.append(navButton('', openAsistente, { iconName: 'chispa', ariaLabel: 'Pregúntale a Papacito', cls: 'nav-btn--ai' }));
+  trailing.append(syncBtn);
   const action = mod.primaryAction && mod.primaryAction();
-  if (action) {
-    trailing.append(navButton('', action.onClick, { iconName: action.icon || 'plus', ariaLabel: action.label || 'Añadir' }));
-  }
-  trailing.append(dot);
-  trailing.append(
-    navButton('', () => (user ? syncNow() : (location.hash = '#/ajustes')), {
-      iconName: user ? 'refrescar' : 'persona',
-      ariaLabel: user ? 'Sincronizar' : 'Cuenta',
-    })
-  );
+  setFab(action);
 
   header.append(
-    h('div', { class: 'appbar__bar' }, leading, h('div', { class: 'appbar__compact' }, mod.meta.label), trailing)
+    h('div', { class: 'appbar__bar' }, leading, h('div', { class: 'appbar__compact' }, pageTitle(mod)), trailing)
   );
 }
 
+function pageTitle(mod) {
+  return typeof mod.title === 'function' ? mod.title() : mod.meta.label;
+}
+
+function renderChrome() {
+  runViewCleanup();
+  renderTabbar();
+  renderAppbar();
+  renderView();
+}
+
+let lastRenderedKey = null;
 function renderView() {
   if (gated) return;
   const key = currentRoute();
   const mod = MODULES[key];
   const view = document.getElementById('view');
+  const keepScroll = lastRenderedKey === key ? window.scrollY : 0;
+  const animate = lastRenderedKey !== key;
+  lastRenderedKey = key;
   clear(view);
 
   const titleWrap = h(
     'div',
     { class: 'large-title-wrap' },
-    h('div', {}, h('h1', { class: 'large-title' }, mod.meta.label), mod.subtitle ? h('p', { class: 'large-sub' }, mod.subtitle()) : null)
+    h('div', {}, h('h1', { class: 'large-title' }, pageTitle(mod)), mod.subtitle ? h('p', { class: 'large-sub' }, mod.subtitle()) : null)
   );
 
   let content;
@@ -120,7 +151,8 @@ function renderView() {
     console.error('render ' + key, e);
     content = h('div', { class: 'empty' }, h('p', {}, 'No se pudo mostrar esta sección. Vuelve a intentarlo.'));
   }
-  view.append(h('div', { class: 'page' }, titleWrap, content));
+  view.append(h('div', { class: 'page' + (animate ? ' page--enter' : '') + ' page--' + key }, titleWrap, content));
+  if (keepScroll) window.scrollTo({ top: keepScroll });
 }
 
 function updateScrolled() {
@@ -130,74 +162,148 @@ function updateScrolled() {
 }
 
 let gated = false;
-let defaultLogin = null;
 let fab = null;
 let fabLabel = null;
 
 function ensureFab() {
   if (fab) return;
-  fab = h(
-    'button',
-    { class: 'fab', 'aria-label': 'Pregúntale a Papacito', type: 'button', onClick: openAsistente },
-    icon('carita', { size: 30, strokeWidth: 1.8 })
-  );
-  fabLabel = h('div', { class: 'fab-label' }, 'Pregúntale a Papacito');
-  document.body.append(fabLabel, fab);
+  fabLabel = h('span', { class: 'fab__label' });
+  fab = h('button', { class: 'fab', type: 'button' }, icon('plus', { size: 26, strokeWidth: 2.6 }), fabLabel);
+  fab.addEventListener('click', () => fab._action && fab._action());
+  document.body.append(fab);
+}
+
+function setFab(action) {
+  ensureFab();
+  fab._action = action ? action.onClick : null;
+  fab.setAttribute('aria-label', action ? action.label || 'Añadir' : '');
+  fabLabel.textContent = action ? action.label || 'Añadir' : '';
+  fab.classList.toggle('fab--hidden', !action || gated);
 }
 
 function setFabVisible(visible) {
-  if (fab) fab.style.display = visible ? 'grid' : 'none';
-  if (fabLabel) fabLabel.style.display = visible ? 'block' : 'none';
-}
-
-async function loadDefaultLogin() {
-  try {
-    const m = await import('./auth.local.js');
-    if (m.DEFAULT_LOGIN) defaultLogin = m.DEFAULT_LOGIN;
-  } catch (_) {
-    /* sin credenciales por defecto */
-  }
+  if (fab) fab.classList.toggle('fab--hidden', !visible || !fab._action);
 }
 
 function showApp() {
   gated = false;
   ensureFab();
   setFabVisible(true);
-  document.getElementById('tabbar').style.display = 'flex';
-  renderTabbar();
-  renderAppbar();
-  renderView();
-  ensurePerson();
+  document.getElementById('tabbar').style.display = '';
+  lastRenderedKey = null;
+  renderChrome();
+  if (!SYNC_ENABLED) ensurePerson();
+  maybeStartTour();
 }
 
-function renderLoginGate() {
+// Comprueba el perfil de la cuenta y decide qué pantalla mostrar.
+async function checkProfile({ fromLogin = false } = {}) {
+  if (!SYNC_ENABLED || !currentUser()) return;
+  const r = await loadMyProfile();
+  if (r.status === 'code') {
+    renderCodeGate();
+    return;
+  }
+  if (r.status === 'none') {
+    if (r.hasAdmin) renderNoAccess();
+    else renderClaimAdmin();
+    return;
+  }
+  if (fromLogin || gated) showApp();
+  else queueRender();
+  if ((r.status === 'legacy' || r.status === 'offline') && !myProfile()) ensurePerson();
+}
+
+function gateShell(...children) {
   gated = true;
+  runViewCleanup();
   setFabVisible(false);
   document.getElementById('tabbar').style.display = 'none';
   clear(document.getElementById('appbar'));
   const view = document.getElementById('view');
   clear(view);
+  view.append(
+    h(
+      'div',
+      { class: 'gate' },
+      h(
+        'div',
+        { class: 'gate__card' },
+        h('div', { class: 'gate__logo' }, icon('sol', { size: 38, strokeWidth: 1.8 })),
+        h('h1', { class: 'gate__title' }, getSetting('tripName') || CONFIG.appName),
+        ...children
+      )
+    )
+  );
+}
 
+function renderLoginGate() {
+  let selected = null;
+  let userEmailMode = false;
+  const listWrap = h('div', { class: 'who' });
   const email = h('input', { type: 'email', autocomplete: 'username', placeholder: 'correo@familia.com' });
-  const pass = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Contraseña' });
-  if (defaultLogin) {
-    email.value = defaultLogin.email || '';
-    pass.value = defaultLogin.password || '';
-  }
+  const pass = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Tu contraseña' });
+  const emailField = h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Correo'), email);
+  const passField = h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Contraseña'), pass);
   const error = h('p', { class: 'gate__error' });
-  const entrar = h('button', { class: 'btn btn--primary btn--block' }, 'Entrar');
-  const crear = h('button', { class: 'btn btn--block' }, 'Crear cuenta');
+  const entrar = h('button', { class: 'btn btn--primary btn--block', type: 'button' }, 'Entrar');
+  const crear = h('button', { class: 'btn btn--block', type: 'button' }, 'Crear cuenta');
+  const toggle = h('button', { class: 'link-btn gate__switch', type: 'button' });
+  const sub = h('p', { class: 'gate__sub' });
+
+  const paint = (list) => {
+    const hasProfiles = list.length > 0;
+    const emailMode = userEmailMode || !hasProfiles;
+    sub.textContent = emailMode ? 'Entra con tu correo y contraseña.' : selected ? 'Hola, ' + selected.nombre + '. Escribe tu contraseña.' : '¿Quién eres?';
+    listWrap.replaceChildren(
+      ...(!emailMode
+        ? list.map((p) =>
+            h(
+              'button',
+              {
+                class: 'who__item' + (selected && selected.nombre === p.nombre ? ' who__item--on' : ''),
+                type: 'button',
+                onClick: () => {
+                  selected = p;
+                  error.textContent = '';
+                  paint(list);
+                  setTimeout(() => pass.focus(), 30);
+                },
+              },
+              avatar(p.nombre, 'lg'),
+              h('span', { class: 'who__name' }, p.nombre),
+              p.rol === 'admin' ? h('small', {}, 'Admin') : null
+            )
+          )
+        : [])
+    );
+    listWrap.style.display = emailMode ? 'none' : '';
+    emailField.style.display = emailMode ? '' : 'none';
+    passField.style.display = emailMode || selected ? '' : 'none';
+    entrar.style.display = emailMode || selected ? '' : 'none';
+    // Crear cuenta solo para la puesta en marcha (cuando aún no hay perfiles).
+    crear.style.display = emailMode && !hasProfiles ? '' : 'none';
+    toggle.style.display = hasProfiles ? '' : 'none';
+    toggle.textContent = userEmailMode ? '← Elegir mi nombre' : 'Entrar con correo';
+  };
+  toggle.addEventListener('click', () => {
+    userEmailMode = !userEmailMode;
+    selected = null;
+    paint(cachedLoginList());
+  });
 
   const entrarFn = async () => {
+    const mail = userEmailMode || !cachedLoginList().length ? email.value.trim() : selected && selected.email;
+    if (!mail) return;
     entrar.disabled = true;
     error.textContent = '';
     try {
-      await login(email.value.trim(), pass.value);
-      toast('Bienvenido', 'success');
-      await syncNow();
-      showApp();
+      await login(mail, pass.value);
+      toast('¡Bienvenido!', 'success');
+      await checkProfile({ fromLogin: true });
+      syncNow({ quiet: true });
     } catch (e) {
-      error.textContent = e.message || 'No se pudo iniciar sesión';
+      error.textContent = /invalid/i.test(e.message || '') ? 'Contraseña incorrecta' : e.message || 'No se pudo iniciar sesión';
     } finally {
       entrar.disabled = false;
     }
@@ -212,9 +318,12 @@ function renderLoginGate() {
     error.textContent = '';
     try {
       await signup(email.value.trim(), pass.value);
+      if (!currentUser()) {
+        error.textContent = 'Cuenta creada. Revisa tu correo para confirmarla y luego entra.';
+        return;
+      }
       toast('Cuenta creada', 'success');
-      await syncNow();
-      showApp();
+      await checkProfile({ fromLogin: true });
     } catch (e) {
       error.textContent = e.message || 'No se pudo crear la cuenta';
     } finally {
@@ -222,30 +331,91 @@ function renderLoginGate() {
     }
   });
 
-  view.append(
-    h(
-      'div',
-      { class: 'gate' },
-      h(
-        'div',
-        { class: 'gate__card' },
-        h('div', { class: 'gate__logo' }, icon('navegar', { size: 42, strokeWidth: 1.5 })),
-        h('h1', { class: 'gate__title' }, CONFIG.appName),
-        h('p', { class: 'gate__sub' }, 'Inicia sesión para ver tu viaje.'),
-        h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Correo'), email),
-        h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Contraseña'), pass),
-        h('div', { class: 'gate__actions' }, entrar, crear),
-        error
-      )
-    )
+  gateShell(sub, listWrap, emailField, passField, h('div', { class: 'gate__actions' }, entrar, crear), error, toggle);
+  paint(cachedLoginList());
+  fetchLoginList().then((list) => {
+    if (gated && document.body.contains(listWrap)) paint(list);
+  });
+}
+
+function renderClaimAdmin() {
+  const people = getSetting('people') || [];
+  const nombre = h('input', { type: 'text', value: people[0] || 'Sebastian', placeholder: 'Tu nombre' });
+  const error = h('p', { class: 'gate__error' });
+  const ok = h('button', { class: 'btn btn--primary btn--block', type: 'button' }, 'Soy el administrador');
+  ok.addEventListener('click', async () => {
+    ok.disabled = true;
+    error.textContent = '';
+    try {
+      await claimAdmin(nombre.value.trim() || 'Admin');
+      toast('Listo: eres el administrador', 'success');
+      showApp();
+      syncNow({ quiet: true });
+      setTimeout(() => (location.hash = '#/ajustes'), 400);
+    } catch (e) {
+      error.textContent = e.message;
+    } finally {
+      ok.disabled = false;
+    }
+  });
+  gateShell(
+    h('p', { class: 'gate__sub' }, 'Primer paso: esta cuenta será la del administrador del viaje. Luego podrás crear los perfiles de la familia desde Configuración.'),
+    h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Tu nombre'), nombre),
+    h('div', { class: 'gate__actions' }, ok, h('button', { class: 'btn btn--block', type: 'button', onClick: doLogout }, 'Cerrar sesión')),
+    error
   );
+}
+
+function renderCodeGate() {
+  const code = h('input', { type: 'text', inputmode: 'text', autocomplete: 'one-time-code', autocapitalize: 'characters', spellcheck: 'false', maxlength: 12, placeholder: 'ABCD-1234', class: 'gate__code' });
+  const error = h('p', { class: 'gate__error' });
+  const ok = h('button', { class: 'btn btn--primary btn--block', type: 'button' }, 'Autorizar este móvil');
+  const go = async () => {
+    if (!code.value.trim()) return;
+    ok.disabled = true;
+    error.textContent = '';
+    try {
+      await verifyAccessCode(code.value.trim());
+      toast('Móvil autorizado', 'success');
+      await checkProfile({ fromLogin: true });
+      syncNow({ quiet: true });
+    } catch (e) {
+      error.textContent = e.message;
+    } finally {
+      ok.disabled = false;
+    }
+  };
+  ok.addEventListener('click', go);
+  code.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+  gateShell(
+    h('p', { class: 'gate__sub' }, 'Por seguridad, la primera vez en cada móvil hay que escribir tu código de acceso personal. Te lo da el administrador del viaje.'),
+    h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Código de acceso'), code),
+    h('div', { class: 'gate__actions' }, ok, h('button', { class: 'btn btn--block', type: 'button', onClick: doLogout }, 'Cerrar sesión')),
+    error
+  );
+  setTimeout(() => code.focus(), 200);
+}
+
+function renderNoAccess() {
+  gateShell(
+    h('p', { class: 'gate__sub' }, 'Esta cuenta todavía no tiene acceso al viaje. Pide al administrador que te cree un perfil y entra con tu nombre.'),
+    h('div', { class: 'gate__actions' }, h('button', { class: 'btn btn--primary btn--block', type: 'button', onClick: doLogout }, 'Volver a la entrada'))
+  );
+}
+
+async function doLogout() {
+  await logout();
+  clearProfile();
+  renderLoginGate();
 }
 
 function applyTheme() {
   const t = getSetting('theme');
   const root = document.documentElement;
-  if (t === 'dark' || t === 'light') root.setAttribute('data-theme', t);
-  else root.removeAttribute('data-theme');
+  root.setAttribute('data-theme', t === 'dark' || t === 'system' ? t : 'light');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  if (meta) meta.setAttribute('content', dark ? '#14161c' : '#fbf8f3');
   document.title = getSetting('tripName') || CONFIG.appName;
 }
 
@@ -255,12 +425,31 @@ function queueRender() {
   renderQueued = true;
   requestAnimationFrame(() => {
     renderQueued = false;
-    renderView();
+    if (!gated) renderChrome();
   });
 }
 
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    const bar = h(
+      'button',
+      {
+        class: 'update-bar',
+        type: 'button',
+        onClick: () => {
+          reloading = true;
+          location.reload();
+        },
+      },
+      icon('refrescar', { size: 18, strokeWidth: 2.2 }),
+      h('span', {}, 'Nueva versión disponible · Toca para actualizar')
+    );
+    document.body.append(bar);
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
   });
@@ -329,6 +518,15 @@ async function boot() {
   persistStorage();
   await initStore();
   initSync();
+  let autoT = null;
+  onStatus((st) => {
+    if (st.state !== 'ok') return;
+    clearTimeout(autoT);
+    autoT = setTimeout(() => {
+      flushUploads().catch(() => {});
+      autoSaveMine().catch(() => {});
+    }, 3000);
+  });
 
   const deduped = getDedupeCount();
   if (deduped > 0) toast('Duplicados limpiados: ' + deduped, 'success');
@@ -336,33 +534,43 @@ async function boot() {
   applyTheme();
   onSetting(() => applyTheme());
 
-  await loadDefaultLogin();
 
   if (SYNC_ENABLED && !currentUser()) {
     renderLoginGate();
   } else {
     showApp();
+    checkProfile();
   }
   updateScrolled();
 
   subscribe(queueRender);
+  onFx(() => queueRender());
+  startReminderLoop();
+  window.addEventListener('online', () => flushUploads().catch(() => {}));
+  refreshFx();
+  window.addEventListener('online', () => refreshFx());
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refreshFx());
   window.addEventListener('hashchange', () => {
     if (gated) return;
-    renderTabbar();
-    renderAppbar();
-    renderView();
-    window.scrollTo({ top: 0 });
+    const sameRoute = lastRenderedKey === currentRoute();
+    renderChrome();
+    if (!sameRoute) window.scrollTo({ top: 0 });
     updateScrolled();
   });
   window.addEventListener('scroll', updateScrolled, { passive: true });
 
   window.addEventListener('viaje:auth', () => {
-    if (SYNC_ENABLED && !currentUser()) renderLoginGate();
-    else showApp();
+    if (SYNC_ENABLED && !currentUser()) {
+      clearProfile();
+      renderLoginGate();
+    } else {
+      showApp();
+      checkProfile();
+    }
   });
 
   window.addEventListener('online', () => toast('Conexión restablecida', 'success'));
-  window.addEventListener('offline', () => toast('Sin conexión — seguís funcionando offline', 'info'));
+  window.addEventListener('offline', () => toast('Sin conexión: la app sigue funcionando offline', 'info'));
 
   setupPullToRefresh();
   setupGlobalErrors();

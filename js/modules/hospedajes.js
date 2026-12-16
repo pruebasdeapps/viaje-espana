@@ -1,4 +1,5 @@
-import { h, openForm, confirmDialog, fmtDate, fmtMoney, toast, attachContextMenu } from '../ui.js';
+import { h, openForm, confirmDialog, fmtDate, fmtMoney, toast, attachContextMenu, todayISO } from '../ui.js';
+import { openExternal } from '../platform.js';
 import { list as storeList, save, remove } from '../store.js';
 import { section, row, list, empty, placeActions } from './common.js';
 
@@ -12,7 +13,7 @@ const FIELDS = [
   { name: 'tipo', label: 'Tipo', type: 'select', options: TIPOS, section: 'Hospedaje' },
   { name: 'fecha_in', label: 'Check-in', type: 'date', section: 'Fechas' },
   { name: 'fecha_out', label: 'Check-out', type: 'date', section: 'Fechas' },
-  { name: 'noches', label: 'Noches', type: 'number', section: 'Fechas' },
+  { name: 'noches', label: 'Noches', type: 'number', section: 'Fechas', placeholder: 'Se calcula solo' },
   { name: 'precio', label: 'Precio total (EUR)', type: 'number', section: 'Detalles' },
   { name: 'direccion', label: 'Dirección', section: 'Detalles' },
   { name: 'url', label: 'Enlace (web / reserva)', type: 'url', section: 'Detalles' },
@@ -25,7 +26,7 @@ export function create() {
     title: 'Nuevo hospedaje',
     fields: FIELDS,
     onSubmit: async (data) => {
-      await save('hospedajes', data);
+      await save('hospedajes', withNights(data));
       toast('Hospedaje guardado', 'success');
     },
   });
@@ -37,17 +38,33 @@ function edit(item) {
     values: item,
     fields: FIELDS,
     onSubmit: async (data) => {
-      await save('hospedajes', data);
+      await save('hospedajes', withNights(data));
       toast('Hospedaje guardado', 'success');
     },
+    onDelete: () => removeItem(item),
   });
 }
 
-async function removeItem(h) {
-  if (await confirmDialog('¿Eliminar «' + h.nombre + '»?', { title: 'Eliminar hospedaje' })) {
-    await remove(h.id);
+async function removeItem(item) {
+  if (await confirmDialog('¿Eliminar «' + item.nombre + '»?', { title: 'Eliminar hospedaje' })) {
+    await remove(item.id);
     toast('Eliminado', 'success');
+    return true;
   }
+  return false;
+}
+
+// Calcula las noches a partir de las fechas si no se escribieron a mano.
+function withNights(data) {
+  if ((data.noches === '' || data.noches == null) && data.fecha_in && data.fecha_out) {
+    const n = Math.round((new Date(data.fecha_out + 'T00:00:00') - new Date(data.fecha_in + 'T00:00:00')) / 86400000);
+    if (n > 0) return { ...data, noches: n };
+  }
+  return data;
+}
+
+function nightsOf(x) {
+  return Number(withNights(x).noches) || 0;
 }
 
 export function primaryAction() {
@@ -56,9 +73,9 @@ export function primaryAction() {
 
 export function subtitle() {
   const items = storeList('hospedajes');
-  const noches = items.reduce((s, h) => s + (Number(h.noches) || 0), 0);
-  const total = items.reduce((s, h) => s + (Number(h.precio) || 0), 0);
-  return (noches ? noches + ' noches' : '') + (total ? ' · ' + fmtMoney(total) : '');
+  const noches = items.reduce((s, x) => s + nightsOf(x), 0);
+  const total = items.reduce((s, x) => s + (Number(x.precio) || 0), 0);
+  return [noches ? noches + ' noches' : '', total ? fmtMoney(total) : ''].filter(Boolean).join(' · ');
 }
 
 export function render() {
@@ -68,25 +85,30 @@ export function render() {
   }
 
   const groups = new Map();
-  for (const h of items) {
-    const key = h.ciudad || 'Sin ciudad';
+  const sorted = [...items].sort((a, b) => (a.fecha_in || '9').localeCompare(b.fecha_in || '9'));
+  for (const x of sorted) {
+    const key = x.ciudad || 'Sin ciudad';
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(h);
+    groups.get(key).push(x);
   }
 
   const fragment = h('div', {});
   for (const [ciudad, listItems] of groups) {
     const rows = listItems.map((h) => {
       const rango = [h.fecha_in, h.fecha_out].filter(Boolean).map(fmtDate).join(' → ') || null;
+      const n = nightsOf(h);
+      const hoy = todayISO();
+      const now = h.fecha_in && h.fecha_out && h.fecha_in <= hoy && h.fecha_out > hoy;
       const r = row({
         iconName: 'casa',
-        iconColor: 'purple',
+        iconColor: now ? 'coral' : 'plum',
         title: h.nombre,
-        sub: [h.tipo, rango, h.noches ? h.noches + ' noches' : ''].filter(Boolean).join(' · ') || null,
-        note: h.nota || null,
+        sub: [h.tipo, rango, n ? n + (n === 1 ? ' noche' : ' noches') : ''].filter(Boolean).join(' · ') || null,
+        note: [h.direccion, h.nota].filter(Boolean).join('\n') || null,
         detail: h.precio ? fmtMoney(h.precio) : '',
         detailStrong: true,
         wrap: true,
+        className: now ? 'row--highlight' : '',
         onClick: () => edit(h),
       });
       attachContextMenu(r, () =>
@@ -94,9 +116,9 @@ export function render() {
           { nombre: h.nombre, direccion: h.direccion, ciudad: h.ciudad },
           {
             extra: [
-              h.url ? { label: 'Abrir enlace', onClick: () => window.open(h.url, '_blank') } : null,
-              { label: 'Editar', onClick: () => edit(h) },
-              { label: 'Eliminar', danger: true, onClick: () => removeItem(h) },
+              h.url ? { icon: 'enlaces', label: 'Abrir enlace', onClick: () => openExternal(h.url) } : null,
+              { icon: 'lapiz', label: 'Editar', onClick: () => edit(h) },
+              { icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(h) },
             ].filter(Boolean),
           }
         )

@@ -3,7 +3,7 @@ import { mapUrl, directionsUrl, streetViewUrl, photosUrl, telUrl, share, calenda
 import { get as getSetting } from '../settings.js';
 
 export function iconTile(name, color = 'tint') {
-  return h('span', { class: 'row__icon row__icon--' + color }, icon(name, { size: 18, strokeWidth: 2 }));
+  return h('span', { class: 'row__icon row__icon--' + color }, icon(name, { size: 19, strokeWidth: 2 }));
 }
 
 export function badge(text, kind) {
@@ -17,11 +17,18 @@ export function list(...rows) {
   return el;
 }
 
-export function section(title, content, footer) {
+export function section(title, content, footer, action) {
   return h(
     'section',
     { class: 'section' },
-    title ? h('div', { class: 'section__header' }, title) : null,
+    title || action
+      ? h(
+          'div',
+          { class: 'section__header' + (action ? ' section__header--row' : '') },
+          h('span', {}, title || ''),
+          action ? h('button', { class: 'link-btn', type: 'button', onClick: action.onClick }, action.label) : null
+        )
+      : null,
     content,
     footer ? h('div', { class: 'section__footer' }, footer) : null
   );
@@ -30,6 +37,7 @@ export function section(title, content, footer) {
 export function row({
   iconName,
   iconColor = 'tint',
+  leading,
   title,
   sub,
   note,
@@ -43,13 +51,14 @@ export function row({
   className = '',
   href,
 } = {}) {
-  const tag = href ? 'a' : onClick ? 'button' : 'div';
+  const tag = href ? 'a' : 'div';
+  const interactive = !!(onClick || href);
   const props = {
     class:
       'row' +
-      (onClick || href ? ' row--link' : '') +
-      (tag === 'button' ? ' row--btn' : '') +
+      (interactive ? ' row--link' : '') +
       (wrap ? ' row--wrap' : '') +
+      (done ? ' row--done' : '') +
       (className ? ' ' + className : ''),
   };
   if (href) {
@@ -57,24 +66,94 @@ export function row({
     props.target = '_blank';
     props.rel = 'noopener';
   } else if (onClick) {
-    props.type = 'button';
-    props.onClick = onClick;
+    props.role = 'button';
+    props.tabindex = '0';
+    props.onClick = (e) => {
+      if (e.target.closest('button, a, input, label, select') && e.target.closest('button, a, input, label, select') !== e.currentTarget) return;
+      onClick(e);
+    };
+    props.onKeydown = (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+        e.preventDefault();
+        onClick(e);
+      }
+    };
   }
   return h(
     tag,
     props,
-    iconName ? iconTile(iconName, iconColor) : null,
+    leading || (iconName ? iconTile(iconName, iconColor) : null),
     h(
       'div',
       { class: 'row__main' },
       title != null ? h('div', { class: 'row__title' + (done ? ' row__title--done' : '') }, title) : null,
-      sub != null ? h('div', { class: 'row__sub' }, sub) : null,
-      note != null ? h('div', { class: 'row__note' }, note) : null
+      sub != null && sub !== '' ? h('div', { class: 'row__sub' }, sub) : null,
+      note != null && note !== '' ? h('div', { class: 'row__note' }, note) : null
     ),
-    detail != null ? h('span', { class: 'row__detail' + (detailStrong ? ' row__detail--strong' : '') }, detail) : null,
+    detail != null && detail !== '' ? h('span', { class: 'row__detail' + (detailStrong ? ' row__detail--strong' : '') }, detail) : null,
     accessory || null,
     chevron ? h('span', { class: 'row__chevron' }, icon('chevron', { size: 17, strokeWidth: 2.4 })) : null
   );
+}
+
+export function checkEl(checked, onChange, label = 'Marcar como hecho') {
+  const btn = h(
+    'button',
+    {
+      class: 'check' + (checked ? ' check--on' : ''),
+      type: 'button',
+      role: 'checkbox',
+      'aria-checked': checked ? 'true' : 'false',
+      'aria-label': label,
+      onClick: (e) => {
+        e.stopPropagation();
+        const next = !btn.classList.contains('check--on');
+        btn.classList.toggle('check--on', next);
+        btn.setAttribute('aria-checked', next ? 'true' : 'false');
+        btn.classList.add('check--pop');
+        navigator.vibrate && navigator.vibrate(6);
+        setTimeout(() => onChange(next), 180);
+      },
+    },
+    icon('check', { size: 16, strokeWidth: 3 })
+  );
+  return btn;
+}
+
+export function statTile({ iconName, color = 'sea', label, value, sub, onClick }) {
+  return h(
+    onClick ? 'button' : 'div',
+    { class: 'stat stat--' + color + (onClick ? ' stat--link' : ''), type: onClick ? 'button' : null, onClick },
+    h('span', { class: 'stat__ic' }, icon(iconName, { size: 18, strokeWidth: 2 })),
+    h('span', { class: 'stat__value' }, value),
+    h('span', { class: 'stat__label' }, label),
+    sub ? h('span', { class: 'stat__sub' }, sub) : null
+  );
+}
+
+export function chips(options, active, onPick, { className = '' } = {}) {
+  return h(
+    'div',
+    { class: 'chips ' + className },
+    ...options.map((o) => {
+      const value = typeof o === 'string' ? o : o.value;
+      const label = typeof o === 'string' ? o : o.label;
+      const count = typeof o === 'object' ? o.count : null;
+      return h(
+        'button',
+        { class: 'chip' + (value === active ? ' chip--active' : ''), type: 'button', onClick: () => onPick(value) },
+        label,
+        count != null ? h('span', { class: 'chip__count' }, String(count)) : null
+      );
+    })
+  );
+}
+
+export function progressRing(pct, size = 34) {
+  const r = 15.5;
+  const c = 2 * Math.PI * r;
+  const svg = `<svg viewBox="0 0 36 36" width="${size}" height="${size}" aria-hidden="true"><circle cx="18" cy="18" r="${r}" class="ring__track"/><circle cx="18" cy="18" r="${r}" class="ring__bar" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct / 100)}"/></svg>`;
+  return h('span', { class: 'ring' + (pct >= 100 ? ' ring--done' : ''), html: svg + `<b>${pct >= 100 ? '✓' : Math.round(pct) + ''}</b>` });
 }
 
 export function stars(rating) {
@@ -87,25 +166,25 @@ export function empty(iconName, message, actionLabel, action) {
   return h(
     'div',
     { class: 'empty' },
-    icon(iconName || 'mapa', { size: 42, strokeWidth: 1.4, cls: 'empty__icon' }),
+    h('span', { class: 'empty__icon' }, icon(iconName || 'mapa', { size: 34, strokeWidth: 1.6 })),
     h('p', {}, message),
-    actionLabel ? h('button', { class: 'btn btn--primary', onClick: action }, actionLabel) : null
+    actionLabel ? h('button', { class: 'btn btn--primary', type: 'button', onClick: action }, icon('plus', { size: 18, strokeWidth: 2.4 }), actionLabel) : null
   );
 }
 
 export function placeActions(lugar, { calendarItem, extra = [] } = {}) {
   const items = [];
-  items.push({ label: 'Cómo llegar', onClick: () => openExternal(directionsUrl(lugar)) });
-  items.push({ label: 'Ver en el mapa', onClick: () => openExternal(mapUrl(lugar)) });
+  items.push({ icon: 'navegar', label: 'Cómo llegar', onClick: () => openExternal(directionsUrl(lugar)) });
+  items.push({ icon: 'mapa', label: 'Ver en el mapa', onClick: () => openExternal(mapUrl(lugar)) });
   if (getSetting('showStreetView')) {
     const sv = streetViewUrl(lugar);
-    if (sv) items.push({ label: 'Street View', onClick: () => openExternal(sv) });
+    if (sv) items.push({ icon: 'ubicacion', label: 'Street View', onClick: () => openExternal(sv) });
   }
-  items.push({ label: 'Ver fotos', onClick: () => openExternal(photosUrl(lugar)) });
-  if (lugar.telefono) items.push({ label: 'Llamar', onClick: () => openExternal(telUrl(lugar.telefono)) });
+  items.push({ icon: 'camara', label: 'Ver fotos', onClick: () => openExternal(photosUrl(lugar)) });
+  if (lugar.telefono) items.push({ icon: 'telefono', label: 'Llamar', onClick: () => openExternal(telUrl(lugar.telefono)) });
   if (lugar.direccion) {
     items.push({
-      label: 'Copiar dirección',
+      icon: 'clip', label: 'Copiar dirección',
       onClick: async () => {
         try {
           await navigator.clipboard.writeText(lugar.direccion);
@@ -117,7 +196,7 @@ export function placeActions(lugar, { calendarItem, extra = [] } = {}) {
     });
   }
   items.push({
-    label: 'Compartir',
+    icon: 'compartir', label: 'Compartir',
     onClick: async () => {
       const r = await share({
         title: lugar.nombre || 'Lugar',
@@ -127,7 +206,7 @@ export function placeActions(lugar, { calendarItem, extra = [] } = {}) {
       if (r === 'copied') toast('Enlace copiado', 'success');
     },
   });
-  if (calendarItem) items.push({ label: 'Añadir al calendario', onClick: () => openExternal(calendarUrl(calendarItem)) });
+  if (calendarItem) items.push({ icon: 'calendario', label: 'Añadir al calendario', onClick: () => openExternal(calendarUrl(calendarItem)) });
   return [...items, ...extra];
 }
 
@@ -167,7 +246,7 @@ export function barChart(items, { currency = 'EUR' } = {}) {
         'div',
         { class: 'chart__col' },
         h('span', { class: 'chart__val' }, fmtMoney(it.value, currency)),
-        h('div', { class: 'chart__track' }, h('div', { class: 'chart__bar', style: { height: pct + '%', background: it.color || 'var(--tint)' } })),
+        h('div', { class: 'chart__track' }, h('div', { class: 'chart__bar' + (it.colorClass ? ' chart__bar--' + it.colorClass : ''), style: { height: pct + '%', background: it.color || null } })),
         h('span', { class: 'chart__label' }, it.label)
       )
     );

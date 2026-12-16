@@ -1,30 +1,34 @@
-import { h, openForm, confirmDialog, fmtDate, fmtMoney, toast, attachContextMenu, openDocViewer } from '../ui.js';
+import { h, openForm, confirmDialog, fmtDate, fmtMoney, toast, attachContextMenu } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting } from '../settings.js';
-import { section, row, list, empty, badge } from './common.js';
+import { section, row, list, empty, badge, chips } from './common.js';
 import { mapUrl, openExternal } from '../platform.js';
 import { uploadFile, signedUrl, downloadFile, removeFile as removeStorageFile } from '../storage.js';
-import { putFile, getFile, deleteFile as deleteCachedFile } from '../db.js';
-import { currentPerson } from '../ui.js';
+import { putFile, getFile, deleteFile as deleteCachedFile, listFileKeys } from '../db.js';
+import { openFile } from '../docviewer.js';
+import { currentPerson, actionSheet, icon } from '../ui.js';
+import { SYNC_ENABLED } from '../config.js';
+import { currentUser } from '../sync.js';
+import { isAdmin } from '../profiles.js';
 
 export const meta = { key: 'documentos', label: 'Reservas', icon: 'documentos' };
 
 const TIPOS = ['Entrada', 'Documento', 'Vuelo', 'Hotel', 'Tren', 'Seguro', 'Pasaporte', 'Alquiler auto', 'Otro'];
 const TYPE_STYLE = {
-  Entrada: ['documentos', 'orange'],
+  Entrada: ['documentos', 'coral'],
   Documento: ['clip', 'teal'],
-  Vuelo: ['navegar', 'tint'],
-  Hotel: ['lugares', 'purple'],
-  Tren: ['mapa', 'teal'],
-  Seguro: ['candado', 'green'],
+  Vuelo: ['avion', 'sea'],
+  Hotel: ['casa', 'plum'],
+  Tren: ['tren', 'teal'],
+  Seguro: ['candado', 'olive'],
   Pasaporte: ['persona', 'red'],
-  'Alquiler auto': ['navegar', 'indigo'],
+  'Alquiler auto': ['navegar', 'sun'],
   Otro: ['info', 'gray'],
 };
 const FILE_LABEL = { pdf: 'PDF', pkpass: 'Pass', imagen: 'Imagen', otro: 'Archivo' };
 
 let tipoFilter = '';
-let vistaMios = false;
+let vistaMios = null; // null = según el perfil (miembros ven primero lo suyo)
 const refresh = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 
 export function archivoLabel(tipo) {
@@ -73,12 +77,27 @@ function FIELDS() {
 export function create() {
   openForm({
     title: 'Nueva reserva',
+    values: { tipo: tipoFilter || '' },
     fields: FIELDS(),
     onSubmit: async (data) => {
-      await save('documentos', data);
+      const saved = await save('documentos', data);
       toast('Reserva guardada', 'success');
+      if (canUpload()) {
+        setTimeout(
+          () =>
+            actionSheet({
+              title: '¿Quieres adjuntar el archivo (PDF, foto o pase .pkpass)?',
+              items: [{ icon: 'clip', label: 'Adjuntar ahora', onClick: () => attachFile(saved) }],
+            }),
+          320
+        );
+      }
     },
   });
+}
+
+function canUpload() {
+  return SYNC_ENABLED && !!currentUser();
 }
 
 function edit(item) {
@@ -87,9 +106,10 @@ function edit(item) {
     values: item,
     fields: FIELDS(),
     onSubmit: async (data) => {
-      await save('documentos', data);
+      await save('documentos', { ...item, ...data });
       toast('Reserva guardada', 'success');
     },
+    onDelete: () => removeItem(item),
   });
 }
 
@@ -101,26 +121,99 @@ async function removeItem(d) {
     }
     await remove(d.id);
     toast('Eliminada', 'success');
+    return true;
   }
+  return false;
+}
+
+// Archivos guardados en este dispositivo (para usar sin conexión)
+const offline = new Set();
+let offlineLoaded = false;
+async function loadOffline() {
+  try {
+    (await listFileKeys()).forEach((k) => offline.add(k));
+  } catch (_) {
+    /* noop */
+  }
+  offlineLoaded = true;
+}
+loadOffline();
+
+async function getBlob(d) {
+  const cached = await getFile(d.archivo).catch(() => null);
+  if (cached && cached.blob) return cached.blob;
+  if (!navigator.onLine) throw new Error('Sin conexión y este archivo aún no está guardado en el móvil');
+  const blob = await downloadFile('entradas', d.archivo);
+  await putFile({ path: d.archivo, blob, type: d.archivo_tipo, nombre: d.archivo_nombre });
+  offline.add(d.archivo);
+  return blob;
 }
 
 export async function openArchivo(d) {
   try {
-    if (d.archivo_tipo === 'pkpass') {
-      const url = await signedUrl('entradas', d.archivo);
-      if (url) {
-        openExternal(url);
-        return;
-      }
-    }
-    let blob = (await getFile(d.archivo))?.blob;
-    if (!blob) {
-      blob = await downloadFile('entradas', d.archivo);
-      await putFile({ path: d.archivo, blob, type: d.archivo_tipo, nombre: d.archivo_nombre });
-    }
-    openDocViewer(blob, { type: d.archivo_tipo === 'imagen' ? 'imagen' : 'pdf', nombre: d.archivo_nombre || d.titulo });
+    toast('Abriendo…');
+    const blob = await getBlob(d);
+    await openFile(blob, {
+      tipo: d.archivo_tipo,
+      nombre: d.archivo_nombre || d.titulo,
+      onWallet: async () => {
+        try {
+          const url = await signedUrl('entradas', d.archivo);
+          if (url) openExternal(url);
+        } catch (e) {
+          toast(navigator.onLine ? e.message : 'Para añadirlo a Wallet necesitas conexión', 'error');
+        }
+      },
+    });
   } catch (e) {
     toast(e.message, 'error');
+  }
+}
+
+// Descarga al móvil los archivos indicados (para el aeropuerto sin datos)
+export async function saveOffline(docs, { quiet = false } = {}) {
+  const pending = docs.filter((d) => d.archivo && !offline.has(d.archivo));
+  if (!pending.length) {
+    if (!quiet) toast('Todo está ya guardado en este móvil', 'success');
+    return 0;
+  }
+  if (!navigator.onLine) {
+    if (!quiet) toast('Necesitas conexión para descargarlos', 'error');
+    return 0;
+  }
+  if (!quiet) toast('Descargando ' + pending.length + ' archivos…');
+  let ok = 0;
+  for (const d of pending) {
+    try {
+      const blob = await downloadFile('entradas', d.archivo);
+      await putFile({ path: d.archivo, blob, type: d.archivo_tipo, nombre: d.archivo_nombre });
+      offline.add(d.archivo);
+      ok++;
+    } catch (e) {
+      console.warn('offline', d.archivo, e);
+    }
+  }
+  if (!quiet) toast(ok + ' de ' + pending.length + ' guardados para usar sin conexión', ok ? 'success' : 'error');
+  refresh();
+  return ok;
+}
+
+// Tras sincronizar: guarda en segundo plano los documentos de la persona actual
+let autoRunning = false;
+export async function autoSaveMine() {
+  if (autoRunning || !canUpload() || !navigator.onLine) return;
+  if (getSetting('syncWifiOnly')) {
+    const c = navigator.connection;
+    if (c && c.type && c.type !== 'wifi' && c.type !== 'ethernet') return;
+  }
+  autoRunning = true;
+  try {
+    if (!offlineLoaded) await loadOffline();
+    const person = currentPerson();
+    const mine = storeList('documentos').filter((d) => d.archivo && (!d.asignado || d.asignado === person));
+    await saveOffline(mine, { quiet: true });
+  } finally {
+    autoRunning = false;
   }
 }
 
@@ -136,6 +229,10 @@ function pickFile(accept, onFile) {
 }
 
 function attachFile(d) {
+  if (!canUpload()) {
+    toast('Inicia sesión para subir archivos', 'error');
+    return;
+  }
   pickFile('.pdf,.pkpass,image/*', async (file) => {
     toast('Subiendo archivo…');
     try {
@@ -144,6 +241,8 @@ function attachFile(d) {
       const path = (d.id || 'doc') + '-' + Date.now() + '-' + safe;
       const ct = tipo === 'pkpass' ? 'application/vnd.apple.pkpass' : file.type || undefined;
       await uploadFile('entradas', path, file, ct);
+      await putFile({ path, blob: file, type: tipo, nombre: file.name }).catch(() => {});
+      offline.add(path);
       await save('documentos', { ...d, archivo: path, archivo_nombre: file.name, archivo_tipo: tipo });
       toast('Archivo adjuntado', 'success');
     } catch (e) {
@@ -170,6 +269,10 @@ function boardingPass(d) {
 }
 
 export function bulkUpload() {
+  if (!canUpload()) {
+    toast('Inicia sesión para subir archivos', 'error');
+    return;
+  }
   const input = h('input', { type: 'file', multiple: true, accept: '.pdf,.pkpass,image/*', style: { display: 'none' } });
   document.body.append(input);
   input.addEventListener('change', async () => {
@@ -221,31 +324,53 @@ export function openEntradas() {
 export function render() {
   const all = storeList('documentos');
   const person = currentPerson();
+  if (vistaMios === null) vistaMios = !!person && !isAdmin() && all.some((d) => d.asignado === person);
   const fragment = h('div', {});
 
-  const seg = h('div', { class: 'segmented' });
-  if (tipoFilter === '') {
-    if (person) {
-      seg.append(
-        h('button', { class: vistaMios ? 'active' : '', onClick: () => { vistaMios = true; refresh(); } }, 'Míos'),
-        h('button', { class: !vistaMios ? 'active' : '', onClick: () => { vistaMios = false; refresh(); } }, 'Todos')
-      );
-    } else {
-      seg.append(h('button', { class: 'active' }, 'Todos'));
-    }
+  const seg = h('div', { class: 'segmented segmented--inline' });
+  if (person) {
+    seg.append(
+      h('button', { class: vistaMios ? 'active' : '', type: 'button', onClick: () => { vistaMios = true; refresh(); } }, 'Míos'),
+      h('button', { class: !vistaMios ? 'active' : '', type: 'button', onClick: () => { vistaMios = false; refresh(); } }, 'Todos')
+    );
   } else {
-    seg.append(h('button', { class: 'active', onClick: () => { tipoFilter = ''; refresh(); } }, 'Entradas ✕'));
+    seg.append(h('button', { class: 'active', type: 'button' }, 'Todos'));
   }
-  fragment.append(seg);
-
   fragment.append(
-    section(
-      null,
-      list(
-        row({ iconName: 'clip', iconColor: 'tint', title: 'Subir varios (admin)', sub: 'Asigna cada archivo a una persona por su nombre', chevron: true, onClick: bulkUpload })
+    h(
+      'div',
+      { class: 'toolbar' },
+      seg,
+      h(
+        'div',
+        { class: 'row-actions' },
+        !all.some((d) => d.archivo)
+          ? null
+          : all.some((d) => d.archivo && !offline.has(d.archivo))
+          ? h('button', { class: 'btn btn--small', type: 'button', title: 'Guarda los archivos en este móvil para verlos sin conexión', onClick: () => saveOffline(vistaMios && person ? all.filter((d) => d.asignado === person) : all) }, icon('importar', { size: 16, strokeWidth: 2 }), 'Sin conexión')
+          : h('span', { class: 'badge badge--green' }, '✓ Todo sin conexión'),
+        isAdmin() ? h('button', { class: 'btn btn--small', type: 'button', title: 'Asigna cada archivo a una persona según su nombre', onClick: bulkUpload }, icon('clip', { size: 16, strokeWidth: 2 }), 'Subir varios') : null
       )
     )
   );
+  const tipoCounts = new Map();
+  for (const d of all) tipoCounts.set(d.tipo || 'Otro', (tipoCounts.get(d.tipo || 'Otro') || 0) + 1);
+  if (tipoFilter && !tipoCounts.has(tipoFilter)) {
+    if (tipoFilter !== 'Entrada') tipoFilter = '';
+  }
+  if (tipoCounts.size > 1 || tipoFilter) {
+    fragment.append(
+      chips(
+        [{ value: '', label: 'Todo', count: all.length }, ...TIPOS.filter((t) => tipoCounts.has(t) || t === tipoFilter).map((t) => ({ value: t, label: t, count: tipoCounts.get(t) || 0 }))],
+        tipoFilter,
+        (v) => {
+          tipoFilter = v;
+          refresh();
+        },
+        { className: 'chips--scroll' }
+      )
+    );
+  }
 
   if (!all.length) {
     fragment.append(empty('documentos', 'Guarda aquí vuelos, hoteles y entradas.', 'Añadir reserva', create));
@@ -253,7 +378,7 @@ export function render() {
   }
 
   let items = all;
-  if (tipoFilter === 'Entrada') items = items.filter((d) => d.tipo === 'Entrada');
+  if (tipoFilter) items = items.filter((d) => (d.tipo || 'Otro') === tipoFilter);
   if (vistaMios && person) items = items.filter((d) => d.asignado === person);
 
   if (!items.length) {
@@ -273,7 +398,7 @@ export function render() {
     const rows = groups.get(tipo).map((d) => {
       const st = styleFor(d.tipo);
       const accessories = [];
-      if (d.archivo) accessories.push(badge(archivoLabel(d.archivo_tipo), 'tint'));
+      if (d.archivo) accessories.push(badge((offline.has(d.archivo) ? '✓ ' : '') + archivoLabel(d.archivo_tipo), offline.has(d.archivo) ? 'green' : 'sea'));
       if (d.asignado) accessories.push(badge(d.asignado, 'soft'));
       const r = row({
         iconName: st.iconName,
@@ -288,14 +413,14 @@ export function render() {
       });
       attachContextMenu(r, () => {
         const items2 = [];
-        if (d.archivo) items2.push({ label: 'Abrir archivo (' + archivoLabel(d.archivo_tipo) + ')', onClick: () => openArchivo(d) });
-        if (d.tipo === 'Vuelo') items2.push({ label: 'Boarding pass', onClick: () => boardingPass(d) });
-        items2.push({ label: d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', onClick: () => attachFile(d) });
-        if (d.archivo) items2.push({ label: 'Quitar archivo', danger: true, onClick: () => removeArchivo(d) });
-        if (d.url) items2.push({ label: 'Abrir enlace', onClick: () => window.open(d.url, '_blank') });
-        if (d.ubicacion) items2.push({ label: 'Ver en Google Maps', onClick: () => openExternal(mapUrl({ nombre: d.ubicacion, direccion: d.ubicacion })) });
-        items2.push({ label: 'Editar', onClick: () => edit(d) });
-        items2.push({ label: 'Eliminar', danger: true, onClick: () => removeItem(d) });
+        if (d.archivo) items2.push({ icon: 'documentos', label: 'Abrir archivo (' + archivoLabel(d.archivo_tipo) + ')', onClick: () => openArchivo(d) });
+        if (d.tipo === 'Vuelo') items2.push({ icon: 'avion', label: 'Boarding pass', onClick: () => boardingPass(d) });
+        items2.push({ icon: 'clip', label: d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', onClick: () => attachFile(d) });
+        if (d.archivo) items2.push({ icon: 'tache', label: 'Quitar archivo', danger: true, onClick: () => removeArchivo(d) });
+        if (d.url) items2.push({ icon: 'enlaces', label: 'Abrir enlace', onClick: () => openExternal(d.url) });
+        if (d.ubicacion) items2.push({ icon: 'mapa', label: 'Ver en el mapa', onClick: () => openExternal(mapUrl({ nombre: d.ubicacion, direccion: d.ubicacion })) });
+        items2.push({ icon: 'lapiz', label: 'Editar', onClick: () => edit(d) });
+        items2.push({ icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(d) });
         return items2;
       });
       return r;

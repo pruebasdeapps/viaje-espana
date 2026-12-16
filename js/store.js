@@ -1,5 +1,6 @@
 import { allItems, putItem, putItems, wipe } from './db.js';
 import { uid } from './ui.js';
+import { get as getSetting } from './settings.js';
 
 const listeners = new Set();
 let cache = new Map();
@@ -61,7 +62,7 @@ function hashStr(str) {
 }
 
 function stableId(raw) {
-  const key = [raw.collection || '', raw.titulo || raw.nombre || '', raw.fecha || raw.fecha_in || '', raw.hora || '', raw.lugar || raw.ciudad || ''].join('|');
+  const key = [raw.collection || '', raw.titulo || raw.nombre || raw.descripcion || '', raw.fecha || raw.fecha_in || '', raw.hora || '', raw.lugar || raw.ciudad || '', raw.monto != null ? raw.monto : ''].join('|');
   const hex = hashStr(key);
   return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20, 32);
 }
@@ -175,7 +176,9 @@ export async function save(collection, data) {
     deleted: false,
     created_at: existing.created_at || now,
     updated_at: now,
+    updated_by: getSetting('currentPerson') || existing.updated_by || '',
   };
+  if (!existing.created_by && !data.created_by) item.created_by = item.updated_by;
   cache.set(id, item);
   await putItem(item);
   bump();
@@ -244,6 +247,7 @@ export async function importJSON(text) {
   await putItems(normalized);
   for (const item of normalized) cache.set(item.id, item);
   bump();
+  if (normalized.length) notify(normalized[0]);
   emit();
   return normalized.length;
 }

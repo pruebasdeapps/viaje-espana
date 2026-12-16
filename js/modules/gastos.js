@@ -1,363 +1,832 @@
-import { h, openForm, confirmDialog, fmtMoney, fmtDate, todayISO, toast, attachContextMenu } from '../ui.js';
+// Gastos compartidos al estilo Tricount: Gastos · Saldos · Resumen
+import { h, icon, toast, fmtMoney, fmtDate, todayISO, addDaysISO, localISO, attachContextMenu, openSheet, exitOverlay, confirmDialog, actionSheet, avatar, avatarColor } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { all as settingsAll, get as getSetting } from '../settings.js';
-import { section, row, list, empty } from './common.js';
+import { section, row, list, empty, chips } from './common.js';
+import { penNote } from '../fx.js';
+import { pickImage, storeReceipt, receiptBlob, deleteReceipt, isPending } from '../media.js';
+import { openImage } from '../docviewer.js';
+import { uid } from '../ui.js';
+import { budgetCard } from './presupuesto.js';
+import { downloadExpenseReport } from './informe.js';
+import { amountInBase, balancesCents, settleCents, sharesOf, myShareCents, groupTotalCents, validateSplit, participantsOf as splitParticipants, TIPOS } from '../split.js';
 
 export const meta = { key: 'gastos', label: 'Gastos', icon: 'euro' };
 
-const METODOS_DEFAULT = ['Efectivo', 'Tarjeta', 'Bizum', 'Otro'];
 const CATEGORIAS_DEFAULT = ['Transporte', 'Alojamiento', 'Comida', 'Entradas', 'Compras', 'Salud', 'Otros'];
-const CAT_STYLE = {
-  Transporte: ['mapa', 'teal'],
-  Alojamiento: ['lugares', 'purple'],
-  Comida: ['estrella', 'orange'],
-  Entradas: ['documentos', 'indigo'],
-  Compras: ['gastos', 'pink'],
-  Salud: ['info', 'red'],
-  Otros: ['info', 'gray'],
+const METODOS_DEFAULT = ['Efectivo', 'Tarjeta', 'Bizum', 'Otro'];
+const EMOJI = {
+  Transporte: '🚕',
+  Alojamiento: '🏨',
+  Comida: '🍽️',
+  Entradas: '🎟️',
+  Compras: '🛍️',
+  Salud: '💊',
+  Otros: '💸',
+  reembolso: '💶',
+  ingreso: '💰',
 };
 const CAT_COLOR = {
-  Transporte: 'var(--teal)',
-  Alojamiento: 'var(--purple)',
-  Comida: 'var(--orange)',
-  Entradas: 'var(--indigo)',
-  Compras: 'var(--pink)',
-  Salud: 'var(--red)',
-  Otros: 'var(--tint)',
+  Transporte: 'var(--c-teal)',
+  Alojamiento: 'var(--c-plum)',
+  Comida: 'var(--c-sun)',
+  Entradas: 'var(--c-coral)',
+  Compras: 'var(--c-rose)',
+  Salud: 'var(--c-red)',
+  Otros: 'var(--c-gray)',
 };
+const EXTRA_COLORS = ['var(--c-sea)', 'var(--c-olive)', 'var(--c-teal)', 'var(--c-plum)', 'var(--c-rose)'];
+const catColor = (k, i = 0) => CAT_COLOR[k] || EXTRA_COLORS[i % EXTRA_COLORS.length];
+const emojiFor = (g) => (g.tipo === 'reembolso' ? EMOJI.reembolso : g.tipo === 'ingreso' ? EMOJI.ingreso : EMOJI[g.categoria] || '🧾');
 
 const baseCurrency = () => settingsAll().currency;
 const rates = () => settingsAll().rates;
 const people = () => getSetting('people') || [];
-const metodos = () => getSetting('metodos') || METODOS_DEFAULT;
 const categorias = () => getSetting('gastoCategories') || CATEGORIAS_DEFAULT;
+const metodos = () => getSetting('metodos') || METODOS_DEFAULT;
+const me = () => getSetting('currentPerson') || '';
+const money = (cents) => fmtMoney(cents / 100, baseCurrency());
+const opts = () => ({ everyone: everyone(storeList('gastos')), base: baseCurrency(), rates: rates() });
 
-export function toBase(monto, moneda) {
-  const r = rates();
-  const base = baseCurrency();
-  const rate = r[moneda] || 1;
-  const baseRate = r[base] || 1;
-  return (Number(monto) || 0) * (baseRate / rate);
-}
-
-function allPeopleSet(items) {
+function everyone(items) {
   const set = new Set(people());
-  items.forEach((g) => {
+  for (const g of items) {
     if (g.pagado_por) set.add(g.pagado_por);
     if (Array.isArray(g.participantes)) g.participantes.forEach((p) => set.add(p));
-  });
-  return [...set];
+  }
+  return [...set].filter(Boolean);
 }
 
+// ---------- API usada por otros módulos ----------
+export function baseOf(g) {
+  return amountInBase(g, { base: baseCurrency(), rates: rates() });
+}
+export function toBase(monto, moneda) {
+  return amountInBase({ monto, moneda }, { base: baseCurrency(), rates: rates() });
+}
 export function participantsOf(g, all) {
-  if (Array.isArray(g.participantes) && g.participantes.length) return g.participantes;
-  return all || people();
+  return splitParticipants(g, all || people());
 }
-
 export function paidByPerson(items) {
-  const names = allPeopleSet(items);
-  return names.map((p) => ({
+  return everyone(items).map((p) => ({
     label: p,
-    value: items.filter((g) => (g.pagado_por || '') === p).reduce((s, g) => s + toBase(g.monto, g.moneda), 0),
+    value: items.filter((g) => g.tipo !== 'reembolso' && g.tipo !== 'ingreso' && g.pagado_por === p).reduce((s, g) => s + baseOf(g), 0),
   }));
 }
-
 export function computeBalances(items) {
-  const names = allPeopleSet(items);
-  const bal = new Map(names.map((p) => [p, 0]));
-  for (const g of items) {
-    const amt = toBase(g.monto, g.moneda);
-    const payer = g.pagado_por;
-    if (payer) bal.set(payer, (bal.get(payer) || 0) + amt);
-    const parts = participantsOf(g, names);
-    if (parts.length) {
-      const share = amt / parts.length;
-      for (const p of parts) bal.set(p, (bal.get(p) || 0) - share);
-    }
-  }
-  return bal;
+  const bal = balancesCents(items, { everyone: everyone(items), base: baseCurrency(), rates: rates() });
+  return new Map([...bal].map(([k, v]) => [k, v / 100]));
 }
-
 export function settle(balances) {
-  const debtors = [];
-  const creditors = [];
-  for (const [name, v] of balances) {
-    const r = Math.round(v * 100) / 100;
-    if (r < -0.005) debtors.push({ name, v: -r });
-    else if (r > 0.005) creditors.push({ name, v: r });
-  }
-  debtors.sort((a, b) => b.v - a.v);
-  creditors.sort((a, b) => b.v - a.v);
-  const transfers = [];
-  let i = 0;
-  let j = 0;
-  while (i < debtors.length && j < creditors.length) {
-    const pay = Math.min(debtors[i].v, creditors[j].v);
-    transfers.push({ from: debtors[i].name, to: creditors[j].name, amount: Math.round(pay * 100) / 100 });
-    debtors[i].v -= pay;
-    creditors[j].v -= pay;
-    if (debtors[i].v < 0.005) i++;
-    if (creditors[j].v < 0.005) j++;
-  }
-  return transfers;
+  const cents = new Map([...balances].map(([k, v]) => [k, Math.round(v * 100)]));
+  return settleCents(cents).map((t) => ({ from: t.from, to: t.to, amount: t.cents / 100 }));
+}
+export function groupTotal(items) {
+  return groupTotalCents(items, { base: baseCurrency(), rates: rates() }) / 100;
 }
 
-function styleFor(cat) {
-  const [iconName, iconColor] = CAT_STYLE[cat] || CAT_STYLE.Otros;
-  return { iconName, iconColor };
-}
+// ---------- Formulario estilo Tricount ----------
+function expenseForm(item = {}) {
+  const isEdit = !!item.id;
+  const all = everyone(storeList('gastos'));
+  const state = {
+    tipo: item.tipo || 'gasto',
+    descripcion: item.descripcion || '',
+    monto: item.monto ?? '',
+    moneda: item.moneda || baseCurrency(),
+    pagado_por: item.pagado_por || me() || all[0] || '',
+    fecha: item.fecha || todayISO(),
+    categoria: item.categoria || '',
+    metodo: item.metodo || '',
+    nota: item.nota || '',
+    participantes: Array.isArray(item.participantes) && item.participantes.length ? [...item.participantes] : [...all],
+    modo: (item.reparto && item.reparto.modo) || 'iguales',
+    valores: { ...((item.reparto && item.reparto.valores) || {}) },
+  };
+  if (state.tipo === 'reembolso' && !item.participantes) state.participantes = [];
+  const gastoId = item.id || uid();
+  let recibo = item.recibo || null;
+  let reciboOriginal = item.recibo || null;
 
-function distinctCategories(items) {
-  const set = new Set(categorias());
-  items.forEach((g) => g.categoria && set.add(g.categoria));
-  return [...set];
-}
+  let overlay;
+  const close = () => exitOverlay(overlay);
+  const body = h('div', { class: 'xform' });
 
-function distinctPayers(items) {
-  const set = new Set(people());
-  items.forEach((g) => g.pagado_por && set.add(g.pagado_por));
-  return [...set];
-}
+  const amountInput = h('input', { class: 'xform__amount', type: 'number', inputmode: 'decimal', step: 'any', placeholder: '0,00', value: state.monto });
+  const currencySel = h('select', { class: 'xform__cur' }, ...Object.keys(rates()).map((c) => h('option', { value: c, selected: c === state.moneda }, c)));
+  const titleInput = h('input', { class: 'xform__title', type: 'text', placeholder: 'Ej.: Cena en Botín', value: state.descripcion, maxlength: 80 });
+  const splitBox = h('div', { class: 'split' });
+  const conv = h('div', { class: 'xform__conv' });
+  const rateInput = h('input', { class: 'xform__rate', type: 'number', inputmode: 'decimal', step: 'any', min: '0' });
+  const rateRow = h('label', { class: 'xform__raterow' }, h('span', {}, '1 ' + baseCurrency() + ' ='), rateInput, h('span', { class: 'xform__ratecur' }));
+  const rateFor = (c) => {
+    if (isEdit && item.moneda === c && Number(item.tasa) > 0 && item.base === baseCurrency()) return Number(item.tasa);
+    const r = rates();
+    return Math.round(((Number(r[c]) || 1) / (Number(r[baseCurrency()]) || 1)) * 10000) / 10000;
+  };
+  rateInput.value = rateFor(state.moneda);
 
-function fieldsFor(items) {
-  return [
-    { name: 'fecha', label: 'Fecha', type: 'date', required: true, section: 'Gasto' },
-    { name: 'descripcion', label: 'Descripción', required: true, section: 'Gasto' },
-    { name: 'categoria', label: 'Tipo de gasto', type: 'combobox', options: distinctCategories(items), required: true, section: 'Gasto' },
-    { name: 'monto', label: 'Monto', type: 'number', required: true, section: 'Importe' },
-    { name: 'moneda', label: 'Moneda', type: 'select', options: Object.keys(rates()), section: 'Importe' },
-    { name: 'metodo', label: 'Método', type: 'select', options: metodos(), section: 'Importe' },
-    { name: 'pagado_por', label: 'Pagado por', type: 'combobox', options: distinctPayers(items), section: 'Importe' },
-    { name: 'participantes', label: 'Dividir entre', type: 'people', options: distinctPayers(items), section: 'Reparto' },
-    { name: 'nota', label: 'Notas', type: 'textarea', section: 'Importe' },
-    { name: 'id', type: 'hidden' },
-  ];
-}
+  const amountCents = () => Math.round((Number(amountInput.value) || 0) * 100);
+  const baseAmount = () => {
+    const c = currencySel.value;
+    const m = Number(amountInput.value) || 0;
+    if (c === baseCurrency()) return m;
+    const r = Number(rateInput.value) || rateFor(c);
+    return m / r;
+  };
+  const updateConv = () => {
+    const c = currencySel.value;
+    const foreign = c !== baseCurrency();
+    rateRow.style.display = foreign ? '' : 'none';
+    rateRow.querySelector('.xform__ratecur').textContent = c;
+    conv.textContent = foreign && amountInput.value ? '≈ ' + fmtMoney(baseAmount(), baseCurrency()) : '';
+  };
 
-export function create() {
-  openForm({
-    title: 'Nuevo gasto',
-    values: { fecha: todayISO(), moneda: baseCurrency(), pagado_por: getSetting('currentPerson') || '' },
-    fields: fieldsFor(storeList('gastos')),
-    onSubmit: async (data) => {
-      await save('gastos', data);
-      toast('Gasto guardado', 'success');
-    },
+  const seg = (options, value, onPick, cls = '') =>
+    h(
+      'div',
+      { class: 'tabs ' + cls },
+      ...options.map(([v, l]) => h('button', { type: 'button', class: 'tabs__btn' + (v === value ? ' tabs__btn--on' : ''), onClick: () => onPick(v) }, l))
+    );
+
+  const personPicker = (value, onPick) =>
+    h(
+      'div',
+      { class: 'ppick' },
+      ...all.map((p) =>
+        h('button', { type: 'button', class: 'ppick__item' + (p === value ? ' ppick__item--on' : ''), onClick: () => onPick(p) }, avatar(p, 'sm'), h('span', {}, p))
+      )
+    );
+
+  const renderSplit = () => {
+    const isTransfer = state.tipo === 'reembolso';
+    const total = amountCents();
+    const g = { participantes: state.participantes, reparto: { modo: state.modo, valores: state.valores } };
+    const shares = state.participantes.length ? sharesOf(g, total / 100, all) : new Map();
+    const rows = all
+      .filter((p) => !(isTransfer && p === state.pagado_por))
+      .map((p) => {
+        const on = state.participantes.includes(p);
+        const share = shares.get(p) || 0;
+        const input =
+          !isTransfer && on && state.modo !== 'iguales'
+            ? h('input', {
+                class: 'split__val',
+                type: 'number',
+                inputmode: 'decimal',
+                step: state.modo === 'partes' ? '1' : 'any',
+                min: '0',
+                value: state.valores[p] ?? (state.modo === 'partes' ? 1 : ''),
+                placeholder: state.modo === 'partes' ? '1' : '0,00',
+                onClick: (e) => e.stopPropagation(),
+                onInput: (e) => {
+                  state.valores[p] = e.target.value === '' ? '' : Number(e.target.value);
+                  refreshAmounts();
+                },
+              })
+            : null;
+        return h(
+          'div',
+          {
+            class: 'split__row' + (on ? ' split__row--on' : ''),
+            role: 'checkbox',
+            'aria-checked': on ? 'true' : 'false',
+            tabindex: '0',
+            onClick: () => {
+              if (isTransfer) state.participantes = [p];
+              else if (on) state.participantes = state.participantes.filter((x) => x !== p);
+              else state.participantes = [...state.participantes, p];
+              renderSplit();
+            },
+          },
+          h('span', { class: 'split__check' }, on ? icon('check', { size: 14, strokeWidth: 3.2 }) : null),
+          avatar(p, 'sm'),
+          h('span', { class: 'split__name' }, p + (p === me() ? ' (yo)' : '')),
+          input,
+          h('span', { class: 'split__amt', dataset: { name: p } }, on && total ? fmtMoney(share / 100, currencySel.value) : '')
+        );
+      });
+    splitBox.replaceChildren(
+      h(
+        'div',
+        { class: 'split__head' },
+        h('strong', {}, isTransfer ? 'Para' : 'Para quién'),
+        !isTransfer
+          ? h(
+              'button',
+              {
+                type: 'button',
+                class: 'link-btn',
+                onClick: () => {
+                  state.participantes = state.participantes.length === all.length ? [] : [...all];
+                  renderSplit();
+                },
+              },
+              state.participantes.length === all.length ? 'Ninguno' : 'Todos'
+            )
+          : null
+      ),
+      !isTransfer
+        ? seg(
+            [
+              ['iguales', 'A partes iguales'],
+              ['partes', 'Por partes'],
+              ['importes', 'Por importes'],
+            ],
+            state.modo,
+            (v) => {
+              state.modo = v;
+              renderSplit();
+            },
+            'tabs--small'
+          )
+        : null,
+      h('div', { class: 'split__list' }, ...rows),
+      state.modo === 'importes' && !isTransfer ? h('div', { class: 'split__hint', id: 'split-hint' }) : null
+    );
+    refreshAmounts();
+  };
+
+  const refreshAmounts = () => {
+    const total = amountCents();
+    const g = { participantes: state.participantes, reparto: { modo: state.modo, valores: state.valores } };
+    const shares = state.participantes.length ? sharesOf(g, total / 100, all) : new Map();
+    splitBox.querySelectorAll('.split__amt').forEach((el) => {
+      const n = el.dataset.name;
+      el.textContent = state.participantes.includes(n) && total ? fmtMoney((shares.get(n) || 0) / 100, currencySel.value) : '';
+    });
+    const hint = splitBox.querySelector('#split-hint');
+    if (hint) {
+      const sum = state.participantes.reduce((s, p) => s + Math.round((Number(state.valores[p]) || 0) * 100), 0);
+      const diff = total - sum;
+      hint.textContent = diff === 0 ? '✓ Los importes cuadran' : (diff > 0 ? 'Faltan ' : 'Sobran ') + fmtMoney(Math.abs(diff) / 100, currencySel.value);
+      hint.className = 'split__hint' + (diff === 0 ? ' split__hint--ok' : ' split__hint--bad');
+    }
+  };
+
+  const payerBox = h('div', {});
+  const tipoBox = h('div', {});
+  const catBox = h('div', {});
+  const renderTop = () => {
+    tipoBox.replaceChildren(
+      seg(
+        Object.entries(TIPOS),
+        state.tipo,
+        (v) => {
+          const was = state.tipo;
+          state.tipo = v;
+          if (v === 'reembolso') {
+            state.modo = 'iguales';
+            state.participantes = state.participantes.filter((p) => p !== state.pagado_por).slice(0, 1);
+          } else if (was === 'reembolso') state.participantes = [...all];
+          renderTop();
+          renderSplit();
+        }
+      )
+    );
+    payerBox.replaceChildren(
+      h('div', { class: 'xform__label' }, state.tipo === 'ingreso' ? 'Recibido por' : state.tipo === 'reembolso' ? 'De' : 'Pagado por'),
+      personPicker(state.pagado_por, (p) => {
+        state.pagado_por = p;
+        if (state.tipo === 'reembolso') state.participantes = state.participantes.filter((x) => x !== p);
+        renderTop();
+        renderSplit();
+      })
+    );
+    catBox.replaceChildren(
+      ...(state.tipo === 'gasto'
+        ? [
+            h('div', { class: 'xform__label' }, 'Categoría'),
+            h(
+              'div',
+              { class: 'emochips' },
+              ...categorias().map((c) =>
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'emochip' + (state.categoria === c ? ' emochip--on' : ''),
+                    onClick: () => {
+                      state.categoria = state.categoria === c ? '' : c;
+                      renderTop();
+                    },
+                  },
+                  h('span', {}, EMOJI[c] || '🏷️'),
+                  c
+                )
+              )
+            ),
+          ]
+        : [])
+    );
+  };
+
+  const receiptBox = h('div', { class: 'receipt' });
+  const paintReceipt = async () => {
+    if (!recibo) {
+      receiptBox.replaceChildren(
+        h('div', { class: 'xform__label' }, 'Recibo'),
+        h(
+          'div',
+          { class: 'receipt__btns' },
+          h('button', { class: 'btn btn--small', type: 'button', onClick: () => addPhoto(true) }, icon('camara', { size: 17, strokeWidth: 2 }), 'Hacer foto'),
+          h('button', { class: 'btn btn--small', type: 'button', onClick: () => addPhoto(false) }, icon('importar', { size: 17, strokeWidth: 2 }), 'Elegir de la galería')
+        )
+      );
+      return;
+    }
+    const img = h('img', { class: 'receipt__img', alt: 'Recibo' });
+    receiptBox.replaceChildren(
+      h('div', { class: 'xform__label' }, 'Recibo'),
+      h(
+        'div',
+        { class: 'receipt__card' },
+        h('button', { class: 'receipt__thumb', type: 'button', onClick: async () => openImage(await receiptBlob(recibo), { nombre: 'Recibo · ' + (titleInput.value || 'gasto') }) }, img),
+        h('div', { class: 'receipt__info' }, h('b', {}, 'Foto adjunta'), h('small', {}, isPending(recibo) ? 'Se subirá al tener conexión' : 'Guardada en la nube y en este móvil')),
+        h('button', { class: 'row__more', type: 'button', 'aria-label': 'Quitar foto', onClick: () => { recibo = null; paintReceipt(); } }, icon('cerrar', { size: 18, strokeWidth: 2.2 }))
+      )
+    );
+    try {
+      const b = await receiptBlob(recibo);
+      img.src = URL.createObjectURL(b);
+    } catch (_) {
+      img.alt = 'Sin conexión';
+    }
+  };
+  const addPhoto = async (camera) => {
+    const file = await pickImage({ camera });
+    if (!file) return;
+    toast('Guardando foto…');
+    try {
+      const r = await storeReceipt(file, gastoId);
+      recibo = r.path;
+      toast(r.pending ? 'Foto guardada; se subirá al tener conexión' : 'Foto del recibo añadida', 'success');
+      paintReceipt();
+    } catch (e) {
+      toast(e.message || 'No se pudo guardar la foto', 'error');
+    }
+  };
+  paintReceipt();
+
+  const dateInput = h('input', { type: 'date', value: state.fecha });
+  const metodoSel = h('select', {}, h('option', { value: '' }, '—'), ...metodos().map((m) => h('option', { value: m, selected: m === state.metodo }, m)));
+  const notaInput = h('textarea', { rows: 2, placeholder: 'Notas (opcional)' }, state.nota);
+
+  amountInput.addEventListener('input', () => {
+    updateConv();
+    refreshAmounts();
   });
+  rateInput.addEventListener('input', updateConv);
+  currencySel.addEventListener('change', () => {
+    rateInput.value = rateFor(currencySel.value);
+    updateConv();
+    refreshAmounts();
+  });
+
+  const submit = async () => {
+    const monto = Number(amountInput.value);
+    const descripcion = titleInput.value.trim() || (state.tipo === 'reembolso' ? 'Reembolso' : '');
+    if (!monto || monto <= 0) return toast('Escribe el importe', 'error'), amountInput.focus();
+    if (!descripcion) return toast('Ponle un título', 'error'), titleInput.focus();
+    if (!state.pagado_por) return toast('Elige quién pagó', 'error');
+    const reparto = state.modo === 'iguales' ? null : { modo: state.modo, valores: Object.fromEntries(state.participantes.map((p) => [p, Number(state.valores[p]) || (state.modo === 'partes' ? 1 : 0)])) };
+    const err = validateSplit(monto, reparto, state.participantes);
+    if (err) return toast(err, 'error');
+    const moneda = currencySel.value;
+    if (reciboOriginal && reciboOriginal !== recibo) deleteReceipt(reciboOriginal);
+    reciboOriginal = recibo;
+    const data = {
+      ...(isEdit ? item : {}),
+      id: gastoId,
+      recibo,
+      tipo: state.tipo,
+      descripcion,
+      monto,
+      moneda,
+      base: baseCurrency(),
+      monto_base: Math.round(baseAmount() * 100) / 100,
+      tasa: moneda === baseCurrency() ? 1 : Number(rateInput.value) || rateFor(moneda),
+      pagado_por: state.pagado_por,
+      participantes: [...state.participantes],
+      reparto,
+      fecha: dateInput.value || todayISO(),
+      categoria: state.tipo === 'gasto' ? state.categoria || 'Otros' : '',
+      metodo: metodoSel.value,
+      nota: notaInput.value.trim(),
+    };
+    await save('gastos', data);
+    toast(isEdit ? 'Guardado' : state.tipo === 'reembolso' ? 'Reembolso registrado' : 'Gasto añadido', 'success');
+    close();
+  };
+
+  renderTop();
+  body.append(
+    tipoBox,
+    h('div', { class: 'xform__money' }, amountInput, currencySel),
+    conv,
+    rateRow,
+    titleInput,
+    payerBox,
+    catBox,
+    splitBox,
+    receiptBox,
+    h(
+      'div',
+      { class: 'list xform__more' },
+      h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Fecha'), dateInput),
+      h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Método'), metodoSel),
+      h('label', { class: 'field field--stack' }, notaInput)
+    ),
+    isEdit
+      ? h(
+          'button',
+          {
+            class: 'btn btn--danger-soft btn--block',
+            type: 'button',
+            onClick: async () => {
+              if (await removeItem(item)) close();
+            },
+          },
+          icon('papelera', { size: 18, strokeWidth: 2 }),
+          'Eliminar'
+        )
+      : null,
+    h('button', { class: 'btn btn--primary btn--block btn--lg', type: 'button', onClick: submit }, isEdit ? 'Guardar cambios' : 'Añadir')
+  );
+  renderSplit();
+  updateConv();
+
+  const sheet = openSheet({
+    title: isEdit ? 'Editar' : 'Nuevo movimiento',
+    body,
+    leading: h('button', { class: 'nav-btn', type: 'button', onClick: () => close() }, 'Cancelar'),
+    trailing: h('button', { class: 'nav-btn nav-btn--strong', type: 'button', onClick: submit }, 'Guardar'),
+  });
+  overlay = sheet._overlay;
+  sheet.classList.add('sheet--tall');
+  if (!isEdit) setTimeout(() => amountInput.focus(), 250);
+}
+
+export function create(pre) {
+  expenseForm(pre && !(pre instanceof Event) && typeof pre === 'object' ? { ...pre, id: undefined } : {});
 }
 
 function edit(item) {
-  openForm({
-    title: 'Editar gasto',
-    values: item,
-    fields: fieldsFor(storeList('gastos')),
-    onSubmit: async (data) => {
-      await save('gastos', data);
-      toast('Gasto guardado', 'success');
-    },
-  });
+  expenseForm(item);
 }
 
 async function removeItem(g) {
-  if (await confirmDialog('¿Eliminar «' + g.descripcion + '»?', { title: 'Eliminar gasto' })) {
+  if (await confirmDialog('¿Eliminar «' + g.descripcion + '»?', { title: 'Eliminar' })) {
+    if (g.recibo) deleteReceipt(g.recibo);
     await remove(g.id);
     toast('Eliminado', 'success');
+    return true;
   }
+  return false;
+}
+
+async function markPaid(t) {
+  if (!(await confirmDialog(t.from + ' paga ' + money(t.cents) + ' a ' + t.to + '. ¿Registrar el reembolso?', { okText: 'Marcar como pagado', danger: false }))) return;
+  await save('gastos', {
+    tipo: 'reembolso',
+    descripcion: 'Reembolso',
+    monto: t.cents / 100,
+    moneda: baseCurrency(),
+    base: baseCurrency(),
+    monto_base: t.cents / 100,
+    pagado_por: t.from,
+    participantes: [t.to],
+    fecha: todayISO(),
+  });
+  toast('Reembolso registrado', 'success');
 }
 
 export function primaryAction() {
-  return { icon: 'plus', label: 'Añadir gasto', onClick: create };
+  return { icon: 'plus', label: 'Nuevo gasto', onClick: create };
 }
 
-let view = 'lista';
+// ---------- Vistas ----------
+let tab = 'gastos';
+let catFilter = 'Todas';
 const refresh = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 
-function barList(items) {
-  const max = Math.max(...items.map((i) => i.value), 0);
-  const wrap = h('div', { class: 'list' });
-  items.forEach((it, idx) => {
-    const pct = max ? Math.round((it.value / max) * 100) : 0;
-    wrap.append(
-      h(
-        'div',
-        { class: 'bar-item' + (idx ? ' bar-item--sep' : '') },
-        h(
-          'div',
-          { class: 'bar-item__top' },
-          h('span', {}, it.label),
-          h('span', { class: 'bar-item__val' }, fmtMoney(it.value, baseCurrency()) + (it.sub ? ' · ' + it.sub : ''))
-        ),
-        h('div', { class: 'bar' }, h('span', { style: { width: pct + '%', background: it.color || 'var(--tint)' } }))
-      )
-    );
-  });
-  return wrap;
+function dayLabel(fecha) {
+  const hoy = todayISO();
+  if (fecha === hoy) return 'Hoy';
+  if (fecha === addDaysISO(hoy, -1)) return 'Ayer';
+  if (fecha === 'Sin fecha') return fecha;
+  return fmtDate(fecha);
 }
 
-function weekMonday(dateStr) {
-  const d = new Date(dateStr + 'T00:00:00');
-  const day = (d.getDay() + 6) % 7;
-  d.setDate(d.getDate() - day);
-  return d.toISOString().slice(0, 10);
+function summaryCards(items) {
+  const o = opts();
+  const mine = me() ? myShareCents(items, me(), o) : null;
+  const total = groupTotalCents(items, o);
+  const bal = balancesCents(items, o);
+  const myBal = me() ? bal.get(me()) || 0 : null;
+  return h(
+    'div',
+    { class: 'tc-summary-wrap' },
+    h(
+    'div',
+    { class: 'tc-summary' },
+    h('div', { class: 'tc-summary__card' }, h('small', {}, mine != null ? 'Mis gastos' : 'Gastos'), h('b', {}, mine != null ? money(mine) : String(items.length))),
+    h('div', { class: 'tc-summary__card' }, h('small', {}, 'Gastos totales'), h('b', {}, money(total))),
+    myBal != null
+      ? h(
+          'button',
+          { type: 'button', class: 'tc-summary__bal ' + (myBal > 0 ? 'pos' : myBal < 0 ? 'neg' : ''), onClick: () => { tab = 'saldos'; refresh(); } },
+          myBal === 0 ? 'Estás al día ✓' : myBal > 0 ? 'Te deben ' + money(myBal) : 'Debes ' + money(-myBal),
+          icon('chevron', { size: 15, strokeWidth: 2.6 })
+        )
+      : null
+    ),
+    penNote(total / 100)
+  );
+}
+
+function expenseRow(g) {
+  const isT = g.tipo === 'reembolso';
+  const foreign = g.moneda && g.moneda !== baseCurrency();
+  const meShare = me() && !isT ? sharesOf(g, baseOf(g), everyone(storeList('gastos'))).get(me()) || 0 : 0;
+  const sub = isT
+    ? g.pagado_por + ' → ' + (g.participantes || []).join(', ')
+    : (g.tipo === 'ingreso' ? 'Recibido por ' : 'Pagado por ') + (g.pagado_por === me() ? 'mí' : g.pagado_por || '—');
+  const r = row({
+    leading: h('span', { class: 'emo' + (isT ? ' emo--transfer' : '') }, emojiFor(g), g.recibo ? h('i', { class: 'emo__clip', title: 'Con recibo' }, '📎') : null),
+    title: g.descripcion,
+    sub,
+    accessory: h(
+      'span',
+      { class: 'amount' + (isT ? ' amount--muted' : '') },
+      h('b', {}, fmtMoney(g.monto, g.moneda || baseCurrency())),
+      foreign ? h('small', {}, '≈ ' + fmtMoney(baseOf(g), baseCurrency())) : meShare ? h('small', {}, 'mi parte ' + money(meShare)) : null
+    ),
+    onClick: () => edit(g),
+  });
+  attachContextMenu(r, () => [
+    g.recibo
+      ? {
+          icon: 'camara',
+          label: 'Ver recibo',
+          onClick: async () => {
+            try {
+              openImage(await receiptBlob(g.recibo), { nombre: 'Recibo · ' + g.descripcion });
+            } catch (e) {
+              toast(e.message, 'error');
+            }
+          },
+        }
+      : null,
+    { icon: 'lapiz', label: 'Editar', onClick: () => edit(g) },
+    {
+      icon: 'plus',
+      label: 'Duplicar para hoy',
+      onClick: async () => {
+        const copy = { ...g, fecha: todayISO() };
+        delete copy.id;
+        delete copy.created_at;
+        delete copy.created_by;
+        delete copy.recibo;
+        await save('gastos', copy);
+        toast('Duplicado', 'success');
+      },
+    },
+    { icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(g) },
+  ], { button: false });
+  return r;
+}
+
+function gastosView(all) {
+  const frag = h('div', {});
+  const cats = new Map();
+  for (const g of all) {
+    const k = g.tipo === 'reembolso' ? 'Reembolsos' : g.categoria || 'Otros';
+    cats.set(k, (cats.get(k) || 0) + 1);
+  }
+  if (catFilter !== 'Todas' && !cats.has(catFilter)) catFilter = 'Todas';
+  if (cats.size > 1) {
+    frag.append(
+      chips(
+        [{ value: 'Todas', label: 'Todas', count: all.length }, ...[...cats.entries()].map(([k, n]) => ({ value: k, label: (k === 'Reembolsos' ? EMOJI.reembolso : EMOJI[k] || '🏷️') + ' ' + k, count: n }))],
+        catFilter,
+        (v) => {
+          catFilter = v;
+          refresh();
+        },
+        { className: 'chips--scroll' }
+      )
+    );
+  }
+  const items = catFilter === 'Todas' ? all : all.filter((g) => (g.tipo === 'reembolso' ? 'Reembolsos' : g.categoria || 'Otros') === catFilter);
+  const groups = new Map();
+  for (const g of items) {
+    const k = g.fecha || 'Sin fecha';
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(g);
+  }
+  for (const [fecha, gs] of [...groups.entries()].sort((a, b) => b[0].localeCompare(a[0]))) {
+    const dayTotal = gs.filter((g) => g.tipo !== 'reembolso').reduce((s, g) => s + (g.tipo === 'ingreso' ? -1 : 1) * baseOf(g), 0);
+    frag.append(
+      h(
+        'section',
+        { class: 'section' },
+        h('div', { class: 'section__header section__header--row' }, h('span', {}, dayLabel(fecha)), h('span', { class: 'section__total' }, fmtMoney(dayTotal, baseCurrency()))),
+        list(...gs.map(expenseRow)),
+        penNote(dayTotal)
+      )
+    );
+  }
+  return frag;
+}
+
+function saldosView(items) {
+  const frag = h('div', {});
+  const o = opts();
+  const bal = balancesCents(items, o);
+  const max = Math.max(1, ...[...bal.values()].map((v) => Math.abs(v)));
+  const sorted = [...bal.entries()].sort((a, b) => b[1] - a[1]);
+  frag.append(
+    section(
+      null,
+      h(
+        'div',
+        { class: 'list balances' },
+        ...sorted.map(([name, v]) => {
+          const pct = Math.max(v ? 4 : 0, Math.round((Math.abs(v) / max) * 100));
+          const side = v > 0 ? 'pos' : v < 0 ? 'neg' : 'zero';
+          return h(
+            'div',
+            { class: 'bal bal--' + side + (name === me() ? ' bal--me' : '') },
+            h('div', { class: 'bal__neg' }, v < 0 ? h('span', { class: 'bal__bar', style: { width: pct + '%' } }, h('em', {}, '−' + money(-v))) : h('span', { class: 'bal__name' }, avatar(name, 'xs'), name + (name === me() ? ' (yo)' : ''))),
+            h('div', { class: 'bal__pos' }, v > 0 ? h('span', { class: 'bal__bar', style: { width: pct + '%' } }, h('em', {}, '+' + money(v))) : v < 0 ? h('span', { class: 'bal__name' }, avatar(name, 'xs'), name + (name === me() ? ' (yo)' : '')) : h('span', { class: 'bal__zero' }, '0,00 €'))
+          );
+        })
+      )
+    )
+  );
+  const transfers = settleCents(bal);
+  frag.append(
+    section(
+      '¿Cómo saldar cuentas?',
+      transfers.length
+        ? h(
+            'div',
+            { class: 'list' },
+            ...transfers.map((t) =>
+              h(
+                'div',
+                { class: 'settle' + (t.from === me() || t.to === me() ? ' settle--me' : '') },
+                h(
+                  'div',
+                  { class: 'settle__who' },
+                  avatar(t.from, 'sm'),
+                  h('div', { class: 'settle__txt' }, h('b', {}, t.from === me() ? 'Tú' : t.from), h('span', {}, t.from === me() ? ' debes a ' : ' debe a '), h('b', {}, t.to === me() ? 'ti' : t.to)),
+                  h('strong', { class: 'settle__amt' }, money(t.cents))
+                ),
+                h('button', { class: 'btn btn--small btn--outline', type: 'button', onClick: () => markPaid(t) }, 'Marcar como pagado')
+              )
+            )
+          )
+        : h('div', { class: 'allgood' }, h('span', {}, '🎉'), h('b', {}, '¡Todo cuadra!'), h('small', {}, 'Nadie debe nada a nadie.')),
+      transfers.length ? 'Propuesta con el menor número de pagos. Al marcarlo se añade un reembolso.' : null
+    )
+  );
+  return frag;
 }
 
 function resumenView(items) {
   const frag = h('div', {});
-  const total = items.reduce((s, g) => s + toBase(g.monto, g.moneda), 0);
-
   frag.append(
     h(
-      'div',
-      { class: 'hero', style: { marginBottom: '26px' } },
-      h('span', { class: 'hero__label' }, 'Total del viaje'),
-      h('span', { class: 'hero__value' }, fmtMoney(total, baseCurrency())),
-      h('span', { style: { opacity: 0.9, fontSize: '14px' } }, items.length + ' gastos registrados')
+      'button',
+      { class: 'report-btn', type: 'button', onClick: () => downloadExpenseReport() },
+      h('span', { class: 'report-btn__ic' }, icon('documentos', { size: 22, strokeWidth: 2 })),
+      h('span', { class: 'report-btn__txt' }, h('b', {}, 'Descargar informe PDF'), h('small', {}, 'Totales, saldos, cómo saldar cuentas, categorías, días y todos los movimientos')),
+      icon('importar', { size: 20, strokeWidth: 2 })
     )
   );
-
-  const payers = distinctPayers(items);
-  const porPersona = payers
-    .map((p) => ({
-      label: p,
-      value: items.filter((g) => (g.pagado_por || '') === p).reduce((s, g) => s + toBase(g.monto, g.moneda), 0),
-      count: items.filter((g) => (g.pagado_por || '') === p).length,
-    }))
-    .sort((a, b) => b.value - a.value);
+  const gastos = items.filter((g) => g.tipo !== 'reembolso');
+  const total = gastos.reduce((s, g) => s + (g.tipo === 'ingreso' ? -1 : 1) * baseOf(g), 0);
+  const porTipo = new Map();
+  for (const g of gastos) {
+    if (g.tipo === 'ingreso') continue;
+    const k = g.categoria || 'Otros';
+    porTipo.set(k, (porTipo.get(k) || 0) + baseOf(g));
+  }
+  const tipos = [...porTipo.entries()].sort((a, b) => b[1] - a[1]);
+  const sumTipos = tipos.reduce((s, [, v]) => s + v, 0);
+  let acc = 0;
+  const stops = tipos.map(([k, v], i) => {
+    const from = sumTipos ? (acc / sumTipos) * 100 : 0;
+    acc += v;
+    return `${catColor(k, i)} ${from}% ${sumTipos ? (acc / sumTipos) * 100 : 0}%`;
+  });
   frag.append(
-    section('Por persona', barList(porPersona.map((p) => ({ ...p, sub: p.count + ' pagos', color: 'var(--tint)' }))))
-  );
-
-  const balances = computeBalances(items);
-  const transfers = settle(balances);
-  const balRows = [...balances.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([name, v]) =>
-      row({
-        iconName: v >= 0 ? 'check' : 'euro',
-        iconColor: v >= 0 ? 'green' : 'red',
-        title: name,
-        sub: v >= 0 ? 'le deben' : 'debe',
-        detail: fmtMoney(Math.abs(v), baseCurrency()),
-        detailStrong: true,
-      })
-    );
-  const debtRows = transfers.length
-    ? list(
-        ...transfers.map((t) =>
-          row({ iconName: 'euro', iconColor: 'orange', title: t.from + ' → ' + t.to, detail: fmtMoney(t.amount, baseCurrency()), detailStrong: true })
+    section(
+      'Por categoría',
+      h(
+        'div',
+        { class: 'card donut-card' },
+        h('div', { class: 'donut', style: { background: `conic-gradient(${stops.join(', ') || 'var(--fill-2) 0 100%'})` } }, h('div', { class: 'donut__hole' }, h('small', {}, 'Total'), h('b', {}, fmtMoney(total, baseCurrency())))),
+        h(
+          'div',
+          { class: 'legend' },
+          ...tipos.map(([k, v], i) =>
+            h('div', { class: 'legend__item' }, h('i', { style: { background: catColor(k, i) } }), h('span', { class: 'legend__label' }, (EMOJI[k] || '') + ' ' + k), h('span', { class: 'legend__val' }, fmtMoney(v, baseCurrency())))
+          )
         )
       )
-    : list(row({ iconName: 'check', iconColor: 'green', title: 'Todo cuadra', sub: 'No hay deudas pendientes' }));
-  frag.append(section('Quién debe a quién', h('div', {}, debtRows, h('div', { style: { height: '12px' } }), list(...balRows))));
-
-  const porTipo = new Map();
-  for (const g of items) {
-    const k = g.categoria || 'Otros';
-    porTipo.set(k, (porTipo.get(k) || 0) + toBase(g.monto, g.moneda));
-  }
-  frag.append(
-    section(
-      'Por tipo de gasto',
-      barList([...porTipo.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ label: k, value: v, color: CAT_COLOR[k] || 'var(--tint)' })))
     )
   );
-
+  const paid = paidByPerson(items).filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
+  const maxPaid = Math.max(0.01, ...paid.map((p) => p.value));
+  frag.append(
+    section(
+      'Quién ha pagado más',
+      h(
+        'div',
+        { class: 'list' },
+        ...paid.map((p, i) =>
+          h(
+            'div',
+            { class: 'bar-item' + (i ? ' bar-item--sep' : '') },
+            h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, avatar(p.label, 'xs'), p.label), h('span', { class: 'bar-item__val' }, fmtMoney(p.value, baseCurrency()))),
+            h('div', { class: 'bar' }, h('span', { style: { width: Math.round((p.value / maxPaid) * 100) + '%', background: 'var(--c-' + avatarColor(p.label) + ')' } }))
+          )
+        )
+      )
+    )
+  );
   const porDia = new Map();
-  for (const g of items) {
-    const k = g.fecha || 'Sin fecha';
-    porDia.set(k, (porDia.get(k) || 0) + toBase(g.monto, g.moneda));
-  }
-  const dias = [...porDia.entries()].sort((a, b) => b[0].localeCompare(a[0]));
-  frag.append(
-    section(
-      'Por día',
-      list(
-        ...dias.map(([fecha, v]) => {
-          const n = items.filter((g) => g.fecha === fecha).length;
-          return row({ iconName: 'reloj', iconColor: 'gray', title: fmtDate(fecha), sub: n + (n === 1 ? ' gasto' : ' gastos'), detail: fmtMoney(v, baseCurrency()), detailStrong: true });
-        })
+  for (const g of gastos) porDia.set(g.fecha || 'Sin fecha', (porDia.get(g.fecha || 'Sin fecha') || 0) + (g.tipo === 'ingreso' ? -1 : 1) * baseOf(g));
+  const dias = [...porDia.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  if (dias.length) {
+    const maxD = Math.max(0.01, ...dias.map(([, v]) => v));
+    frag.append(
+      section(
+        'Por día',
+        h(
+          'div',
+          { class: 'card' },
+          h(
+            'div',
+            { class: 'daybars' },
+            ...dias.map(([f, v]) =>
+              h('div', { class: 'daybars__col', title: fmtDate(f) + ': ' + fmtMoney(v, baseCurrency()) }, h('span', { class: 'daybars__bar', style: { height: Math.max(4, Math.round((v / maxD) * 100)) + '%' } }), h('small', {}, f === 'Sin fecha' ? '—' : String(Number(f.slice(8, 10)))))
+            )
+          ),
+          h('div', { class: 'muted small', style: { marginTop: '10px' } }, 'Media: ' + fmtMoney(total / dias.length, baseCurrency()) + ' por día'),
+          penNote(total)
+        )
       )
-    )
-  );
-
-  const porSemana = new Map();
-  for (const g of items) {
-    if (!g.fecha) continue;
-    const k = weekMonday(g.fecha);
-    porSemana.set(k, (porSemana.get(k) || 0) + toBase(g.monto, g.moneda));
-  }
-  const semanas = [...porSemana.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  frag.append(
-    section(
-      'Por semana',
-      list(
-        ...semanas.map(([lunes, v]) => {
-          const fin = new Date(lunes + 'T00:00:00');
-          fin.setDate(fin.getDate() + 6);
-          const label = 'Semana del ' + fmtDate(lunes);
-          return row({ iconName: 'calendario', iconColor: 'tint', title: label, sub: fmtDate(lunes) + ' – ' + fmtDate(fin.toISOString().slice(0, 10)), detail: fmtMoney(v, baseCurrency()), detailStrong: true });
-        })
-      )
-    )
-  );
-
-  return frag;
-}
-
-function listaView(items) {
-  const total = items.reduce((s, g) => s + toBase(g.monto, g.moneda), 0);
-  const frag = h('div', {});
-  const groups = new Map();
-  for (const g of items) {
-    const key = g.fecha || 'Sin fecha';
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(g);
-  }
-  for (const [fecha, listItems] of [...groups.entries()].sort((a, b) => b[0].localeCompare(a[0]))) {
-    const rows = listItems.map((g) => {
-      const st = styleFor(g.categoria);
-      const converted = g.moneda && g.moneda !== baseCurrency() ? ' ≈ ' + fmtMoney(toBase(g.monto, g.moneda), baseCurrency()) : '';
-      const r = row({
-        iconName: st.iconName,
-        iconColor: st.iconColor,
-        title: g.descripcion,
-        sub: [g.categoria, g.pagado_por].filter(Boolean).join(' · ') || null,
-        detail: fmtMoney(g.monto, g.moneda || baseCurrency()) + converted,
-        onClick: () => edit(g),
-      });
-      attachContextMenu(r, () => [
-        { label: 'Editar', onClick: () => edit(g) },
-        { label: 'Eliminar', danger: true, onClick: () => removeItem(g) },
-      ]);
-      return r;
-    });
-    frag.append(section(fmtDate(fecha), list(...rows)));
+    );
   }
   return frag;
 }
 
 export function subtitle() {
-  const total = storeList('gastos').reduce((s, g) => s + toBase(g.monto, g.moneda), 0);
-  return 'Total: ' + fmtMoney(total, baseCurrency());
+  const n = everyone(storeList('gastos')).length;
+  return n + ' participantes · ' + baseCurrency();
 }
 
 export function render() {
   const items = storeList('gastos');
   const frag = h('div', {});
-
-  const seg = h(
-    'div',
-    { class: 'segmented' },
-    h('button', { class: view === 'lista' ? 'active' : '', onClick: () => { view = 'lista'; refresh(); } }, 'Lista'),
-    h('button', { class: view === 'resumen' ? 'active' : '', onClick: () => { view = 'resumen'; refresh(); } }, 'Resumen')
+  frag.append(summaryCards(items));
+  const bc = budgetCard();
+  if (bc) frag.append(bc);
+  frag.append(
+    h(
+      'div',
+      { class: 'tabs tabs--main' },
+      ...[
+        ['gastos', 'Gastos'],
+        ['saldos', 'Saldos'],
+        ['resumen', 'Resumen'],
+      ].map(([k, l]) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'tabs__btn' + (tab === k ? ' tabs__btn--on' : ''),
+            onClick: () => {
+              tab = k;
+              refresh();
+            },
+          },
+          l
+        )
+      )
+    )
   );
-  frag.append(seg);
-
   if (!items.length) {
-    frag.append(empty('euro', 'Aún no registras gastos.', 'Añadir gasto', create));
+    frag.append(empty('euro', 'Aún no hay gastos. Añade el primero y la app calcula quién debe a quién.', 'Añadir gasto', create));
     return frag;
   }
-
-  frag.append(view === 'lista' ? listaView(items) : resumenView(items));
+  frag.append(tab === 'saldos' ? saldosView(items) : tab === 'resumen' ? resumenView(items) : gastosView(items));
   return frag;
 }
+
+// Para Papacito y otros módulos
+export { localISO };

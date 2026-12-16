@@ -1,18 +1,19 @@
 import { h, openForm, confirmDialog, toast, attachContextMenu } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { section, row, list, empty } from './common.js';
+import { openExternal } from '../platform.js';
 
 export const meta = { key: 'enlaces', label: 'Recursos', icon: 'enlaces' };
 
 const CATEGORIAS = ['Transporte', 'Alojamiento', 'Cultura', 'Comida', 'Utilidad', 'Emergencia', 'Otro'];
 const CAT_STYLE = {
-  Transporte: ['mapa', 'teal'],
-  Alojamiento: ['lugares', 'purple'],
-  Cultura: ['documentos', 'indigo'],
-  Comida: ['estrella', 'orange'],
-  Utilidad: ['ajustes', 'gray'],
-  Emergencia: ['info', 'red'],
-  Otro: ['enlaces', 'tint'],
+  Transporte: ['tren', 'teal'],
+  Alojamiento: ['casa', 'plum'],
+  Cultura: ['museo', 'coral'],
+  Comida: ['cubiertos', 'sun'],
+  Utilidad: ['ajustes', 'sea'],
+  Emergencia: ['telefono', 'red'],
+  Otro: ['enlaces', 'gray'],
 };
 
 function styleFor(c) {
@@ -53,6 +54,7 @@ function edit(item) {
       await save('enlaces', { ...data, url: normalizeUrl(data.url) });
       toast('Recurso guardado', 'success');
     },
+    onDelete: () => removeItem(item),
   });
 }
 
@@ -60,7 +62,9 @@ async function removeItem(e) {
   if (await confirmDialog('¿Eliminar «' + e.titulo + '»?', { title: 'Eliminar recurso' })) {
     await remove(e.id);
     toast('Eliminado', 'success');
+    return true;
   }
+  return false;
 }
 
 export function primaryAction() {
@@ -88,18 +92,19 @@ export function render() {
         iconName: st.iconName,
         iconColor: st.iconColor,
         title: e.titulo,
-        sub: e.nota || e.url.replace(/^https?:\/\//, ''),
+        sub: e.nota || String(e.url || '').replace(/^https?:\/\//, ''),
         chevron: true,
-        href: e.url,
+        href: e.url || null,
+        onClick: e.url ? null : () => edit(e),
       });
       attachContextMenu(r, () => [
-        { label: 'Abrir enlace', onClick: () => window.open(e.url, '_blank') },
+        { icon: 'enlaces', label: 'Abrir enlace', onClick: () => openExternal(e.url) },
         {
-          label: 'Copiar enlace',
+          icon: 'clip', label: 'Copiar enlace',
           onClick: () => navigator.clipboard && navigator.clipboard.writeText(e.url).then(() => toast('Enlace copiado', 'success')),
         },
-        { label: 'Editar', onClick: () => edit(e) },
-        { label: 'Eliminar', danger: true, onClick: () => removeItem(e) },
+        { icon: 'lapiz', label: 'Editar', onClick: () => edit(e) },
+        { icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(e) },
       ]);
       return r;
     });

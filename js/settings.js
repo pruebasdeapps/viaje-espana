@@ -5,7 +5,8 @@ const KEY = 'viaje.settings.v1';
 const DEFAULTS = {
   tripName: CONFIG.appName,
   tripStart: '',
-  theme: 'system',
+  homeCity: 'Lima',
+  theme: 'light',
   locale: 'es-ES',
   currency: CONFIG.baseCurrency,
   rates: { ...CONFIG.rates },
@@ -24,9 +25,10 @@ const DEFAULTS = {
   autoSync: true,
   syncWifiOnly: false,
   syncInterval: 'manual',
-  pullInterval: 60,
+  pullInterval: 30,
   expandedDays: [],
   showPastDays: false,
+  designV2: true,
 };
 
 function load() {
@@ -34,6 +36,11 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { ...DEFAULTS };
     const parsed = JSON.parse(raw);
+    // Rediseño v2: tema claro por defecto (una sola vez; luego respeta la elección).
+    if (!parsed.designV2) {
+      parsed.designV2 = true;
+      if (!parsed.theme || parsed.theme === 'system') parsed.theme = 'light';
+    }
     return { ...DEFAULTS, ...parsed, rates: { ...DEFAULTS.rates, ...(parsed.rates || {}) } };
   } catch (_) {
     return { ...DEFAULTS };

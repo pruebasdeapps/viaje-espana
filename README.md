@@ -72,6 +72,53 @@ export const CONFIG = {
 
 > Sin configurar Supabase la app funciona igual en modo **solo local**.
 
+## 2b. Puesta en marcha en Supabase (una sola vez)
+
+1. **SQL:** en *SQL Editor* pega y ejecuta `supabase/setup_completo.sql`
+   (tablas, perfiles, códigos de acceso, dispositivos y permisos solo para miembros).
+2. **Funciones** (con la CLI de Supabase, desde la carpeta del proyecto):
+   ```bash
+   supabase login
+   supabase link --project-ref rcpdyrhskvtliiuobvar
+   supabase functions deploy admin-usuarios
+   supabase functions deploy acceso
+   supabase functions deploy tipo-cambio --no-verify-jwt
+   supabase functions deploy ai
+   supabase secrets set DEEPSEEK_API_KEY=sk-...     # para Papacito
+   ```
+3. **Auth → Sign In / Providers → Email:** desactiva *Allow new users to sign up*.
+4. Entra en la app con tu cuenta (Sebastian) y confirma que eres el admin.
+5. **Configuración → Familia y accesos:**
+   - Genera tu propio código de acceso y autoriza tu móvil.
+   - Toca *Crear* en Claudia, Marcela, Leonor y Roberto: pon su contraseña y
+     apunta el **código de acceso** que aparece (solo lo ve el admin).
+   - *Descargar códigos (.local.json)* guarda una copia en tu ordenador
+     (está en `.gitignore`, no se sube).
+6. Cada persona: toca su nombre → contraseña → la primera vez en cada móvil, su código.
+
+### Seguridad
+
+- Solo los perfiles creados por el admin pueden entrar (registro público desactivado).
+- Cada móvil debe autorizarse con el código personal; la base de datos rechaza
+  peticiones de móviles no autorizados aunque tengan la contraseña.
+- 5 intentos fallidos de código → bloqueo de 15 minutos. El admin puede revocar móviles.
+- Cabeceras de seguridad en `vercel.json` (CSP estricta, anti-iframe, HSTS…).
+- Ninguna clave secreta en el navegador: la de IA y la de servicio viven en Supabase.
+
+## Documentos, pases y PDF sin conexión
+
+- Los **.pkpass** (tarjetas de embarque, entradas) se leen dentro de la app: se
+  muestran con su código QR/PDF417/Aztec listo para escanear, sin internet.
+- Los **PDF** se ven completos, página a página, con zoom.
+- En **Reservas → Sin conexión** se descargan todos los archivos al móvil; además,
+  cada persona guarda automáticamente los suyos al sincronizar.
+
+## Gastos compartidos
+
+Gastos · Saldos · Resumen. Reparto a partes iguales, por partes o por importes,
+reembolsos («Marcar como pagado»), ingresos y tipo de cambio guardado en cada gasto.
+Pruebas del cálculo: `node tests/split.test.mjs`.
+
 ## 3. Publicar en GitHub Pages
 
 ```powershell

@@ -1,7 +1,7 @@
 import { h, openForm, confirmDialog, fmtDate, fmtMoney, todayISO, toast, attachContextMenu } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting, set as setSetting } from '../settings.js';
-import { section, row, list, empty, placeActions, switchEl, mapButton } from './common.js';
+import { section, row, list, empty, placeActions, checkEl, mapButton, chips, progressRing } from './common.js';
 import { icon } from '../ui.js';
 import { forecast, coordsForCity, cityForDay } from '../weather.js';
 
@@ -10,14 +10,14 @@ export const meta = { key: 'itinerario', label: 'Itinerario', icon: 'calendario'
 const CATEGORIAS = ['Vuelo', 'Traslado', 'Hotel', 'Cultura', 'Comida', 'Paseo', 'Compras', 'Playa', 'Otro'];
 const PAISES = ['España', 'Italia', 'Francia', 'Portugal', 'Reino Unido', 'Alemania', 'Otro'];
 const CAT_STYLE = {
-  Vuelo: ['navegar', 'tint'],
-  Traslado: ['mapa', 'teal'],
-  Hotel: ['lugares', 'purple'],
-  Cultura: ['documentos', 'indigo'],
-  Comida: ['estrella', 'orange'],
-  Paseo: ['ubicacion', 'green'],
-  Compras: ['gastos', 'pink'],
-  Playa: ['sol', 'teal'],
+  Vuelo: ['avion', 'sea'],
+  Traslado: ['tren', 'teal'],
+  Hotel: ['casa', 'plum'],
+  Cultura: ['museo', 'coral'],
+  Comida: ['cubiertos', 'sun'],
+  Paseo: ['paseo', 'olive'],
+  Compras: ['bolsa', 'rose'],
+  Playa: ['ola', 'teal'],
   Otro: ['info', 'gray'],
 };
 
@@ -69,10 +69,10 @@ const FIELDS = [
   { name: 'id', type: 'hidden' },
 ];
 
-export function create() {
+export function create(fecha) {
   openForm({
     title: 'Nueva actividad',
-    values: { fecha: todayISO() },
+    values: { fecha: typeof fecha === 'string' ? fecha : todayISO() },
     fields: FIELDS,
     onSubmit: async (data) => {
       await save('itinerario', data);
@@ -90,6 +90,7 @@ function edit(item) {
       await save('itinerario', data);
       toast('Actividad guardada', 'success');
     },
+    onDelete: () => removeItem(item),
   });
 }
 
@@ -97,55 +98,104 @@ async function removeItem(it) {
   if (await confirmDialog('¿Eliminar «' + it.titulo + '»?', { title: 'Eliminar actividad' })) {
     await remove(it.id);
     toast('Eliminada', 'success');
+    return true;
   }
+  return false;
 }
 
 export function primaryAction() {
   return { icon: 'plus', label: 'Añadir actividad', onClick: create };
 }
 
+let scrollToDay = null;
+
 export function openDay(fecha) {
-  if (fecha) setExpanded(fecha, true);
-  location.hash = '#/itinerario';
+  if (fecha) {
+    setExpanded(fecha, true);
+    scrollToDay = fecha;
+    if (fecha < todayISO() && !getSetting('showPastDays')) setSetting('showPastDays', true);
+  }
+  if ((location.hash || '').startsWith('#/itinerario')) refresh();
+  else location.hash = '#/itinerario';
 }
 
 function activityRow(it) {
   const st = styleFor(it.categoria);
-  const sub = [it.lugar, it.costo ? fmtMoney(it.costo) : ''].filter(Boolean).join(' · ');
   const place = { nombre: it.lugar, direccion: it.direccion, lat: it.lat, lng: it.lng };
-  const accessories = [];
-  accessories.push(switchEl(it.hecho, (v) => save('itinerario', { ...it, hecho: v })));
-  if (it.lugar || it.direccion || it.lat) accessories.push(mapButton(place));
-  const r = row({
-    iconName: st.iconName,
-    iconColor: st.iconColor,
-    title: it.titulo,
-    sub: sub || null,
-    note: it.nota || null,
-    detail: it.hora || '',
-    detailStrong: true,
-    done: !!it.hecho,
-    accessory: h('span', { class: 'row__accessory' }, ...accessories.filter(Boolean)),
-    onClick: () => edit(it),
-  });
+  const sub = [it.lugar, it.costo ? fmtMoney(it.costo) : ''].filter(Boolean).join(' · ');
+  const r = h(
+    'div',
+    {
+      class: 'act' + (it.hecho ? ' act--done' : ''),
+      role: 'button',
+      tabindex: '0',
+      onClick: (e) => {
+        if (e.target.closest('button')) return;
+        edit(it);
+      },
+      onKeydown: (e) => {
+        if (e.key === 'Enter' && e.target === e.currentTarget) edit(it);
+      },
+    },
+    h('span', { class: 'act__time' }, it.hora || '—'),
+    h('span', { class: 'act__rail' }, h('span', { class: 'act__dot act__dot--' + st.iconColor }, icon(st.iconName, { size: 14, strokeWidth: 2.2 }))),
+    h(
+      'div',
+      { class: 'act__main' },
+      h('div', { class: 'act__title' }, it.titulo),
+      sub ? h('div', { class: 'act__sub' }, sub) : null,
+      it.nota ? h('div', { class: 'act__note' }, it.nota) : null
+    ),
+    h(
+      'span',
+      { class: 'act__tools' },
+      it.lugar || it.direccion || it.lat ? mapButton(place) : null,
+      checkEl(it.hecho, (v) => save('itinerario', { ...it, hecho: v }), it.hecho ? 'Marcar como pendiente' : 'Marcar como hecha')
+    )
+  );
   attachContextMenu(r, () =>
     placeActions(place, {
       calendarItem: it,
       extra: [
-        { label: it.hecho ? 'Marcar como pendiente' : 'Marcar como terminada', onClick: () => save('itinerario', { ...it, hecho: !it.hecho }) },
-        { label: 'Editar', onClick: () => edit(it) },
-        { label: 'Eliminar', danger: true, onClick: () => removeItem(it) },
+        { icon: 'check', label: it.hecho ? 'Marcar como pendiente' : 'Marcar como terminada', onClick: () => save('itinerario', { ...it, hecho: !it.hecho }) },
+        { icon: 'lapiz', label: 'Editar', onClick: () => edit(it) },
+        { icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(it) },
       ],
-    })
+    }),
+    { button: false }
   );
   return r;
 }
 
-function dayBlock(fecha, listItems, startOpen) {
-  const rows = listItems.map(activityRow);
-  const body = h('div', { class: 'day-body' }, list(...rows));
-  const doneCount = listItems.filter((i) => i.hecho).length;
-  const open = startOpen || isExpanded(fecha);
+const cap = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+
+function dayParts(fecha) {
+  const d = new Date(fecha + 'T00:00:00');
+  if (isNaN(d)) return { num: '?', wd: fecha, mon: '' };
+  return {
+    num: d.getDate(),
+    wd: d.toLocaleDateString('es-ES', { weekday: 'long' }),
+    wdShort: d.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', ''),
+    mon: d.toLocaleDateString('es-ES', { month: 'long' }),
+  };
+}
+
+function dayBlock(fecha, listItems) {
+  const hoy = todayISO();
+  const items = [...listItems].sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
+  const doneCount = items.filter((i) => i.hecho).length;
+  const pct = items.length ? (doneCount / items.length) * 100 : 0;
+  const open = isExpanded(fecha) || fecha === hoy;
+  const p = dayParts(fecha);
+
+  const body = h(
+    'div',
+    { class: 'day-body' },
+    h('div', { class: 'acts' }, ...items.map(activityRow)),
+    fecha !== 'Sin fecha'
+      ? h('button', { class: 'day-add', type: 'button', onClick: () => create(fecha) }, icon('plus', { size: 16, strokeWidth: 2.4 }), 'Añadir a este día')
+      : null
+  );
   if (open) body.classList.add('day-body--open');
 
   const wx = h('span', { class: 'day-head__wx' });
@@ -153,25 +203,33 @@ function dayBlock(fecha, listItems, startOpen) {
   if (c) {
     forecast(c.lat, c.lng, fecha)
       .then((w) => {
-        if (w) wx.replaceChildren(icon(w.ico, { size: 17, strokeWidth: 1.8 }), h('span', {}, Math.round(w.tmax) + '°'));
+        if (w) wx.replaceChildren(icon(w.ico, { size: 16, strokeWidth: 1.9 }), h('span', {}, Math.round(w.tmax) + '°'));
       })
       .catch(() => {});
   }
+  const city = cityForDay(fecha);
 
   const head = h(
-    'div',
-    { class: 'day-head' + (open ? ' day-head--open' : '') },
-    h('span', { class: 'day-head__chev' }, icon('chevron', { size: 16, strokeWidth: 2.4 })),
-    h('span', { class: 'day-head__date' }, fmtDate(fecha)),
+    'button',
+    { class: 'day-head' + (open ? ' day-head--open' : ''), type: 'button', 'aria-expanded': open ? 'true' : 'false' },
+    h('span', { class: 'day-head__num' + (fecha === hoy ? ' day-head__num--today' : '') }, h('b', {}, String(p.num)), h('small', {}, p.wdShort || '')),
+    h(
+      'span',
+      { class: 'day-head__info' },
+      h('span', { class: 'day-head__date' }, fecha === hoy ? 'Hoy · ' + p.wd : cap(p.wd) + ' ' + p.num + ' de ' + p.mon),
+      h('span', { class: 'day-head__meta' }, [city, items.length + (items.length === 1 ? ' actividad' : ' actividades')].filter(Boolean).join(' · '))
+    ),
     wx,
-    h('span', { class: 'day-head__sum' }, `${doneCount}/${listItems.length}`)
+    progressRing(pct, 34),
+    h('span', { class: 'day-head__chev' }, icon('chevronD', { size: 18, strokeWidth: 2.4 }))
   );
   head.addEventListener('click', () => {
     const nowOpen = body.classList.toggle('day-body--open');
     head.classList.toggle('day-head--open', nowOpen);
+    head.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
     setExpanded(fecha, nowOpen);
   });
-  return h('div', { class: 'day' }, head, body);
+  return h('div', { class: 'day', id: 'day-' + fecha }, head, body);
 }
 
 function groupByPais(items) {
@@ -199,15 +257,41 @@ function paisOrder(byPais) {
   });
 }
 
-function filterChips(paises, showPast) {
-  const wrap = h('div', { class: 'chips', style: { marginBottom: '14px' } });
-  for (const p of ['Todos', ...paises]) {
-    wrap.append(h('button', { class: 'chip' + (p === paisFilter ? ' chip--active' : ''), onClick: () => { paisFilter = p; refresh(); } }, p));
+function dayStrip(items) {
+  const hoy = todayISO();
+  const byFecha = new Map();
+  for (const it of items) {
+    if (!it.fecha) continue;
+    if (!byFecha.has(it.fecha)) byFecha.set(it.fecha, []);
+    byFecha.get(it.fecha).push(it);
   }
-  wrap.append(
-    h('button', { class: 'chip' + (showPast ? ' chip--active' : ''), onClick: () => { setSetting('showPastDays', !showPast); refresh(); } }, showPast ? 'Ocultar pasados' : 'Ver pasados')
+  const fechas = [...byFecha.keys()].sort();
+  if (fechas.length < 2) return null;
+  const strip = h(
+    'div',
+    { class: 'daystrip', role: 'tablist', 'aria-label': 'Días del viaje' },
+    ...fechas.map((f) => {
+      const p = dayParts(f);
+      const list = byFecha.get(f);
+      const all = list.every((x) => x.hecho);
+      return h(
+        'button',
+        {
+          class: 'daystrip__day' + (f === hoy ? ' daystrip__day--today' : '') + (f < hoy ? ' daystrip__day--past' : '') + (all ? ' daystrip__day--done' : ''),
+          type: 'button',
+          onClick: () => openDay(f),
+        },
+        h('small', {}, p.wdShort),
+        h('b', {}, String(p.num)),
+        h('span', { class: 'daystrip__dots' }, ...list.slice(0, 4).map((x) => h('i', { class: x.hecho ? 'on' : '' })))
+      );
+    })
   );
-  return wrap;
+  setTimeout(() => {
+    const target = strip.querySelector('.daystrip__day--today') || strip.querySelector('.daystrip__day:not(.daystrip__day--past)');
+    if (target) strip.scrollLeft = Math.max(0, target.offsetLeft - 16);
+  }, 0);
+  return strip;
 }
 
 function renderPaises(items) {
@@ -230,6 +314,13 @@ function renderPaises(items) {
   return fragment;
 }
 
+export function subtitle() {
+  const items = storeList('itinerario');
+  if (!items.length) return '';
+  const dias = new Set(items.map((i) => i.fecha).filter(Boolean)).size;
+  return dias + (dias === 1 ? ' día' : ' días') + ' · ' + items.length + ' actividades';
+}
+
 export function render() {
   const items = storeList('itinerario');
   if (!items.length) {
@@ -243,26 +334,73 @@ export function render() {
   const doneTotal = items.filter((i) => i.hecho).length;
   const pct = items.length ? Math.round((doneTotal / items.length) * 100) : 0;
 
-  const allPaises = [...new Set(items.map(countryOf))].sort();
+  const counts = new Map();
+  for (const it of items) counts.set(countryOf(it), (counts.get(countryOf(it)) || 0) + 1);
+  const allPaises = paisOrder(new Map([...counts.keys()].map((k) => [k, 1])));
+  if (paisFilter !== 'Todos' && !counts.has(paisFilter)) paisFilter = 'Todos';
   let filtered = paisFilter === 'Todos' ? items : items.filter((it) => countryOf(it) === paisFilter);
+  const pastCount = filtered.filter((it) => isPast(it.fecha)).length;
   if (!showPast) filtered = filtered.filter((it) => !isPast(it.fecha));
 
   const fragment = h('div', {});
   fragment.append(
     h(
       'div',
-      { class: 'progress', style: { marginBottom: '16px' } },
+      { class: 'progress card' },
+      h('div', { class: 'progress__top' }, h('strong', {}, 'Progreso del viaje'), h('span', { class: 'progress__pct' }, pct + '%')),
       h('div', { class: 'progress__bar' }, h('span', { style: { width: pct + '%' } })),
-      h('span', { class: 'progress__label' }, `${doneTotal} de ${items.length} actividades completadas (${pct}%)`)
+      h('span', { class: 'progress__label' }, `${doneTotal} de ${items.length} actividades completadas`)
     )
   );
-  fragment.append(filterChips(allPaises, showPast));
+  const strip = dayStrip(showPast ? items : items.filter((it) => !isPast(it.fecha)));
+  if (strip) fragment.append(strip);
+  fragment.append(
+    chips(
+      [{ value: 'Todos', label: 'Todos', count: items.length }, ...allPaises.map((p) => ({ value: p, label: p, count: counts.get(p) }))],
+      paisFilter,
+      (v) => {
+        paisFilter = v;
+        refresh();
+      },
+      { className: 'chips--scroll' }
+    )
+  );
+  if (pastCount) {
+    fragment.append(
+      h(
+        'button',
+        {
+          class: 'link-btn past-toggle',
+          type: 'button',
+          onClick: () => {
+            setSetting('showPastDays', !showPast);
+            refresh();
+          },
+        },
+        showPast ? 'Ocultar días pasados' : 'Ver ' + pastCount + (pastCount === 1 ? ' actividad pasada' : ' actividades pasadas')
+      )
+    );
+  }
 
   if (!filtered.length) {
-    fragment.append(h('div', { class: 'empty' }, h('p', {}, 'No hay días por mostrar. Toca «Ver pasados» para ver el histórico.')));
+    fragment.append(h('div', { class: 'empty' }, h('p', {}, 'No hay días por mostrar. Toca «Ver actividades pasadas» para ver el histórico.')));
     return fragment;
   }
   fragment.append(renderPaises(filtered));
+
+  if (scrollToDay) {
+    const target = scrollToDay;
+    scrollToDay = null;
+    setTimeout(() => {
+      const el = document.getElementById('day-' + target);
+      if (el) {
+        const y = el.getBoundingClientRect().top + window.scrollY - 110;
+        window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+        el.classList.add('day--flash');
+        setTimeout(() => el.classList.remove('day--flash'), 1200);
+      }
+    }, 60);
+  }
   return fragment;
 }
 
