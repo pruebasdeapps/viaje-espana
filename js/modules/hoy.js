@@ -87,19 +87,19 @@ function agendaSection(deHoy, siguiente, nowMin) {
 }
 
 function entradasSection(entradasHoy) {
+  const nombre = (d) => (/^entrada/i.test(d.titulo || '') ? d.titulo : 'Entrada ' + (d.titulo || ''));
   return section(
     'Entradas de hoy',
-    list(
+    h(
+      'div',
+      { class: 'entradas' },
       ...entradasHoy.map((d) =>
-        row({
-          iconName: d.archivo_tipo === 'pkpass' ? 'candado' : 'documentos',
-          iconColor: 'plum',
-          title: d.titulo,
-          sub: [d.tipo, d.hora].filter(Boolean).join(' · ') || null,
-          detail: d.archivo ? archivoLabel(d.archivo_tipo) : '',
-          chevron: true,
-          onClick: () => (d.archivo ? openArchivo(d) : (location.hash = '#/documentos')),
-        })
+        h(
+          'button',
+          { class: 'entrada-btn', type: 'button', onClick: () => (d.archivo ? openArchivo(d) : (location.hash = '#/documentos')) },
+          h('span', { class: 'entrada-btn__ic' }, icon(d.archivo_tipo === 'pkpass' ? 'candado' : 'documentos', { size: 20, strokeWidth: 2 })),
+          h('span', { class: 'entrada-btn__txt' }, h('b', {}, nombre(d)), h('small', {}, [d.hora, d.archivo ? 'Se abre sin conexión' : 'Sin archivo adjunto'].filter(Boolean).join(' · ')))
+        )
       )
     )
   );
@@ -248,7 +248,9 @@ export function render() {
   const deHoy = itinerario.filter((i) => i.fecha === hoy).sort((a, b) => timeToMinutes(a.hora) - timeToMinutes(b.hora));
   const proximas = itinerario.filter((i) => i.fecha && i.fecha > hoy).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
   const siguiente = deHoy.find((i) => !i.hecho && timeToMinutes(i.hora) >= nowMin) || proximas[0] || null;
-  const entradasHoy = storeList('documentos').filter((d) => d.fecha === hoy && d.tipo === 'Entrada');
+  const yo = getSetting('currentPerson');
+  // Las entradas son personales: cada persona ve en Inicio solo las que tiene asignadas.
+  const entradasHoy = storeList('documentos').filter((d) => d.fecha === hoy && d.tipo === 'Entrada' && yo && d.asignado === yo);
 
   const ciudad = phase === 'during' ? cityForMoment(hoy, nowMin) : getSetting('homeCity') || 'Lima';
 
@@ -259,9 +261,9 @@ export function render() {
   const cfg = configButton();
   if (cfg) fragment.append(cfg);
   fragment.append(nowTiles());
+  if (entradasHoy.length) fragment.append(entradasSection(entradasHoy));
 
   if (phase === 'during' && deHoy.length) fragment.append(agendaSection(deHoy, siguiente, nowMin));
-  if (entradasHoy.length) fragment.append(entradasSection(entradasHoy));
 
   const prox = allReminders().filter((r) => r.alert.getTime() - Date.now() < 48 * 3600000).slice(0, 3);
   if (prox.length) fragment.append(section('Próximos avisos', list(...prox.map((r) => reminderRow(r, { compact: true }))), null, { label: 'Ver todos', onClick: () => (location.hash = '#/recordatorios') }));

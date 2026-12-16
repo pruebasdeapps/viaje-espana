@@ -323,3 +323,11 @@ body {
 .cfg-btn--blink { animation: cfgBlink 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .cfg-btn--blink { animation: none; background: var(--accent-soft); } }
 .cfg-btn { border: 0; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; text-align: left; }
+
+/* Entradas de hoy: un botón por entrada, con el nombre del lugar */
+.entradas { display: flex; flex-direction: column; gap: 8px; }
+.entrada-btn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px; border: 0; border-radius: 16px; font: inherit; color: var(--ink); text-align: left; cursor: pointer; background: var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), var(--glass-drop); }
+.entrada-btn__ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #efe7ff; color: #6d3fd1; flex: none; }
+.entrada-btn__txt { display: flex; flex-direction: column; min-width: 0; }
+.entrada-btn__txt b { font-size: 16px; }
+.entrada-btn__txt small { color: var(--ink-2); font-size: 13px; }
