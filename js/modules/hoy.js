@@ -6,6 +6,7 @@ import { section, row, list } from './common.js';
 import { budgetCard, myBudget } from './presupuesto.js';
 import { allReminders, reminderRow } from './recordatorios.js';
 import { openDay } from './itinerario.js';
+import { setupSteps } from './mas.js';
 import { openArchivo, archivoLabel } from './documentos.js';
 import { current as seguroActual } from './seguro.js';
 import { open as openAsistente } from './asistente.js';
@@ -217,12 +218,14 @@ function nowTiles() {
 
 // ---- Botón pequeño hacia la configuración básica del viaje (parpadea hasta que está configurado)
 function configButton() {
-  if (getSetting('tripStart')) return null;
+  const steps = setupSteps();
+  const n = steps.filter((x) => x.done).length;
+  if (n === steps.length) return null;
   return h(
     'a',
-    { class: 'cfg-btn cfg-btn--blink', href: '#/ajustes' },
+    { class: 'cfg-btn cfg-btn--blink', href: '#/mas' },
     icon('ajustes', { size: 18, strokeWidth: 2 }),
-    h('span', {}, 'Configura tu viaje'),
+    h('span', {}, 'Prepara tu viaje · ' + n + ' de ' + steps.length),
     icon('chevron', { size: 16, strokeWidth: 2.4 })
   );
 }
@@ -242,7 +245,7 @@ export function render() {
   const itinerario = storeList('itinerario');
   const fechas = itinerario.map((i) => i.fecha).filter(Boolean).sort();
   const tripStart = getSetting('tripStart') || fechas[0] || null;
-  const tripEnd = (fechas.length ? fechas[fechas.length - 1] : tripStart);
+  const tripEnd = getSetting('tripEnd') || (fechas.length ? fechas[fechas.length - 1] : tripStart);
   const phase = !tripStart ? 'empty' : hoy < tripStart ? 'before' : tripEnd && hoy > tripEnd ? 'after' : 'during';
 
   const deHoy = itinerario.filter((i) => i.fecha === hoy).sort((a, b) => timeToMinutes(a.hora) - timeToMinutes(b.hora));
