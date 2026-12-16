@@ -1,18 +1,54 @@
+# --- Sistema / editores ---
 Thumbs.db
+ehthumbs.db
 desktop.ini
+$RECYCLE.BIN/
 .DS_Store
 *.log
 *.tmp
+*.swp
 .vscode/
 .idea/
 node_modules/
+npm-debug.log*
+
+# --- Supabase CLI (estado local del proyecto vinculado) ---
 supabase/.temp/
 supabase/.branches/
+supabase/.env
+supabase/**/.env
+supabase/functions/**/.env*
 
-# Datos personales / sensibles (NO subir al repositorio)
+# --- Vercel CLI ---
+.vercel/
+
+# --- Claves y secretos (nunca al repositorio) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*service-account*.json
+.claude/settings.local.json
+
+# --- Datos personales del viaje ---
 js/seed.local.js
 js/auth.local.js
 js/ai.local.js
-data/
+*.local.js
 *.local.json
+data/
+backups/
+# Respaldos exportados desde Ajustes → Exportar datos (viaje-AAAA-MM-DD.json)
+viaje-*.json
+# Calendario exportado
+*.ics
 
+# --- Documentos del viaje (pasaportes, billetes, entradas…) ---
+*.pdf
+*.pkpass
+entradas/
+documentos/
+uploads/
