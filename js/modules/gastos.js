@@ -840,8 +840,7 @@ function resumenView(items) {
 }
 
 export function subtitle() {
-  const n = everyone(storeList('gastos')).length;
-  return n + ' participantes · ' + baseCurrency();
+  return ''; // ya se asume: la app está configurada para el grupo y el euro
 }
 
 export function render() {
