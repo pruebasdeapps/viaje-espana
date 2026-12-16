@@ -23,6 +23,7 @@ import * as mapa from './modules/mapa.js';
 import * as seguro from './modules/seguro.js';
 import { openAdd } from './modules/anadir.js';
 import { connPill } from './modules/conexion.js';
+import { tripConfigured } from './modules/mas.js';
 import { startReminderLoop } from './modules/recordatorios.js';
 import { flushUploads } from './media.js';
 import { maybeStartTour } from './tour.js';
@@ -66,7 +67,7 @@ function renderTabbar() {
     inner.append(
       h(
         'a',
-        { class: 'tab' + (on ? ' tab--active' : ''), href: '#/' + item.key, 'aria-current': on ? 'page' : null },
+        { class: 'tab' + (on ? ' tab--active' : '') + (item.key === 'mas' && !tripConfigured() ? ' tab--blink' : ''), href: '#/' + item.key, 'aria-current': on ? 'page' : null },
         h('span', { class: 'tab__ic' }, icon(item.icon, { size: 23, strokeWidth: on ? 2.2 : 1.8 })),
         h('span', { class: 'tab__label' }, item.label)
       )

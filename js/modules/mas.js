@@ -1,4 +1,5 @@
-import { h, icon } from '../ui.js';
+import { h, icon, openForm, toast, fmtDate } from '../ui.js';
+import { get as getSetting, set as setSetting } from '../settings.js';
 import { list as storeList } from '../store.js';
 import { currentUser } from '../sync.js';
 import { SYNC_ENABLED } from '../config.js';
@@ -10,6 +11,43 @@ export const meta = { key: 'mas', label: 'Más', icon: 'mas' };
 
 export function subtitle() {
   return '';
+}
+
+// «Crear el viaje»: nombre y fechas. Parpadea hasta que el viaje está configurado.
+export const tripConfigured = () => Boolean(getSetting('tripStart') && getSetting('tripEnd'));
+
+export function editTrip() {
+  openForm({
+    title: tripConfigured() ? 'Mi viaje' : 'Crear el viaje',
+    values: { tripName: getSetting('tripName') || '', tripStart: getSetting('tripStart') || '', tripEnd: getSetting('tripEnd') || '' },
+    fields: [
+      { name: 'tripName', label: 'Nombre del viaje', required: true, section: 'Viaje' },
+      { name: 'tripStart', label: 'Primer día', type: 'date', required: true, section: 'Fechas' },
+      { name: 'tripEnd', label: 'Último día', type: 'date', required: true, section: 'Fechas' },
+    ],
+    onSubmit: async (data) => {
+      if (data.tripEnd && data.tripStart && data.tripEnd < data.tripStart) {
+        toast('El último día no puede ser antes del primero', 'error');
+        throw new Error('fechas');
+      }
+      setSetting('tripName', data.tripName);
+      setSetting('tripStart', data.tripStart || '');
+      setSetting('tripEnd', data.tripEnd || '');
+      toast('Viaje guardado', 'success');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    },
+  });
+}
+
+function tripCard() {
+  const ok = tripConfigured();
+  return h(
+    'button',
+    { class: 'trip-card' + (ok ? '' : ' trip-card--blink'), type: 'button', onClick: editTrip },
+    h('span', { class: 'trip-card__ic' }, icon('maleta', { size: 24, strokeWidth: 2 })),
+    h('span', { class: 'trip-card__txt' }, h('strong', {}, ok ? getSetting('tripName') : 'Crear el viaje'), h('small', {}, ok ? fmtDate(getSetting('tripStart')) + ' → ' + fmtDate(getSetting('tripEnd')) : 'Nombre y fechas. Empieza por aquí')),
+    icon('chevron', { size: 18, strokeWidth: 2.4 })
+  );
 }
 
 function tile({ key, iconName, color, title, sub }) {
@@ -30,6 +68,7 @@ export function render() {
   const check = storeList('checklist');
   const listos = check.filter((c) => c.hecho).length;
 
+  fragment.append(tripCard());
   fragment.append(
     h(
       'button',
