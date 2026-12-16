@@ -3,10 +3,9 @@ import { openExternal, telUrl } from '../platform.js';
 import { list as storeList } from '../store.js';
 import { get as getSetting } from '../settings.js';
 import { section, row, list } from './common.js';
-import { budgetCard, myBudget } from './presupuesto.js';
+import { budgetCard, myBudget, openBudgetForm } from './presupuesto.js';
 import { allReminders, reminderRow } from './recordatorios.js';
 import { openDay } from './itinerario.js';
-import { setupSteps } from './mas.js';
 import { openArchivo, archivoLabel } from './documentos.js';
 import { current as seguroActual } from './seguro.js';
 import { open as openAsistente } from './asistente.js';
@@ -218,14 +217,12 @@ function nowTiles() {
 
 // ---- Botón pequeño hacia la configuración básica del viaje (parpadea hasta que está configurado)
 function configButton() {
-  const steps = setupSteps();
-  const n = steps.filter((x) => x.done).length;
-  if (n === steps.length) return null;
+  if (myBudget()) return null;
   return h(
-    'a',
-    { class: 'cfg-btn cfg-btn--blink', href: '#/mas' },
-    icon('ajustes', { size: 18, strokeWidth: 2 }),
-    h('span', {}, 'Prepara tu viaje · ' + n + ' de ' + steps.length),
+    'button',
+    { class: 'cfg-btn cfg-btn--blink', type: 'button', onClick: openBudgetForm },
+    icon('euro', { size: 18, strokeWidth: 2 }),
+    h('span', {}, 'Configura tu presupuesto'),
     icon('chevron', { size: 16, strokeWidth: 2.4 })
   );
 }
@@ -268,7 +265,7 @@ export function render() {
 
   const prox = allReminders().filter((r) => r.alert.getTime() - Date.now() < 48 * 3600000).slice(0, 3);
   if (prox.length) fragment.append(section('Próximos avisos', list(...prox.map((r) => reminderRow(r, { compact: true }))), null, { label: 'Ver todos', onClick: () => (location.hash = '#/recordatorios') }));
-  const bc = budgetCard({ compact: true });
+  const bc = myBudget() ? budgetCard({ compact: true }) : null;
   if (bc) fragment.append(h('section', { class: 'section' }, bc));
   return fragment;
 }

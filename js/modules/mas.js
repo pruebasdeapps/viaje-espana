@@ -1,7 +1,4 @@
-import { h, icon, openForm, toast } from '../ui.js';
-import { get as getSetting, set as setSetting } from '../settings.js';
-import { myBudget, openBudgetForm } from './presupuesto.js';
-import { current as seguroActual } from './seguro.js';
+import { h, icon } from '../ui.js';
 import { list as storeList } from '../store.js';
 import { currentUser } from '../sync.js';
 import { SYNC_ENABLED } from '../config.js';
@@ -13,58 +10,6 @@ export const meta = { key: 'mas', label: 'Más', icon: 'mas' };
 
 export function subtitle() {
   return '';
-}
-
-// Los 4 pasos para dejar el viaje listo. Viven aquí; en Inicio solo hay un botón que lleva a esta tarjeta.
-export function editTrip() {
-  openForm({
-    title: 'Crear el viaje',
-    values: { tripName: getSetting('tripName') || '', tripStart: getSetting('tripStart') || '', tripEnd: getSetting('tripEnd') || '' },
-    fields: [
-      { name: 'tripName', label: 'Nombre del viaje', required: true, section: 'Viaje' },
-      { name: 'tripStart', label: 'Primer día', type: 'date', required: true, section: 'Fechas' },
-      { name: 'tripEnd', label: 'Último día', type: 'date', required: true, section: 'Fechas' },
-    ],
-    onSubmit: async (data) => {
-      if (data.tripEnd && data.tripStart && data.tripEnd < data.tripStart) {
-        toast('El último día no puede ser antes del primero', 'error');
-        throw new Error('fechas');
-      }
-      setSetting('tripName', data.tripName);
-      setSetting('tripStart', data.tripStart || '');
-      setSetting('tripEnd', data.tripEnd || '');
-      toast('Viaje guardado', 'success');
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
-    },
-  });
-}
-
-export function setupSteps() {
-  return [
-    { done: Boolean(getSetting('tripStart') && getSetting('tripEnd')), t: 'Crear el viaje', s: 'Nombre y fechas', go: editTrip },
-    { done: Boolean(seguroActual()), t: 'Datos del seguro', s: 'Póliza y teléfono de asistencia', go: () => (location.hash = '#/seguro') },
-    { done: storeList('documentos').length > 0, t: 'Primera reserva', s: 'Un billete, hotel o entrada', go: () => (location.hash = '#/documentos') },
-    { done: Boolean(myBudget()), t: 'Tu presupuesto', s: 'Total y por día', go: openBudgetForm },
-  ];
-}
-export const tripConfigured = () => setupSteps().every((x) => x.done);
-
-function setupCard() {
-  const steps = setupSteps();
-  const n = steps.filter((x) => x.done).length;
-  if (n === steps.length) return null;
-  return h(
-    'div',
-    { class: 'setup', id: 'pasos' },
-    h('div', { class: 'setup__head' }, h('small', {}, n + ' de ' + steps.length + ' pasos'), h('b', {}, 'Prepara el viaje'), h('div', { class: 'setup__bar' }, ...steps.map((x) => h('i', { class: x.done ? 'on' : '' })))),
-    h(
-      'div',
-      { class: 'list' },
-      ...steps.map((x, i) =>
-        row({ leading: h('span', { class: 'setup__n' + (x.done ? ' setup__n--done' : '') }, x.done ? icon('check', { size: 15, strokeWidth: 3 }) : String(i + 1)), title: x.t, sub: x.s, chevron: true, onClick: x.go })
-      )
-    )
-  );
 }
 
 function tile({ key, iconName, color, title, sub }) {
@@ -85,8 +30,6 @@ export function render() {
   const check = storeList('checklist');
   const listos = check.filter((c) => c.hecho).length;
 
-  const pasos = setupCard();
-  if (pasos) fragment.append(pasos);
   fragment.append(
     h(
       'button',
