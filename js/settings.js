@@ -5,6 +5,7 @@ const KEY = 'viaje.settings.v1';
 const DEFAULTS = {
   tripName: CONFIG.appName,
   tripStart: '',
+  tripEnd: '',
   homeCity: 'Lima',
   theme: 'light',
   locale: 'es-ES',

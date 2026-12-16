@@ -305,3 +305,14 @@ body {
 /* El aviso de conexión solo se ve siempre en Inicio; en el resto solo si no hay conexión */
 .conn-wrap--quiet .conn:not(.conn--off) { display: none; }
 .conn-wrap--quiet:has(.conn:not(.conn--off)) { display: none; }
+
+/* Crear el viaje: parpadea hasta que se configura */
+.trip-card { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; font: inherit; color: var(--ink); border: 0; border-radius: 20px; padding: 14px 16px; margin-bottom: 12px; cursor: pointer; background: var(--glass-strong); box-shadow: var(--glass-edge), var(--glass-drop); }
+.trip-card__ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+.trip-card__txt { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.trip-card__txt small { color: var(--ink-2); font-size: 13px; }
+@keyframes tripBlink { 0%, 100% { box-shadow: var(--glass-edge), 0 0 0 0 rgba(47, 91, 255, 0.55); background: var(--glass-strong); } 50% { box-shadow: var(--glass-edge), 0 0 0 8px rgba(47, 91, 255, 0); background: var(--accent-soft); } }
+.trip-card--blink { animation: tripBlink 1.4s ease-in-out infinite; }
+@keyframes tabBlink { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(1.12); } }
+.tab--blink .tab__ic { animation: tabBlink 1.4s ease-in-out infinite; color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .trip-card--blink, .tab--blink .tab__ic { animation: none; } .trip-card--blink { background: var(--accent-soft); } }

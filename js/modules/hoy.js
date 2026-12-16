@@ -218,7 +218,7 @@ function nowTiles() {
 // ---- Primeros pasos (la app arranca vacía)
 function setupCard(hoyTieneViaje) {
   const steps = [
-    { done: Boolean(getSetting('tripStart')), t: 'Crear el viaje', s: 'Nombre, fechas y personas', go: '#/ajustes' },
+    { done: Boolean(getSetting('tripStart') && getSetting('tripEnd')), t: 'Crear el viaje', s: 'En Más: nombre y fechas', go: '#/mas' },
     { done: Boolean(seguroActual()), t: 'Datos del seguro', s: 'Póliza y teléfono de asistencia', go: '#/seguro' },
     { done: storeList('documentos').length > 0, t: 'Primera reserva', s: 'Un billete, hotel o entrada', go: '#/documentos' },
     { done: Boolean(myBudget()), t: 'Tu presupuesto', s: 'Total y por día', go: '#/gastos' },
@@ -255,7 +255,7 @@ export function render() {
   const itinerario = storeList('itinerario');
   const fechas = itinerario.map((i) => i.fecha).filter(Boolean).sort();
   const tripStart = getSetting('tripStart') || fechas[0] || null;
-  const tripEnd = fechas.length ? fechas[fechas.length - 1] : tripStart;
+  const tripEnd = getSetting('tripEnd') || (fechas.length ? fechas[fechas.length - 1] : tripStart);
   const phase = !tripStart ? 'empty' : hoy < tripStart ? 'before' : tripEnd && hoy > tripEnd ? 'after' : 'during';
 
   const deHoy = itinerario.filter((i) => i.fecha === hoy).sort((a, b) => timeToMinutes(a.hora) - timeToMinutes(b.hora));
