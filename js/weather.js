@@ -44,12 +44,12 @@ const CODE = {
   99: ['Tormenta', 'tormenta'],
 };
 
-function cacheGet(key) {
+function cacheGet(key, { stale = false } = {}) {
   try {
     const raw = localStorage.getItem('weather:' + key);
     if (!raw) return null;
     const o = JSON.parse(raw);
-    if (Date.now() - o.t > CACHE_MS) return null;
+    if (!stale && Date.now() - o.t > CACHE_MS) return null;
     return o.d;
   } catch (_) {
     return null;
@@ -147,12 +147,14 @@ export async function forecast(lat, lng, fecha) {
         'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lng +
         '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=16';
       const res = await fetch(url);
-      if (!res.ok) return null;
+      if (!res.ok) throw new Error('http ' + res.status);
       const j = await res.json();
       data = { time: j.daily.time, code: j.daily.weather_code, tmax: j.daily.temperature_2m_max, tmin: j.daily.temperature_2m_min };
       cacheSet(key, data);
     } catch (_) {
-      return null;
+      // Sin conexión: se usa el último dato guardado.
+      data = cacheGet(key, { stale: true });
+      if (!data) return null;
     }
   }
   const idx = data.time.indexOf(fecha);
@@ -160,4 +162,16 @@ export async function forecast(lat, lng, fecha) {
   const code = data.code[idx];
   const [desc, ico] = CODE[code] || ['—', 'info'];
   return { desc, ico, tmax: data.tmax[idx], tmin: data.tmin[idx], code };
+}
+
+// Mensajes predeterminados según la temperatura mínima del día.
+export function tempAdvice(tmin) {
+  const t = Math.round(tmin);
+  if (t <= 0) return { text: 'Helada: abrigo grueso, gorro y guantes', level: 'cold' };
+  if (t <= 5) return { text: 'Mucho frío: abrigo y bufanda', level: 'cold' };
+  if (t <= 11) return { text: 'Fresco: lleva chaqueta', level: 'cool' };
+  if (t <= 17) return { text: 'Templado: una capa ligera', level: 'mild' };
+  if (t <= 24) return { text: 'Agradable: ropa cómoda', level: 'mild' };
+  if (t <= 31) return { text: 'Calor: agua y protección solar', level: 'hot' };
+  return { text: 'Mucho calor: evita las horas centrales', level: 'hot' };
 }

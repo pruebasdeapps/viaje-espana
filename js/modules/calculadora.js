@@ -14,7 +14,7 @@ function ratesNow() {
   return r;
 }
 
-const SYMBOL = { EUR: '€', PEN: 'S/', USD: 'US$', GBP: '£', COP: 'COP' };
+const SYMBOL = { EUR: '€', PEN: 'S/' };
 const fmt = (n, cur) => {
   const v = new Intl.NumberFormat(cur === 'PEN' ? 'es-PE' : 'es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
   return cur === 'PEN' ? 'S/ ' + v : v + ' ' + (SYMBOL[cur] || cur);
@@ -56,7 +56,7 @@ export function openCalc() {
   let expr = '';
   let cur = lastCur;
   const rates = ratesNow();
-  const curs = ['EUR', 'PEN', ...Object.keys(rates).filter((c) => c !== 'EUR' && c !== 'PEN')];
+  const curs = ['EUR', 'PEN'];
 
   const display = h('div', { class: 'calc__expr' });
   const total = h('div', { class: 'calc__total' });

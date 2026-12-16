@@ -3,6 +3,7 @@ import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting } from '../settings.js';
 import { CITY_COUNTRY, CITY_ORDER } from '../geo.js';
 import { section, row, list, empty, stars, placeActions, chips, mapButton } from './common.js';
+import { planSeg } from './common.js';
 import { mapUrl, openExternal } from '../platform.js';
 
 export const meta = { key: 'lugares', label: 'Lugares', icon: 'lugares' };
@@ -113,7 +114,7 @@ export function primaryAction() {
   return { icon: 'plus', label: 'Añadir lugar', onClick: create };
 }
 
-export function render() {
+function renderInner() {
   const all = storeList('lugares');
   const term = filtro.trim().toLowerCase();
   let items = term
@@ -143,7 +144,7 @@ export function render() {
         }
       },
     });
-    fragment.append(h('div', { class: 'search-wrap search-wrap--row' }, search, h('a', { class: 'btn btn--small', href: '#/mapa', 'aria-label': 'Ver en el mapa' }, icon('mapa', { size: 17, strokeWidth: 2 }), 'Mapa')));
+    fragment.append(h('div', { class: 'search-wrap search-wrap--row' }, search));
     const ciudades = new Map();
     for (const l of all) if (l.ciudad) ciudades.set(l.ciudad, (ciudades.get(l.ciudad) || 0) + 1);
     if (ciudadFiltro !== 'Todas' && !ciudades.has(ciudadFiltro)) ciudadFiltro = 'Todas';
@@ -229,4 +230,14 @@ export function render() {
     fragment.append(section(pais, h('div', { class: 'stack' }, ...cityBlocks)));
   }
   return fragment;
+}
+
+export function title() {
+  return 'Plan';
+}
+
+export function render() {
+  const frag = h('div', {});
+  frag.append(planSeg('lugares'), renderInner());
+  return frag;
 }

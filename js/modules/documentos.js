@@ -10,6 +10,8 @@ import { currentPerson, actionSheet, icon } from '../ui.js';
 import { SYNC_ENABLED } from '../config.js';
 import { currentUser } from '../sync.js';
 import { isAdmin } from '../profiles.js';
+import * as hospedajes from './hospedajes.js';
+import * as seguro from './seguro.js';
 
 export const meta = { key: 'documentos', label: 'Reservas', icon: 'documentos' };
 
@@ -311,17 +313,58 @@ export function bulkUpload() {
 }
 
 export function primaryAction() {
+  if (grupo === 'hoteles') return hospedajes.primaryAction();
+  if (grupo === 'seguro') return seguro.primaryAction();
   return { icon: 'plus', label: 'Añadir reserva', onClick: create };
 }
 
+let grupo = 'reservas';
+
+export function title() {
+  return 'Reservas';
+}
+
+export function subtitle() {
+  return 'Billetes, hoteles y seguro';
+}
+
+function grupoSeg() {
+  const items = [['reservas', 'Reservas'], ['hoteles', 'Hoteles'], ['seguro', 'Seguro']];
+  return h(
+    'div',
+    { class: 'segmented plan-seg' },
+    ...items.map(([k, l]) =>
+      h('button', { class: k === grupo ? 'active' : '', type: 'button', onClick: () => { grupo = k; refresh(); } }, l)
+    )
+  );
+}
+
+export function render() {
+  const frag = h('div', {});
+  frag.append(grupoSeg());
+  if (grupo === 'hoteles') frag.append(hospedajes.render());
+  else if (grupo === 'seguro') {
+    frag.append(seguro.render());
+    const pol = storeList('documentos').filter((d) => d.tipo === 'Seguro');
+    if (pol.length) {
+      frag.append(
+        section('Póliza adjunta', list(...pol.map((d) => row({ iconName: 'candado', iconColor: 'olive', title: d.titulo, sub: d.numero ? 'Ref ' + d.numero : null, accessory: d.archivo ? badge((offline.has(d.archivo) ? '✓ ' : '') + archivoLabel(d.archivo_tipo), offline.has(d.archivo) ? 'green' : 'sea') : null, chevron: true, onClick: () => (d.archivo ? openArchivo(d) : edit(d)) }))))
+      );
+    }
+    frag.append(h('button', { class: 'btn btn--block', type: 'button', style: { marginTop: '12px' }, onClick: () => { tipoFilter = 'Seguro'; create(); tipoFilter = ''; } }, icon('clip', { size: 18, strokeWidth: 2 }), 'Adjuntar PDF de la póliza'));
+  } else frag.append(renderReservas());
+  return frag;
+}
+
 export function openEntradas() {
+  grupo = 'reservas';
   tipoFilter = 'Entrada';
   vistaMios = false;
   if ((location.hash || '').startsWith('#/documentos')) refresh();
   else location.hash = '#/documentos';
 }
 
-export function render() {
+function renderReservas() {
   const all = storeList('documentos');
   const person = currentPerson();
   if (vistaMios === null) vistaMios = !!person && !isAdmin() && all.some((d) => d.asignado === person);

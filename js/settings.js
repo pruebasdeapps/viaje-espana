@@ -41,7 +41,8 @@ function load() {
       parsed.designV2 = true;
       if (!parsed.theme || parsed.theme === 'system') parsed.theme = 'light';
     }
-    return { ...DEFAULTS, ...parsed, rates: { ...DEFAULTS.rates, ...(parsed.rates || {}) } };
+    // Solo euro y sol peruano: se descartan monedas antiguas guardadas en el móvil.
+    return { ...DEFAULTS, ...parsed, rates: { ...DEFAULTS.rates, EUR: 1, ...(parsed.rates && parsed.rates.PEN ? { PEN: parsed.rates.PEN } : {}) } };
   } catch (_) {
     return { ...DEFAULTS };
   }
