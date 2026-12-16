@@ -104,3 +104,122 @@ small, .small, .muted.small { font-size: max(13px, 0.8125rem); }
 .xform__details[open] > summary::after { content: '▴'; }
 .xform__hint { margin: 0 0 10px; color: var(--ink-2); font-size: 13px; }
 .receipt--hl { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 14px; }
+
+.cam { position: fixed; inset: 0; z-index: 9999; background: #000; display: flex; flex-direction: column; }
+.cam video { flex: 1; min-height: 0; width: 100%; object-fit: cover; }
+.cam__bar { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px calc(18px + env(safe-area-inset-bottom)); background: #000; }
+.cam__cancel { background: none; border: 0; color: #fff; font: inherit; font-size: 17px; min-width: 84px; min-height: 48px; }
+.cam__sp { min-width: 84px; }
+.cam__shoot { width: 72px; height: 72px; border-radius: 50%; border: 5px solid #fff; background: #fff; box-shadow: inset 0 0 0 4px #000; }
+
+/* ===== Cristal (glass): sin contornos sólidos, fondos translúcidos con borde de luz y buen contraste ===== */
+:root {
+  --ink-3: #6b7385;            /* iconos y textos de apoyo: contraste ≥ 4.5:1 sobre blanco */
+  --glass: rgba(255, 255, 255, 0.66);
+  --glass-strong: rgba(255, 255, 255, 0.82);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  --glass-drop: 0 6px 20px rgba(23, 36, 80, 0.09), 0 1px 2px rgba(23, 36, 80, 0.06);
+  --glass-blur: saturate(180%) blur(14px);
+}
+:root[data-theme="dark"] {
+  --ink-3: #98a0b0;
+  --glass: rgba(255, 255, 255, 0.075);
+  --glass-strong: rgba(255, 255, 255, 0.12);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  --glass-drop: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --ink-3: #98a0b0;
+    --glass: rgba(255, 255, 255, 0.075);
+    --glass-strong: rgba(255, 255, 255, 0.12);
+    --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+    --glass-drop: 0 6px 20px rgba(0, 0, 0, 0.4);
+  }
+}
+/* Fondo con luz suave para que el cristal se note */
+html { background: var(--bg); }
+body {
+  background:
+    radial-gradient(60% 40% at 15% 0%, rgba(47, 91, 255, 0.13), transparent 70%),
+    radial-gradient(50% 35% at 100% 18%, rgba(120, 200, 255, 0.16), transparent 70%),
+    radial-gradient(60% 40% at 0% 75%, rgba(160, 120, 255, 0.10), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* Superficies de cristal */
+.list, .card, .stat, .tile, .jcard, .next, .day, .tl__card, .transfer,
+.tc-summary__card, .allgood, .split, .pk__back, .receipt__card, .calc__screen, .budget,
+.now__tile, .add-item, .askbar, .setup, .wx__col, .plan-seg, .seg-row, .sos {
+  border: 0 !important;
+}
+.list, .card, .stat, .tile, .jcard, .next, .day, .tl__card, .transfer,
+.tc-summary__card, .allgood, .split, .pk__back, .receipt__card, .calc__screen, .budget,
+.now__tile, .add-item, .askbar, .setup, .plan-seg {
+  background: var(--glass) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), var(--glass-drop) !important;
+}
+.add-item { background: var(--glass-strong) !important; }
+.wx__col { background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9); }
+.list > * + * { border-top-color: rgba(23, 36, 80, 0.07); }
+
+/* Botones: cristal, sin línea sólida */
+.btn:not(.btn--primary):not(.btn--green):not(.btn--danger):not(.hero-card__btn):not(.route-card__btn) {
+  border: 0 !important;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), var(--glass-drop);
+  color: var(--ink);
+}
+.btn--primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 20px rgba(47, 91, 255, 0.32); border: 0; }
+.btn--danger-soft { color: var(--c-red); background: rgba(240, 68, 56, 0.12) !important; }
+.btn--outline { background: var(--glass-strong); }
+.hero-card__btn, .route-card__btn, .sos__btns .btn { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 16px rgba(0, 0, 0, 0.25) !important; }
+
+/* Chips, selectores y botones de solo icono: con fondo propio */
+.chip, .emochip, .ppick__item, .daystrip__day {
+  border: 0 !important;
+  background: var(--glass-strong);
+  box-shadow: var(--glass-edge), 0 2px 8px rgba(23, 36, 80, 0.07);
+  color: var(--ink);
+}
+.chip--active { background: var(--ink); color: var(--bg); box-shadow: 0 4px 12px rgba(16, 24, 40, 0.25); }
+.plan-seg a.active, .seg a.active, .seg button.active { background: var(--glass-strong); box-shadow: var(--glass-edge), 0 2px 8px rgba(23, 36, 80, 0.12); color: var(--ink); }
+.nav-btn--icon, .row__more, .title-add {
+  background: var(--glass-strong) !important;
+  box-shadow: var(--glass-edge), 0 2px 8px rgba(23, 36, 80, 0.08) !important;
+  color: var(--ink);
+}
+.title-add { color: var(--accent); }
+.nav-btn--icon svg, .row__more svg { color: inherit; }
+
+/* Campos de formulario */
+.xform__title, .split__val, .xform__rate, .xform__money input, .xform__money select, .field input, .field select, .field textarea {
+  border: 0 !important;
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 1px 2px rgba(23, 36, 80, 0.10), inset 0 0 0 1px rgba(23, 36, 80, 0.05);
+  color: var(--ink);
+}
+:root[data-theme="dark"] .xform__title, :root[data-theme="dark"] .split__val, :root[data-theme="dark"] .field input, :root[data-theme="dark"] .field select, :root[data-theme="dark"] .field textarea { background: rgba(255, 255, 255, 0.08); }
+.split__check { border: 0; background: var(--glass-strong); box-shadow: inset 0 0 0 1.5px rgba(23, 36, 80, 0.28); }
+.setup__n { border: 0; background: var(--glass-strong); box-shadow: inset 0 0 0 1.5px rgba(23, 36, 80, 0.3); }
+
+/* Barra inferior y de arriba en cristal */
+.tabbar__inner {
+  background: var(--glass-strong) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 0 !important;
+  box-shadow: var(--glass-edge), 0 10px 30px rgba(23, 36, 80, 0.16) !important;
+}
+.tab { color: var(--ink-2); }
+.tab--active { color: var(--accent); }
+
+/* Texto de apoyo con contraste suficiente */
+.muted, .small, small { color: var(--ink-2); }
+.field__label, .xform__label { color: var(--ink-2); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

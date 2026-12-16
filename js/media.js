@@ -24,17 +24,76 @@ export async function compressImage(file, { max = 1600, quality = 0.78 } = {}) {
   }
 }
 
-export function pickImage({ camera = false } = {}) {
+// Elegir de la galería: el input va en el DOM (visible para el sistema) y se abre con el gesto del usuario.
+function pickFromGallery() {
   return new Promise((resolve) => {
-    const input = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
-    if (camera) input.setAttribute('capture', 'environment');
+    const input = h('input', { type: 'file', accept: 'image/*', 'aria-hidden': 'true', tabindex: '-1', style: { position: 'fixed', left: '-9999px', top: '0', width: '1px', height: '1px', opacity: '0' } });
+    document.body.append(input);
+    let done = false;
+    const finish = (f) => {
+      if (done) return;
+      done = true;
+      resolve(f);
+      setTimeout(() => input.remove(), 1500);
+    };
+    input.addEventListener('change', () => finish((input.files && input.files[0]) || null));
+    input.addEventListener('cancel', () => finish(null));
+    input.click();
+  });
+}
+
+// Cámara dentro de la app (getUserMedia). Si no hay permiso o no existe, se usa la cámara del sistema.
+function pickFromCamera() {
+  return new Promise(async (resolve) => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return resolve(await systemCamera());
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+    } catch (_) {
+      return resolve(await systemCamera());
+    }
+    const video = h('video', { autoplay: '', playsinline: '', muted: '' });
+    video.muted = true;
+    video.srcObject = stream;
+    const stop = () => stream.getTracks().forEach((t) => t.stop());
+    const close = (f) => {
+      stop();
+      wrap.remove();
+      resolve(f);
+    };
+    const shoot = () => {
+      if (!video.videoWidth) return;
+      const c = document.createElement('canvas');
+      c.width = video.videoWidth;
+      c.height = video.videoHeight;
+      c.getContext('2d').drawImage(video, 0, 0);
+      c.toBlob((blob) => close(blob ? new File([blob], 'recibo.jpg', { type: 'image/jpeg' }) : null), 'image/jpeg', 0.9);
+    };
+    const wrap = h(
+      'div',
+      { class: 'cam' },
+      video,
+      h('div', { class: 'cam__bar' }, h('button', { class: 'cam__cancel', type: 'button', onClick: () => close(null) }, 'Cancelar'), h('button', { class: 'cam__shoot', type: 'button', 'aria-label': 'Hacer foto', onClick: shoot }), h('span', { class: 'cam__sp' }))
+    );
+    document.body.append(wrap);
+  });
+}
+
+function systemCamera() {
+  return new Promise((resolve) => {
+    const input = h('input', { type: 'file', accept: 'image/*', capture: 'environment', 'aria-hidden': 'true', tabindex: '-1', style: { position: 'fixed', left: '-9999px', top: '0', width: '1px', height: '1px', opacity: '0' } });
     document.body.append(input);
     input.addEventListener('change', () => {
       resolve((input.files && input.files[0]) || null);
-      setTimeout(() => input.remove(), 1000);
+      setTimeout(() => input.remove(), 1500);
     });
+    input.addEventListener('cancel', () => resolve(null));
     input.click();
   });
+}
+
+export function pickImage({ camera = false } = {}) {
+  return camera ? pickFromCamera() : pickFromGallery();
 }
 
 function readQueue() {
