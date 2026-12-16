@@ -67,7 +67,7 @@ const SOURCES = [
   },
   {
     key: 'notas',
-    label: 'Diario',
+    label: 'Notas',
     icon: 'notas',
     color: 'rose',
     text: (x) => [x.titulo, x.contenido],
@@ -107,7 +107,7 @@ export function openSearch() {
           'div',
           { class: 'search-hint' },
           icon('buscar', { size: 30, strokeWidth: 1.6 }),
-          h('p', {}, 'Escribe al menos 2 letras. Busco en todo el viaje: itinerario, lugares, gastos, reservas, hospedaje, equipaje, diario y recursos.')
+          h('p', {}, 'Escribe al menos 2 letras. Busco en todo el viaje: itinerario, lugares, gastos, reservas, hospedaje, equipaje, notas y recursos.')
         )
       );
       return;
@@ -116,6 +116,7 @@ export function openSearch() {
     let total = 0;
     for (const src of SOURCES) {
       const hits = storeList(src.key).filter((x) => {
+        if (src.key === 'notas' && x.autor && x.autor !== getSetting('currentPerson')) return false;
         const hay = norm(src.text(x).filter(Boolean).join(' '));
         return terms.every((t) => hay.includes(t));
       });

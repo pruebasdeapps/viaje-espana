@@ -49,7 +49,7 @@ export function render() {
         tile({ key: 'documentos', iconName: 'documentos', color: 'plum', title: 'Reservas', sub: plural(n('documentos') + n('hospedajes'), 'documento', 'documentos') }),
         tile({ key: 'recordatorios', iconName: 'reloj', color: 'sun', title: 'Recordatorios', sub: 'Avisos y calendario' }),
         tile({ key: 'checklist', iconName: 'maleta', color: 'olive', title: 'Equipaje', sub: check.length ? listos + ' de ' + check.length + ' listos' : 'Sin artículos' }),
-        tile({ key: 'notas', iconName: 'notas', color: 'teal', title: 'Diario', sub: plural(n('notas'), 'nota', 'notas') }),
+        tile({ key: 'notas', iconName: 'notas', color: 'teal', title: 'Notas', sub: 'Privadas, solo tú' }),
         tile({ key: 'enlaces', iconName: 'enlaces', color: 'sea', title: 'Recursos', sub: 'Enlaces y teléfonos' }),
         tile({ key: 'seguro', iconName: 'candado', color: 'coral', title: 'Seguro', sub: 'Póliza y asistencia 24 h' })
       )
