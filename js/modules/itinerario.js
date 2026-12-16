@@ -2,6 +2,7 @@ import { h, openForm, confirmDialog, fmtDate, fmtMoney, todayISO, toast, attachC
 import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting, set as setSetting } from '../settings.js';
 import { section, row, list, empty, placeActions, checkEl, mapButton, chips, progressRing } from './common.js';
+import { planSeg } from './common.js';
 import { icon } from '../ui.js';
 import { forecast, coordsForCity, cityForDay } from '../weather.js';
 
@@ -321,7 +322,7 @@ export function subtitle() {
   return dias + (dias === 1 ? ' día' : ' días') + ' · ' + items.length + ' actividades';
 }
 
-export function render() {
+function renderInner() {
   const items = storeList('itinerario');
   if (!items.length) {
     return empty('calendario', 'Aún no hay actividades en el itinerario.', 'Añadir actividad', create);
@@ -409,4 +410,14 @@ export function renderHistory() {
   const past = storeList('itinerario').filter((i) => i.fecha && i.fecha < hoy);
   if (!past.length) return h('div', { class: 'empty' }, h('p', {}, 'Todavía no hay días pasados.'));
   return renderPaises(past);
+}
+
+export function title() {
+  return 'Plan';
+}
+
+export function render() {
+  const frag = h('div', {});
+  frag.append(planSeg('itinerario'), renderInner());
+  return frag;
 }

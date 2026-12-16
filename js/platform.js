@@ -56,6 +56,16 @@ export function directionsUrl(lugar) {
     : `https://www.google.com/maps/dir/?api=1&destination=${label(lugar)}&travelmode=${m}`;
 }
 
+// Ruta de varias paradas en Google Maps (se abre la app de Google Maps, sin mapa incrustado).
+export function routeUrl(lugares) {
+  const pts = (lugares || []).map((l) => coords(l) || label(l)).filter(Boolean);
+  if (!pts.length) return '';
+  const m = { driving: 'driving', transit: 'transit', walking: 'walking', bicycling: 'bicycling' }[settings().travelMode || 'driving'] || 'driving';
+  const dest = pts[pts.length - 1];
+  const way = pts.slice(0, -1);
+  return 'https://www.google.com/maps/dir/?api=1&destination=' + dest + (way.length ? '&waypoints=' + way.join('%7C') : '') + '&travelmode=' + m;
+}
+
 export function streetViewUrl(lugar) {
   const c = coords(lugar);
   if (!c) return null;

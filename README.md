@@ -9,7 +9,7 @@ guarda todo en el dispositivo (IndexedDB) y permite **sincronizar entre teléfon
 |---|---|
 | 🗓️ Itinerario | Actividades por día con hora, lugar, costo y botón a Google Maps |
 | 📍 Lugares | Restaurantes y sitios agrupados por ciudad, con valoración y deep link a Maps |
-| 💶 Gastos | Registro de gastos con conversión de moneda (EUR/USD/COP/GBP) |
+| 💶 Gastos | Registro de gastos con conversión de moneda (EUR/PEN) |
 | 📄 Reservas | Vuelos, hoteles, seguros y documentos con referencia y enlace |
 | 🧳 Equipaje | Checklist con progreso, categorías y responsable |
 | 📝 Diario | Notas del viaje con estado de ánimo |

@@ -20,6 +20,9 @@ import * as enlaces from './modules/enlaces.js';
 import * as ajustes from './modules/ajustes.js';
 import * as recordatorios from './modules/recordatorios.js';
 import * as mapa from './modules/mapa.js';
+import * as seguro from './modules/seguro.js';
+import { openAdd } from './modules/anadir.js';
+import { connPill } from './modules/conexion.js';
 import { startReminderLoop } from './modules/recordatorios.js';
 import { flushUploads } from './media.js';
 import { maybeStartTour } from './tour.js';
@@ -27,17 +30,17 @@ import { open as openAsistente } from './modules/asistente.js';
 import { autoSaveMine } from './modules/documentos.js';
 import { refreshFx, onFx } from './fx.js';
 
-const MODULES = { hoy, itinerario, lugares, gastos, hospedajes, mas, documentos, checklist, notas, enlaces, ajustes, recordatorios, mapa };
+const MODULES = { hoy, itinerario, lugares, gastos, hospedajes, mas, documentos, checklist, notas, enlaces, ajustes, recordatorios, mapa, seguro };
 
 const TABS = [
-  { key: 'hoy', label: 'Hoy', icon: 'sol' },
-  { key: 'itinerario', label: 'Itinerario', icon: 'calendario' },
-  { key: 'lugares', label: 'Lugares', icon: 'lugares' },
+  { key: 'hoy', label: 'Inicio', icon: 'inicio' },
+  { key: 'itinerario', label: 'Plan', icon: 'calendario' },
+  { key: 'add', label: 'Añadir', icon: 'plus', add: true },
   { key: 'gastos', label: 'Gastos', icon: 'euro' },
   { key: 'mas', label: 'Más', icon: 'mas' },
 ];
 
-const SECONDARY = ['documentos', 'checklist', 'notas', 'enlaces', 'hospedajes', 'ajustes', 'recordatorios'];
+const SECONDARY = ['documentos', 'checklist', 'notas', 'enlaces', 'hospedajes', 'ajustes', 'recordatorios', 'seguro'];
 
 function currentRoute() {
   const key = (location.hash.replace(/^#\/?/, '') || 'hoy').split('/')[0];
@@ -45,7 +48,7 @@ function currentRoute() {
 }
 
 function activeTab(key) {
-  if (key === 'mapa') return 'lugares';
+  if (key === 'mapa' || key === 'lugares') return 'itinerario';
   return SECONDARY.includes(key) ? 'mas' : key;
 }
 
@@ -55,6 +58,10 @@ function renderTabbar() {
   const active = activeTab(currentRoute());
   const inner = h('div', { class: 'tabbar__inner' });
   for (const item of TABS) {
+    if (item.add) {
+      inner.append(h('button', { class: 'tab tab--add', type: 'button', 'aria-label': 'Añadir', onClick: openAdd }, h('span', { class: 'tab__plus' }, icon('plus', { size: 26, strokeWidth: 2.6 }))));
+      continue;
+    }
     const on = item.key === active;
     inner.append(
       h(
@@ -84,9 +91,7 @@ function renderAppbar() {
   const mod = MODULES[key];
 
   const leading = h('div', { class: 'appbar__leading' });
-  if (key === 'mapa') {
-    leading.append(navButton('Atrás', () => (history.length > 1 ? history.back() : (location.hash = '#/lugares')), { iconName: 'chevronL', cls: 'nav-btn--back' }));
-  } else if (SECONDARY.includes(key)) {
+  if (SECONDARY.includes(key)) {
     leading.append(navButton('Más', () => (location.hash = '#/mas'), { iconName: 'chevronL', cls: 'nav-btn--back' }));
   } else {
     leading.append(h('span', { class: 'appbar__brand' }, h('span', { class: 'appbar__logo' }, icon('sol', { size: 16, strokeWidth: 2.4 })), h('span', { class: 'appbar__brand-text' }, getSetting('tripName') || CONFIG.shortName)));
@@ -106,10 +111,7 @@ function renderAppbar() {
 
   const trailing = h('div', { class: 'appbar__trailing' });
   trailing.append(navButton('', openSearch, { iconName: 'buscar', ariaLabel: 'Buscar en el viaje' }));
-  trailing.append(navButton('', openAsistente, { iconName: 'chispa', ariaLabel: 'Pregúntale a Papacito', cls: 'nav-btn--ai' }));
   trailing.append(syncBtn);
-  const action = mod.primaryAction && mod.primaryAction();
-  setFab(action);
 
   header.append(
     h('div', { class: 'appbar__bar' }, leading, h('div', { class: 'appbar__compact' }, pageTitle(mod)), trailing)
@@ -141,7 +143,11 @@ function renderView() {
   const titleWrap = h(
     'div',
     { class: 'large-title-wrap' },
-    h('div', {}, h('h1', { class: 'large-title' }, pageTitle(mod)), mod.subtitle ? h('p', { class: 'large-sub' }, mod.subtitle()) : null)
+    h('div', {}, h('h1', { class: 'large-title' }, pageTitle(mod)), mod.subtitle && mod.subtitle() ? h('p', { class: 'large-sub' }, mod.subtitle()) : null, h('div', { class: 'conn-wrap' }, connPill())),
+    (() => {
+      const action = mod.primaryAction && mod.primaryAction();
+      return action ? h('button', { class: 'title-add', type: 'button', 'aria-label': action.label || 'Añadir', title: action.label || 'Añadir', onClick: action.onClick }, icon(action.icon || 'plus', { size: 22, strokeWidth: 2.4 })) : null;
+    })()
   );
 
   let content;
@@ -166,6 +172,7 @@ let fab = null;
 let fabLabel = null;
 
 function ensureFab() {
+  return; // el botón + vive en la barra inferior
   if (fab) return;
   fabLabel = h('span', { class: 'fab__label' });
   fab = h('button', { class: 'fab', type: 'button' }, icon('plus', { size: 26, strokeWidth: 2.6 }), fabLabel);
@@ -174,6 +181,7 @@ function ensureFab() {
 }
 
 function setFab(action) {
+  return;
   ensureFab();
   fab._action = action ? action.onClick : null;
   fab.setAttribute('aria-label', action ? action.label || 'Añadir' : '');

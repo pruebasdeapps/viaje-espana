@@ -253,3 +253,13 @@ export function barChart(items, { currency = 'EUR' } = {}) {
   }
   return wrap;
 }
+
+// Selector del grupo «Plan»: Itinerario · Mapa · Lugares.
+export function planSeg(active) {
+  const items = [['itinerario', 'Itinerario'], ['mapa', 'Mapa'], ['lugares', 'Lugares']];
+  return h(
+    'div',
+    { class: 'segmented plan-seg' },
+    ...items.map(([k, l]) => h('a', { class: k === active ? 'active' : '', href: '#/' + k, 'aria-current': k === active ? 'page' : null }, l))
+  );
+}

@@ -4,7 +4,7 @@ export const CONFIG = {
   supabaseUrl: 'https://rcpdyrhskvtliiuobvar.supabase.co',
   supabaseAnonKey: 'sb_publishable_hP1gdco6hn71ls75a6aG6Q_soW2VyJi',
   baseCurrency: 'EUR',
-  rates: { EUR: 1, PEN: 4.05, USD: 1.08, COP: 4300, GBP: 0.85 },
+  rates: { EUR: 1, PEN: 4.05 },
   mapsScheme: 'https://www.google.com/maps/search/?api=1&query=',
 };
 
@@ -19,4 +19,5 @@ export const COLLECTIONS = {
   checklist: { label: 'Equipaje', icon: '🧳', order: 6 },
   notas: { label: 'Diario', icon: '📝', order: 7 },
   enlaces: { label: 'Recursos', icon: '🔗', order: 8 },
+  seguro: { label: 'Seguro', icon: '🛡️', order: 9 },
 };

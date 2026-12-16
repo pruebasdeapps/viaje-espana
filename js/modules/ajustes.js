@@ -149,7 +149,7 @@ function openPeopleSheet() {
 
 function openRatesSheet() {
   const rates = settingsAll().rates;
-  const rows = Object.keys(rates).map((code) =>
+  const rows = Object.keys(rates).filter((c) => c === 'PEN').map((code) =>
     h(
       'label',
       { class: 'field' },
@@ -163,23 +163,7 @@ function openRatesSheet() {
       })
     )
   );
-  const add = h('button', { class: 'btn btn--block' }, '+ Añadir moneda');
-  add.addEventListener('click', () => {
-    closeSheet();
-    openForm({
-      title: 'Añadir moneda',
-      fields: [
-        { name: 'code', label: 'Código (ej. MXN)', required: true, section: 'Moneda' },
-        { name: 'rate', label: '1 EUR = cuántos', type: 'number', required: true, section: 'Moneda' },
-      ],
-      onSubmit: async (data) => {
-        setRate(data.code.toUpperCase(), Number(data.rate));
-        toast('Moneda añadida', 'success');
-        refresh();
-      },
-    });
-  });
-  const body = h('div', {}, list(...rows), h('div', { class: 'row-actions', style: { marginTop: '16px' } }, add));
+  const body = h('div', {}, list(...rows), h('p', { class: 'section__footer' }, 'La app usa solo euro y sol peruano. El cambio se actualiza solo cada día desde el Banco Central de Reserva del Perú.'));
   openSheet({
     title: 'Tasas de cambio',
     body,
@@ -627,14 +611,7 @@ export function render() {
     section(
       'Monedas',
       list(
-        pickerRow({
-          iconName: 'euro',
-          iconColor: 'green',
-          title: 'Moneda base',
-          value: base,
-          options: Object.keys(rates).map((c) => ({ value: c, label: c })),
-          onChange: (v) => set('currency', v),
-        }),
+        row({ iconName: 'euro', iconColor: 'green', title: 'Moneda base', detail: 'Euro (EUR)' }),
         row({ iconName: 'euro', iconColor: 'indigo', title: 'Editar tasas de cambio', sub: '1 EUR = …', chevron: true, onClick: openRatesSheet })
       )
     )

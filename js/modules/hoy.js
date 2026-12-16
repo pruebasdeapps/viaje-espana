@@ -1,26 +1,23 @@
-import { h, fmtMoney, fmtDateLong, fmtDate, todayISO, icon, avatarColor, avatar } from '../ui.js';
-import { openExternal, directionsUrl } from '../platform.js';
-import { list as storeList, allLocal } from '../store.js';
-import { all as settingsAll, get as getSetting } from '../settings.js';
-import { section, row, list, barChart, statTile, progressRing } from './common.js';
-import { penNote } from '../fx.js';
-import { budgetCard } from './presupuesto.js';
-import { openCalc } from './calculadora.js';
-import { allReminders, reminderRow, create as addRecordatorio } from './recordatorios.js';
-import { create as addActividad, openDay } from './itinerario.js';
-import { create as addGasto, baseOf, paidByPerson, groupTotal } from './gastos.js';
-import { create as addLugar } from './lugares.js';
-import { openArchivo, archivoLabel, openEntradas } from './documentos.js';
-import { forecast, resolveCoords, cityForMoment } from '../weather.js';
+import { h, fmtDateLong, fmtDate, todayISO, icon } from '../ui.js';
+import { openExternal, telUrl } from '../platform.js';
+import { list as storeList } from '../store.js';
+import { get as getSetting } from '../settings.js';
+import { section, row, list } from './common.js';
+import { budgetCard, myBudget } from './presupuesto.js';
+import { allReminders, reminderRow } from './recordatorios.js';
+import { openDay } from './itinerario.js';
+import { openArchivo, archivoLabel } from './documentos.js';
+import { current as seguroActual } from './seguro.js';
+import { open as openAsistente } from './asistente.js';
+import { forecast, resolveCoords, cityForMoment, tempAdvice } from '../weather.js';
 import { CITY_COUNTRY } from '../geo.js';
 
-export const meta = { key: 'hoy', label: 'Hoy', icon: 'sol' };
+export const meta = { key: 'hoy', label: 'Inicio', icon: 'inicio' };
 
 export function subtitle() {
   const d = fmtDateLong(todayISO());
   return d.charAt(0).toUpperCase() + d.slice(1);
 }
-
 
 function timeToMinutes(t) {
   if (!t) return 9999;
@@ -41,110 +38,6 @@ function cityFromText(text) {
   return null;
 }
 
-function weatherChip(ciudad, fecha) {
-  const iconBox = h('span', { class: 'wxchip__ic' }, icon('parcial', { size: 22, strokeWidth: 1.8 }));
-  const temp = h('span', { class: 'wxchip__temp' }, '—');
-  const desc = h('span', { class: 'wxchip__desc' }, ciudad || 'Clima');
-  const chip = h('div', { class: 'wxchip' }, iconBox, h('span', { class: 'wxchip__info' }, temp, desc));
-  resolveCoords(ciudad).then((c) => {
-    if (!c) {
-      temp.textContent = ciudad || '—';
-      desc.textContent = 'Clima';
-      return;
-    }
-    forecast(c.lat, c.lng, fecha)
-      .then((w) => {
-        if (!w) {
-          temp.textContent = ciudad || '—';
-          desc.textContent = 'Sin pronóstico aún';
-          return;
-        }
-        iconBox.replaceChildren(icon(w.ico, { size: 22, strokeWidth: 1.8 }));
-        temp.textContent = Math.round(w.tmax) + '° / ' + Math.round(w.tmin) + '°';
-        desc.textContent = (ciudad ? ciudad + ' · ' : '') + w.desc;
-      })
-      .catch(() => {});
-  });
-  return chip;
-}
-
-function quickActions() {
-  const items = [
-    { ic: 'euro', lb: 'Gasto', color: 'olive', fn: () => addGasto() },
-    { ic: 'calculadora', lb: 'Calculadora', color: 'sea', fn: openCalc },
-    { ic: 'mapa', lb: 'Mapa', color: 'teal', fn: () => (location.hash = '#/mapa') },
-    { ic: 'documentos', lb: 'Entradas', color: 'plum', fn: openEntradas },
-    { ic: 'calendario', lb: 'Actividad', color: 'sea', fn: () => addActividad() },
-    { ic: 'lugares', lb: 'Lugar', color: 'coral', fn: () => addLugar() },
-    { ic: 'reloj', lb: 'Recordatorio', color: 'rose', fn: () => addRecordatorio() },
-    { ic: 'maleta', lb: 'Equipaje', color: 'sun', fn: () => (location.hash = '#/checklist') },
-  ];
-  return h(
-    'div',
-    { class: 'qa' },
-    ...items.map((it) =>
-      h(
-        'button',
-        { class: 'qa__item', type: 'button', onClick: it.fn },
-        h('span', { class: 'qa__ic qa__ic--' + it.color }, icon(it.ic, { size: 22, strokeWidth: 2 })),
-        h('span', { class: 'qa__lb' }, it.lb)
-      )
-    )
-  );
-}
-
-function heroCard({ phase, tripStart, tripEnd, ciudad, hoy, firstCity }) {
-  const name = getSetting('tripName') || 'Nuestro viaje';
-  let big;
-  let label;
-  let pct = 0;
-  if (phase === 'before' && tripStart) {
-    const days = daysBetween(tripStart, hoy);
-    big = String(days);
-    label = days === 1 ? 'día para el viaje' : 'días para el viaje';
-  } else if (phase === 'during') {
-    const total = daysBetween(tripEnd, tripStart) + 1;
-    const n = daysBetween(hoy, tripStart) + 1;
-    big = 'Día ' + n;
-    label = 'de ' + total + ' · ¡a disfrutar!';
-    pct = Math.min(100, Math.round((n / total) * 100));
-  } else if (phase === 'after') {
-    big = '¡Listo!';
-    label = 'Viaje completado';
-    pct = 100;
-  } else {
-    big = '✈︎';
-    label = 'Añade actividades para empezar la cuenta atrás';
-  }
-  const route = (getSetting('countryOrder') || []).filter(Boolean);
-  return h(
-    'div',
-    { class: 'hero-card hero-card--' + phase },
-    h('div', { class: 'hero-card__deco', 'aria-hidden': 'true' }),
-    h(
-      'div',
-      { class: 'hero-card__top' },
-      h('span', { class: 'hero-card__eyebrow' }, name),
-      weatherChip(ciudad, hoy)
-    ),
-    h('div', { class: 'hero-card__big' }, big),
-    h('div', { class: 'hero-card__label' }, label),
-    tripStart && tripEnd
-      ? h(
-          'div',
-          { class: 'hero-card__dates' },
-          icon('calendario', { size: 15, strokeWidth: 2 }),
-          h('span', {}, fmtDate(tripStart) + ' → ' + fmtDate(tripEnd)),
-          firstCity && phase === 'before' ? h('span', { class: 'hero-card__dot' }, '· Empieza en ' + firstCity) : null
-        )
-      : null,
-    phase === 'during' || phase === 'after'
-      ? h('div', { class: 'hero-card__bar' }, h('span', { style: { width: pct + '%' } }))
-      : null,
-    route.length > 1 ? h('div', { class: 'route' }, ...route.flatMap((p, i) => [i ? h('span', { class: 'route__sep' }) : null, h('span', { class: 'route__stop' }, p)])) : null
-  );
-}
-
 function relTime(it, hoy, nowMin) {
   if (it.fecha === hoy) {
     if (!it.hora) return 'hoy';
@@ -156,33 +49,6 @@ function relTime(it, hoy, nowMin) {
   const d = daysBetween(it.fecha, hoy);
   if (d === 1) return 'mañana';
   return 'en ' + d + ' días';
-}
-
-function nextCard(it, hoy, nowMin) {
-  const place = { nombre: it.lugar, direccion: it.direccion, lat: it.lat, lng: it.lng };
-  return section(
-    'Lo próximo',
-    h(
-      'div',
-      { class: 'next', role: 'button', tabindex: '0', onClick: (e) => { if (!e.target.closest('button')) openDay(it.fecha); } },
-      h(
-        'div',
-        { class: 'next__time' },
-        h('span', { class: 'next__rel' }, relTime(it, hoy, nowMin)),
-        h('span', { class: 'next__date' }, [fmtDate(it.fecha), it.hora].filter(Boolean).join(' · '))
-      ),
-      h('div', { class: 'next__title' }, it.titulo),
-      it.lugar ? h('div', { class: 'next__place' }, icon('lugares', { size: 15, strokeWidth: 2 }), h('span', {}, it.lugar)) : null,
-      h(
-        'div',
-        { class: 'next__actions' },
-        it.lugar || it.direccion || it.lat
-          ? h('button', { class: 'btn btn--small btn--primary', type: 'button', onClick: () => openExternal(directionsUrl(place)) }, icon('navegar', { size: 15, strokeWidth: 2 }), 'Cómo llegar')
-          : null,
-        h('button', { class: 'btn btn--small', type: 'button', onClick: () => openDay(it.fecha) }, 'Ver el día')
-      )
-    )
-  );
 }
 
 function agendaSection(deHoy, siguiente, nowMin) {
@@ -239,102 +105,136 @@ function entradasSection(entradasHoy) {
   );
 }
 
-function statsGrid(gastos, itinerario, checklist) {
-  const cur = settingsAll().currency;
-  const totalViaje = groupTotal(gastos);
-  const totalHoy = groupTotal(gastos.filter((g) => g.fecha === todayISO()));
-  const listos = checklist.filter((c) => c.hecho).length;
-  const hechas = itinerario.filter((i) => i.hecho).length;
-  return section(
-    'Resumen',
-    h(
-      'div',
-      { class: 'stats' },
-      statTile({ iconName: 'euro', color: 'olive', label: 'Gastado hoy', value: fmtMoney(totalHoy, cur), onClick: () => (location.hash = '#/gastos') }),
-      statTile({ iconName: 'grafica', color: 'sea', label: 'Total del viaje', value: fmtMoney(totalViaje, cur), sub: gastos.filter((g) => g.tipo !== 'reembolso').length + ' gastos', onClick: () => (location.hash = '#/gastos') }),
-      statTile({ iconName: 'calendario', color: 'coral', label: 'Actividades', value: hechas + '/' + itinerario.length, sub: 'completadas', onClick: () => (location.hash = '#/itinerario') }),
-      statTile({ iconName: 'maleta', color: 'sun', label: 'Equipaje', value: listos + '/' + checklist.length, sub: 'listos', onClick: () => (location.hash = '#/checklist') })
-    ),
-    penNote(totalViaje)
+
+const DAY = 86400000;
+const addDays = (iso, n) => {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+
+// ---- Barra «Busca o pregúntale a Papacito»
+function askBar() {
+  return h(
+    'button',
+    { class: 'askbar', type: 'button', onClick: openAsistente },
+    h('span', { class: 'askbar__ic' }, icon('chispa', { size: 20, strokeWidth: 2 })),
+    h('span', { class: 'askbar__txt' }, 'Busca o pregúntale a Papacito…'),
+    icon('buscar', { size: 18, strokeWidth: 2 })
   );
 }
 
-function equipajeSection(checklist) {
-  const done = checklist.filter((c) => c.hecho).length;
-  const pct = checklist.length ? Math.round((done / checklist.length) * 100) : 0;
+// ---- Tarjeta del día
+function heroCard({ phase, tripStart, tripEnd, hoy }) {
+  const name = getSetting('tripName') || 'Nuestro viaje';
+  let big;
+  let label;
+  let pct = 0;
+  if (phase === 'before' && tripStart) {
+    const days = daysBetween(tripStart, hoy);
+    big = String(days);
+    label = days === 1 ? 'día para el viaje' : 'días para el viaje';
+  } else if (phase === 'during') {
+    const total = daysBetween(tripEnd, tripStart) + 1;
+    const n = daysBetween(hoy, tripStart) + 1;
+    big = 'Día ' + n + ' de ' + total;
+    label = fmtDateLong(hoy);
+    pct = Math.min(100, Math.round((n / total) * 100));
+  } else if (phase === 'after') {
+    big = '¡Listo!';
+    label = 'Viaje completado';
+    pct = 100;
+  } else {
+    big = name;
+    label = 'Añade las fechas para empezar la cuenta atrás';
+  }
+  return h(
+    'div',
+    { class: 'hero-card hero-card--' + phase },
+    h('span', { class: 'hero-card__eyebrow' }, phase === 'empty' ? 'Tu viaje' : name),
+    h('div', { class: 'hero-card__big' }, big),
+    h('div', { class: 'hero-card__label' }, label),
+    tripStart && tripEnd ? h('div', { class: 'hero-card__dates' }, icon('calendario', { size: 15, strokeWidth: 2 }), h('span', {}, fmtDate(tripStart) + ' → ' + fmtDate(tripEnd))) : null,
+    phase === 'during' || phase === 'after' ? h('div', { class: 'hero-card__bar' }, h('span', { style: { width: pct + '%' } })) : null,
+    h('a', { class: 'btn btn--block hero-card__btn', href: '#/itinerario' }, icon('calendario', { size: 18, strokeWidth: 2 }), 'Ver plan del día')
+  );
+}
+
+// ---- Tiempo: hoy y mañana (Open-Meteo), con mensajes por franjas de temperatura
+function wxCol(label, el) {
+  return h('div', { class: 'wx__col' }, h('small', {}, label), el);
+}
+function weatherCard(ciudad, hoy) {
+  const hoyBox = h('div', { class: 'wx__body' }, h('span', { class: 'wx__t' }, '—'));
+  const manBox = h('div', { class: 'wx__body' }, h('span', { class: 'wx__t' }, '—'));
+  const card = h('div', { class: 'wx' }, h('div', { class: 'wx__head' }, h('b', {}, 'Tiempo en ' + (ciudad || 'tu destino')), h('small', {}, 'Open-Meteo')), h('div', { class: 'wx__cols' }, wxCol('Hoy', hoyBox), wxCol('Mañana', manBox)));
+  const paint = (box, w) => {
+    if (!w) {
+      box.replaceChildren(h('span', { class: 'wx__msg' }, navigator.onLine ? 'Sin previsión aún' : 'Se actualiza al tener conexión'));
+      return;
+    }
+    const adv = tempAdvice(w.tmin);
+    box.replaceChildren(
+      h('div', { class: 'wx__line' }, icon(w.ico, { size: 22, strokeWidth: 1.8 }), h('span', { class: 'wx__t' }, Math.round(w.tmax) + '°'), h('span', { class: 'wx__min' }, '/ ' + Math.round(w.tmin) + '°')),
+      h('span', { class: 'wx__msg wx__msg--' + adv.level }, adv.text)
+    );
+  };
+  resolveCoords(ciudad)
+    .then((c) => {
+      if (!c) return Promise.all([null, null]);
+      return Promise.all([forecast(c.lat, c.lng, hoy), forecast(c.lat, c.lng, addDays(hoy, 1))]);
+    })
+    .then(([a, b]) => {
+      paint(hoyBox, a);
+      paint(manBox, b);
+    })
+    .catch(() => {
+      paint(hoyBox, null);
+      paint(manBox, null);
+    });
+  return card;
+}
+
+// ---- Lo que necesito ahora (aeropuerto, estación, emergencias)
+function nowTiles() {
+  const hoy = todayISO();
+  const docs = storeList('documentos').filter((d) => d.tipo === 'Vuelo' || d.tipo === 'Tren');
+  const proximo = docs.filter((d) => d.fecha && d.fecha >= hoy).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')))[0] || docs.find((d) => d.archivo);
+  const s = seguroActual();
+  const tile = (ic, color, titulo, sub, fn) =>
+    h('button', { class: 'now__tile', type: 'button', onClick: fn }, h('span', { class: 'now__ic qa__ic--' + color }, icon(ic, { size: 22, strokeWidth: 2 })), h('b', {}, titulo), h('small', {}, sub));
   return section(
-    'Equipaje',
+    'Lo que necesito ahora',
     h(
       'div',
-      { class: 'card card--link pack', role: 'button', tabindex: '0', onClick: () => (location.hash = '#/checklist') },
-      progressRing(pct, 52),
-      h('div', { class: 'pack__info' }, h('strong', {}, done + ' de ' + checklist.length + ' cosas listas'), h('span', { class: 'muted small' }, pct === 100 ? '¡Maletas cerradas!' : 'Toca para revisar la lista')),
-      h('span', { class: 'card__chev' }, icon('chevron', { size: 18, strokeWidth: 2.4 }))
+      { class: 'now' },
+      tile('documentos', 'plum', 'Billete', proximo ? (proximo.archivo ? archivoLabel(proximo.archivo_tipo) : proximo.titulo) : 'Añádelo', () => (proximo && proximo.archivo ? openArchivo(proximo) : (location.hash = '#/documentos'))),
+      tile('candado', 'coral', 'Seguro', s ? 'Ficha' : 'Rellénalo', () => (location.hash = '#/seguro')),
+      tile('telefono', 'sea', 'Asistencia', s && s.telefono ? 'Llamar 24 h' : 'Añade el teléfono', () => (s && s.telefono ? openExternal(telUrl(s.telefono)) : (location.hash = '#/seguro')))
     )
   );
 }
 
-function gastosChart(gastos) {
-  if (!gastos.length) {
-    return section('Gastos por persona', list(row({ iconName: 'euro', iconColor: 'gray', title: 'Sin gastos aún', sub: 'Registra el primero con el botón «Gasto»', chevron: true, onClick: () => (location.hash = '#/gastos') })));
-  }
-  const byPerson = paidByPerson(gastos).filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
-  return section(
-    'Gastos por persona',
+// ---- Primeros pasos (la app arranca vacía)
+function setupCard(hoyTieneViaje) {
+  const steps = [
+    { done: Boolean(getSetting('tripStart')), t: 'Crear el viaje', s: 'Nombre, fechas y personas', go: '#/ajustes' },
+    { done: Boolean(seguroActual()), t: 'Datos del seguro', s: 'Póliza y teléfono de asistencia', go: '#/seguro' },
+    { done: storeList('documentos').length > 0, t: 'Primera reserva', s: 'Un billete, hotel o entrada', go: '#/documentos' },
+    { done: Boolean(myBudget()), t: 'Tu presupuesto', s: 'Total y por día', go: '#/gastos' },
+  ];
+  const n = steps.filter((x) => x.done).length;
+  if (n === steps.length) return null;
+  return h(
+    'div',
+    { class: 'setup' },
+    h('div', { class: 'setup__head' }, h('small', {}, n + ' de ' + steps.length + ' pasos'), h('b', {}, 'Prepara el viaje'), h('div', { class: 'setup__bar' }, ...steps.map((x) => h('i', { class: x.done ? 'on' : '' })))),
     h(
       'div',
-      { class: 'card chart-wrap' },
-      barChart(byPerson.map((p) => ({ label: p.label, value: p.value, colorClass: avatarColor(p.label) })), { currency: settingsAll().currency }),
-      h('button', { class: 'btn btn--small btn--block', type: 'button', style: { marginTop: '14px' }, onClick: () => (location.hash = '#/gastos') }, 'Ver quién debe a quién')
-    ),
-    null,
-    null
-  );
-}
-
-const COL_LABEL = {
-  itinerario: ['la actividad', 'titulo'],
-  lugares: ['el lugar', 'nombre'],
-  gastos: ['el gasto', 'descripcion'],
-  hospedajes: ['el hospedaje', 'nombre'],
-  documentos: ['la reserva', 'titulo'],
-  checklist: ['en el equipaje', 'titulo'],
-  notas: ['la nota', 'titulo'],
-  enlaces: ['el recurso', 'titulo'],
-};
-
-function ago(iso) {
-  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (m < 1) return 'ahora';
-  if (m < 60) return 'hace ' + m + ' min';
-  const hh = Math.round(m / 60);
-  if (hh < 24) return 'hace ' + hh + ' h';
-  const d = Math.round(hh / 24);
-  return d === 1 ? 'ayer' : 'hace ' + d + ' días';
-}
-
-function feedSection() {
-  const items = allLocal()
-    .filter((x) => x.updated_by && x.updated_at && COL_LABEL[x.collection])
-    .sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))
-    .slice(0, 5);
-  if (!items.length) return null;
-  return section(
-    'Actividad de la familia',
-    h(
-      'div',
-      { class: 'list feed' },
-      ...items.map((x) => {
-        const [lbl, field] = COL_LABEL[x.collection];
-        const verbo = x.deleted ? 'eliminó' : x.created_at === x.updated_at || !x.created_at ? 'añadió' : 'actualizó';
-        return h(
-          'div',
-          { class: 'feed__item' },
-          avatar(x.updated_by, 'sm'),
-          h('div', { class: 'feed__txt' }, h('b', {}, x.updated_by), h('span', {}, ' ' + verbo + ' ' + lbl + ' '), h('b', {}, '«' + (x[field] || '—') + '»')),
-          h('span', { class: 'feed__when' }, ago(x.updated_at))
-        );
-      })
+      { class: 'list' },
+      ...steps.map((x, i) =>
+        row({ leading: h('span', { class: 'setup__n' + (x.done ? ' setup__n--done' : '') }, x.done ? icon('check', { size: 15, strokeWidth: 3 }) : String(i + 1)), title: x.t, sub: x.s, chevron: true, onClick: () => (location.hash = x.go) })
+      )
     )
   );
 }
@@ -360,42 +260,24 @@ export function render() {
   const deHoy = itinerario.filter((i) => i.fecha === hoy).sort((a, b) => timeToMinutes(a.hora) - timeToMinutes(b.hora));
   const proximas = itinerario.filter((i) => i.fecha && i.fecha > hoy).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
   const siguiente = deHoy.find((i) => !i.hecho && timeToMinutes(i.hora) >= nowMin) || proximas[0] || null;
-
-  const gastos = storeList('gastos');
-  const checklist = storeList('checklist');
   const entradasHoy = storeList('documentos').filter((d) => d.fecha === hoy && d.tipo === 'Entrada');
 
-  const firstCity = cityForMoment(tripStart || hoy, 0) || cityFromText((itinerario.find((i) => i.fecha === tripStart && i.lugar) || {}).lugar);
   const ciudad = phase === 'during' ? cityForMoment(hoy, nowMin) : getSetting('homeCity') || 'Lima';
 
   const fragment = h('div', {});
-  fragment.append(heroCard({ phase, tripStart, tripEnd, ciudad, hoy, firstCity }));
-  fragment.append(quickActions());
+  fragment.append(askBar());
+  const setup = setupCard();
+  if (setup) fragment.append(setup);
+  if (phase !== 'empty') fragment.append(heroCard({ phase, tripStart, tripEnd, hoy }));
+  fragment.append(weatherCard(ciudad, hoy));
+  fragment.append(nowTiles());
 
-  if (phase === 'during') {
-    if (siguiente) fragment.append(nextCard(siguiente, hoy, nowMin));
-    fragment.append(agendaSection(deHoy, siguiente, nowMin));
-    if (entradasHoy.length) fragment.append(entradasSection(entradasHoy));
-  } else {
-    if (siguiente) fragment.append(nextCard(siguiente, hoy, nowMin));
-    if (entradasHoy.length) fragment.append(entradasSection(entradasHoy));
-    if (phase !== 'after' && checklist.length) fragment.append(equipajeSection(checklist));
-  }
+  if (phase === 'during' && deHoy.length) fragment.append(agendaSection(deHoy, siguiente, nowMin));
+  if (entradasHoy.length) fragment.append(entradasSection(entradasHoy));
 
   const prox = allReminders().filter((r) => r.alert.getTime() - Date.now() < 48 * 3600000).slice(0, 3);
-  if (prox.length) {
-    fragment.append(section('Próximos avisos', list(...prox.map((r) => reminderRow(r, { compact: true }))), null, { label: 'Ver todos', onClick: () => (location.hash = '#/recordatorios') }));
-  }
+  if (prox.length) fragment.append(section('Próximos avisos', list(...prox.map((r) => reminderRow(r, { compact: true }))), null, { label: 'Ver todos', onClick: () => (location.hash = '#/recordatorios') }));
   const bc = budgetCard({ compact: true });
   if (bc) fragment.append(h('section', { class: 'section' }, bc));
-  fragment.append(statsGrid(gastos, itinerario, checklist));
-  const feed = feedSection();
-  if (feed) fragment.append(feed);
-  fragment.append(gastosChart(gastos));
-
   return fragment;
-}
-
-export function primaryAction() {
-  return { icon: 'plus', label: 'Nuevo gasto', onClick: addGasto };
 }
