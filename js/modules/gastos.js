@@ -470,7 +470,6 @@ function expenseForm(item = {}) {
   overlay = sheet._overlay;
   sheet.classList.add('sheet--tall');
   if (item._recibo) {
-    receiptBox.classList.add('receipt--hl');
     setTimeout(() => receiptBox.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
   } else if (!isEdit) setTimeout(() => amountInput.focus(), 250);
 }
