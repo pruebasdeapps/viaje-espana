@@ -11,7 +11,6 @@ import { openCalc } from './calculadora.js';
 
 const ITEMS = [
   { ic: 'euro', lb: 'Gasto', color: 'sea', fn: () => addGasto() },
-  { ic: 'camara', lb: 'Foto de recibo', color: 'teal', fn: () => addGasto({ _recibo: true }) },
   { ic: 'calendario', lb: 'Actividad', color: 'sun', fn: () => addActividad() },
   { ic: 'lugares', lb: 'Lugar', color: 'coral', fn: () => addLugar() },
   { ic: 'documentos', lb: 'Reserva', color: 'plum', fn: () => addReserva() },
