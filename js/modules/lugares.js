@@ -1,4 +1,4 @@
-import { h, openForm, confirmDialog, toast, attachContextMenu, actionSheet } from '../ui.js';
+import { h, openForm, confirmDialog, toast, attachContextMenu, actionSheet, icon } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting } from '../settings.js';
 import { CITY_COUNTRY, CITY_ORDER } from '../geo.js';
@@ -56,10 +56,23 @@ export function create() {
     fields: FIELDS(),
     onSubmit: async (data) => {
       const maps_url = mapUrl({ nombre: data.nombre, ciudad: data.ciudad, direccion: data.direccion, lat: data.lat, lng: data.lng });
-      await save('lugares', { ...data, maps_url });
+      const saved = await save('lugares', { ...data, maps_url });
       toast('Lugar guardado', 'success');
+      autoLocate(saved);
     },
   });
+}
+
+// Si el lugar no tiene coordenadas, las busca para que salga en el mapa.
+async function autoLocate(l) {
+  if ((l.lat && l.lng) || !navigator.onLine) return;
+  try {
+    const { searchPlaces } = await import('../search.js');
+    const r = (await searchPlaces([l.nombre, l.direccion, l.ciudad].filter(Boolean).join(' ')))[0];
+    if (r && Number.isFinite(Number(r.lat))) await save('lugares', { ...l, lat: Number(r.lat), lng: Number(r.lng) });
+  } catch (_) {
+    /* sin ubicación */
+  }
 }
 
 function edit(item) {
@@ -130,7 +143,7 @@ export function render() {
         }
       },
     });
-    fragment.append(h('div', { class: 'search-wrap' }, search));
+    fragment.append(h('div', { class: 'search-wrap search-wrap--row' }, search, h('a', { class: 'btn btn--small', href: '#/mapa', 'aria-label': 'Ver en el mapa' }, icon('mapa', { size: 17, strokeWidth: 2 }), 'Mapa')));
     const ciudades = new Map();
     for (const l of all) if (l.ciudad) ciudades.set(l.ciudad, (ciudades.get(l.ciudad) || 0) + 1);
     if (ciudadFiltro !== 'Todas' && !ciudades.has(ciudadFiltro)) ciudadFiltro = 'Todas';

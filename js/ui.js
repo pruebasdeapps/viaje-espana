@@ -3,6 +3,21 @@ import { get as getSetting, set as setSetting } from './settings.js';
 
 export { icon };
 
+// replaceChildren/append convierten null en el texto «null»; aquí se ignoran.
+(function patchNullChildren() {
+  for (const proto of [Element.prototype, DocumentFragment.prototype]) {
+    for (const name of ['replaceChildren', 'append']) {
+      const orig = proto[name];
+      if (!orig || orig.__safe) continue;
+      const safe = function (...nodes) {
+        return orig.apply(this, nodes.filter((n) => n !== null && n !== undefined && n !== false));
+      };
+      safe.__safe = true;
+      proto[name] = safe;
+    }
+  }
+})();
+
 export function uid() {
   if (crypto.randomUUID) return crypto.randomUUID();
   return 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);

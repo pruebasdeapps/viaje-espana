@@ -1,4 +1,4 @@
-import { h, openSheet, confirmDialog, toast, closeSheet, actionSheet, openForm, fmtDate, ensurePerson, onViewCleanup } from '../ui.js';
+import { h, openSheet, confirmDialog, toast, closeSheet, actionSheet, openForm, fmtDate, ensurePerson, onViewCleanup, icon } from '../ui.js';
 import { CONFIG, SYNC_ENABLED } from '../config.js';
 import { get, set, setRate, all as settingsAll } from '../settings.js';
 import { exportJSON, importJSON, resetAll, list as storeList, dedupeLocal } from '../store.js';
@@ -283,22 +283,111 @@ function passwordForm({ title, nombreFijo, onSubmit }) {
 }
 
 let familiaCache = null;
+let codigosCache = null;
+
+function showCode(nombre, codigo) {
+  const box = h('div', { class: 'codebox' }, h('small', {}, 'Código de acceso de ' + nombre), h('b', { class: 'codebox__code' }, codigo || '—'), h('p', { class: 'muted small' }, 'Dáselo en persona o por un mensaje privado. Lo pedirá la primera vez en cada móvil. No lo compartas en grupos.'));
+  const copy = h(
+    'button',
+    {
+      class: 'btn btn--primary btn--block',
+      type: 'button',
+      onClick: async () => {
+        try {
+          await navigator.clipboard.writeText(codigo);
+          toast('Código copiado', 'success');
+        } catch (_) {
+          toast('No se pudo copiar', 'error');
+        }
+      },
+    },
+    'Copiar código'
+  );
+  openSheet({ title: 'Código de acceso', body: h('div', { class: 'stack', style: { padding: '0 16px' } }, box, copy), leading: h('button', { class: 'nav-btn', type: 'button', onClick: closeSheet }, 'Cerrar') });
+}
+
+function downloadCodes(codigos) {
+  const data = {
+    aviso: 'CONFIDENCIAL. No subir a GitHub (los archivos *.local.json están en .gitignore).',
+    generado: new Date().toISOString(),
+    viaje: get('tripName'),
+    codigos: codigos.map((c) => ({ nombre: c.nombre, rol: c.rol, codigo: c.codigo })),
+  };
+  download('codigos-acceso.local.json', JSON.stringify(data, null, 2));
+  toast('Guárdalo en un sitio seguro', 'success');
+}
+
+async function openDevices(p) {
+  try {
+    const { dispositivos } = await adminCall('dispositivos');
+    const mine = (dispositivos || []).filter((d) => d.user_id === p.user_id);
+    const body = h(
+      'div',
+      { style: { padding: '0 16px' } },
+      mine.length
+        ? list(
+            ...mine.map((d) =>
+              row({
+                iconName: 'telefono',
+                iconColor: 'sea',
+                title: d.nombre || 'Dispositivo',
+                sub: 'Autorizado el ' + new Date(d.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }),
+                accessory: h(
+                  'button',
+                  {
+                    class: 'btn btn--small btn--danger-soft',
+                    type: 'button',
+                    onClick: async () => {
+                      await adminCall('revocar_dispositivo', { id: d.id });
+                      toast('Dispositivo revocado', 'success');
+                      closeSheet();
+                    },
+                  },
+                  'Revocar'
+                ),
+              })
+            )
+          )
+        : h('p', { class: 'muted' }, 'Ningún móvil autorizado todavía.')
+    );
+    openSheet({ title: 'Móviles de ' + p.nombre, body, leading: h('button', { class: 'nav-btn', type: 'button', onClick: closeSheet }, 'Cerrar') });
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
 
 function familiaSection() {
   const me = myProfile();
   const body = h('div', {}, list(row({ iconName: 'personas', iconColor: 'sea', title: 'Cargando perfiles…' })));
   const paint = (perfiles) => {
     const names = new Set(perfiles.map((p) => p.nombre.toLowerCase()));
+    const codeOf = (p) => (codigosCache || []).find((c) => c.user_id === p.user_id);
     const rows = perfiles.map((p) =>
       row({
         leading: avatar(p.nombre),
         title: p.nombre + (me && p.user_id === me.user_id ? ' (tú)' : ''),
-        sub: (p.rol === 'admin' ? 'Administrador' : 'Miembro') + ' · ' + (p.ultimo_acceso ? 'último acceso ' + new Date(p.ultimo_acceso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : 'aún no ha entrado'),
+        sub: (p.rol === 'admin' ? 'Administrador' : 'Miembro') + ' · ' + (p.ultimo_acceso ? 'último acceso ' + new Date(p.ultimo_acceso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : 'aún no ha entrado') + (codeOf(p) && codeOf(p).codigo ? ' · 🔐 con código' : ' · ⚠️ sin código'),
         chevron: true,
         onClick: () =>
           actionSheet({
             title: p.nombre,
             items: [
+              codeOf(p) && codeOf(p).codigo ? { icon: 'candado', label: 'Ver código de acceso', onClick: () => showCode(p.nombre, codeOf(p).codigo) } : null,
+              {
+                icon: 'refrescar',
+                label: codeOf(p) && codeOf(p).codigo ? 'Generar código nuevo (cierra sus móviles)' : 'Generar código de acceso',
+                onClick: async () => {
+                  try {
+                    const r = await adminCall('nuevo_codigo', { user_id: p.user_id });
+                    codigosCache = null;
+                    showCode(p.nombre, r.codigo);
+                    refresh();
+                  } catch (e) {
+                    toast(e.message, 'error');
+                  }
+                },
+              },
+              { icon: 'telefono', label: 'Móviles autorizados', onClick: () => openDevices(p) },
               {
                 icon: 'candado',
                 label: 'Cambiar contraseña',
@@ -348,30 +437,38 @@ function familiaSection() {
       );
     }
     rows.push(row({ iconName: 'plus', iconColor: 'olive', title: 'Añadir otra persona', onClick: () => crearPerfil(null) }));
-    body.replaceChildren(list(...rows));
+    body.replaceChildren(
+      list(...rows),
+      codigosCache && codigosCache.some((c) => c.codigo)
+        ? h('div', { class: 'row-actions', style: { marginTop: '12px' } }, h('button', { class: 'btn btn--small', type: 'button', onClick: () => downloadCodes(codigosCache) }, icon('importar', { size: 16, strokeWidth: 2 }), 'Descargar códigos (.local.json)'))
+        : null
+    );
   };
   const crearPerfil = (nombre) =>
     passwordForm({
       title: nombre ? 'Perfil de ' + nombre : 'Nuevo perfil',
       nombreFijo: nombre,
       onSubmit: async ({ nombre: n, password }) => {
-        await adminCall('crear', { nombre: n, password });
+        const r = await adminCall('crear', { nombre: n, password });
         toast('Perfil de ' + n + ' creado', 'success');
         familiaCache = null;
+        codigosCache = null;
+        if (r.codigo) setTimeout(() => showCode(n, r.codigo), 400);
         await loadMyProfile();
         refresh();
       },
     });
   if (familiaCache) paint(familiaCache);
-  adminCall('listar')
-    .then((r) => {
+  Promise.all([adminCall('listar'), adminCall('codigos').catch(() => ({ codigos: [] }))])
+    .then(([r, c]) => {
+      codigosCache = c.codigos || [];
       familiaCache = r.perfiles || [];
       if (body.isConnected || !familiaCache) paint(familiaCache);
     })
     .catch((e) => {
       body.replaceChildren(list(row({ iconName: 'info', iconColor: 'red', title: 'No se pudieron cargar los perfiles', sub: e.message, wrap: true })));
     });
-  return section('Familia y accesos', body, 'Cada persona entra eligiendo su nombre y su contraseña. Todos ven y editan el mismo viaje.');
+  return section('Familia y accesos', body, 'Cada persona entra con su nombre, su contraseña y, la primera vez en cada móvil, su código de acceso personal (solo tú lo ves). Todos ven y editan el mismo viaje.');
 }
 
 function miPerfilSection() {
@@ -765,6 +862,17 @@ export function render() {
         fileInput
       ),
       'Haz un respaldo antes de volar: iOS puede borrar los datos de apps poco usadas.'
+    )
+  );
+
+  fragment.append(
+    section(
+      'Ayuda',
+      list(
+        row({ iconName: 'info', iconColor: 'sea', title: 'Ver la guía de la app', sub: 'Recorrido rápido por todas las secciones', chevron: true, onClick: () => import('../tour.js').then((m) => m.startTour()) }),
+        row({ iconName: 'documentos', iconColor: 'plum', title: 'Informe PDF de gastos', sub: 'Totales, saldos y todos los movimientos', chevron: true, onClick: () => import('./informe.js').then((m) => m.downloadExpenseReport()) }),
+        row({ iconName: 'grafica', iconColor: 'olive', title: 'Mi presupuesto', sub: 'Total del viaje y por día', chevron: true, onClick: () => import('./presupuesto.js').then((m) => m.openBudgetForm()) })
+      )
     )
   );
 

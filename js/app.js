@@ -2,7 +2,7 @@ import { CONFIG, SYNC_ENABLED } from './config.js';
 import { initStore, subscribe, getDedupeCount } from './store.js';
 import { get as getSetting, subscribe as onSetting } from './settings.js';
 import { initSync, onStatus, currentUser, syncNow, login, signup, logout } from './sync.js';
-import { loadMyProfile, myProfile, fetchLoginList, cachedLoginList, claimAdmin, clearProfile } from './profiles.js';
+import { loadMyProfile, myProfile, fetchLoginList, cachedLoginList, claimAdmin, clearProfile, verifyAccessCode } from './profiles.js';
 import { persistStorage } from './db.js';
 import { h, clear, toast, icon, ensurePerson, onViewCleanup, runViewCleanup, avatar } from './ui.js';
 import { openSearch } from './modules/buscar.js';
@@ -18,11 +18,16 @@ import * as checklist from './modules/checklist.js';
 import * as notas from './modules/notas.js';
 import * as enlaces from './modules/enlaces.js';
 import * as ajustes from './modules/ajustes.js';
+import * as recordatorios from './modules/recordatorios.js';
+import * as mapa from './modules/mapa.js';
+import { startReminderLoop } from './modules/recordatorios.js';
+import { flushUploads } from './media.js';
+import { maybeStartTour } from './tour.js';
 import { open as openAsistente } from './modules/asistente.js';
 import { autoSaveMine } from './modules/documentos.js';
 import { refreshFx, onFx } from './fx.js';
 
-const MODULES = { hoy, itinerario, lugares, gastos, hospedajes, mas, documentos, checklist, notas, enlaces, ajustes };
+const MODULES = { hoy, itinerario, lugares, gastos, hospedajes, mas, documentos, checklist, notas, enlaces, ajustes, recordatorios, mapa };
 
 const TABS = [
   { key: 'hoy', label: 'Hoy', icon: 'sol' },
@@ -32,7 +37,7 @@ const TABS = [
   { key: 'mas', label: 'Más', icon: 'mas' },
 ];
 
-const SECONDARY = ['documentos', 'checklist', 'notas', 'enlaces', 'hospedajes', 'ajustes'];
+const SECONDARY = ['documentos', 'checklist', 'notas', 'enlaces', 'hospedajes', 'ajustes', 'recordatorios'];
 
 function currentRoute() {
   const key = (location.hash.replace(/^#\/?/, '') || 'hoy').split('/')[0];
@@ -40,6 +45,7 @@ function currentRoute() {
 }
 
 function activeTab(key) {
+  if (key === 'mapa') return 'lugares';
   return SECONDARY.includes(key) ? 'mas' : key;
 }
 
@@ -78,7 +84,9 @@ function renderAppbar() {
   const mod = MODULES[key];
 
   const leading = h('div', { class: 'appbar__leading' });
-  if (SECONDARY.includes(key)) {
+  if (key === 'mapa') {
+    leading.append(navButton('Atrás', () => (history.length > 1 ? history.back() : (location.hash = '#/lugares')), { iconName: 'chevronL', cls: 'nav-btn--back' }));
+  } else if (SECONDARY.includes(key)) {
     leading.append(navButton('Más', () => (location.hash = '#/mas'), { iconName: 'chevronL', cls: 'nav-btn--back' }));
   } else {
     leading.append(h('span', { class: 'appbar__brand' }, h('span', { class: 'appbar__logo' }, icon('sol', { size: 16, strokeWidth: 2.4 })), h('span', { class: 'appbar__brand-text' }, getSetting('tripName') || CONFIG.shortName)));
@@ -154,7 +162,6 @@ function updateScrolled() {
 }
 
 let gated = false;
-let defaultLogin = null;
 let fab = null;
 let fabLabel = null;
 
@@ -178,15 +185,6 @@ function setFabVisible(visible) {
   if (fab) fab.classList.toggle('fab--hidden', !visible || !fab._action);
 }
 
-async function loadDefaultLogin() {
-  try {
-    const m = await import('./auth.local.js');
-    if (m.DEFAULT_LOGIN) defaultLogin = m.DEFAULT_LOGIN;
-  } catch (_) {
-    /* sin credenciales por defecto */
-  }
-}
-
 function showApp() {
   gated = false;
   ensureFab();
@@ -195,12 +193,17 @@ function showApp() {
   lastRenderedKey = null;
   renderChrome();
   if (!SYNC_ENABLED) ensurePerson();
+  maybeStartTour();
 }
 
 // Comprueba el perfil de la cuenta y decide qué pantalla mostrar.
 async function checkProfile({ fromLogin = false } = {}) {
   if (!SYNC_ENABLED || !currentUser()) return;
   const r = await loadMyProfile();
+  if (r.status === 'code') {
+    renderCodeGate();
+    return;
+  }
   if (r.status === 'none') {
     if (r.hasAdmin) renderNoAccess();
     else renderClaimAdmin();
@@ -240,10 +243,6 @@ function renderLoginGate() {
   const listWrap = h('div', { class: 'who' });
   const email = h('input', { type: 'email', autocomplete: 'username', placeholder: 'correo@familia.com' });
   const pass = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Tu contraseña' });
-  if (defaultLogin) {
-    email.value = defaultLogin.email || '';
-    pass.value = defaultLogin.password || '';
-  }
   const emailField = h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Correo'), email);
   const passField = h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Contraseña'), pass);
   const error = h('p', { class: 'gate__error' });
@@ -365,6 +364,36 @@ function renderClaimAdmin() {
     h('div', { class: 'gate__actions' }, ok, h('button', { class: 'btn btn--block', type: 'button', onClick: doLogout }, 'Cerrar sesión')),
     error
   );
+}
+
+function renderCodeGate() {
+  const code = h('input', { type: 'text', inputmode: 'text', autocomplete: 'one-time-code', autocapitalize: 'characters', spellcheck: 'false', maxlength: 12, placeholder: 'ABCD-1234', class: 'gate__code' });
+  const error = h('p', { class: 'gate__error' });
+  const ok = h('button', { class: 'btn btn--primary btn--block', type: 'button' }, 'Autorizar este móvil');
+  const go = async () => {
+    if (!code.value.trim()) return;
+    ok.disabled = true;
+    error.textContent = '';
+    try {
+      await verifyAccessCode(code.value.trim());
+      toast('Móvil autorizado', 'success');
+      await checkProfile({ fromLogin: true });
+      syncNow({ quiet: true });
+    } catch (e) {
+      error.textContent = e.message;
+    } finally {
+      ok.disabled = false;
+    }
+  };
+  ok.addEventListener('click', go);
+  code.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+  gateShell(
+    h('p', { class: 'gate__sub' }, 'Por seguridad, la primera vez en cada móvil hay que escribir tu código de acceso personal. Te lo da el administrador del viaje.'),
+    h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Código de acceso'), code),
+    h('div', { class: 'gate__actions' }, ok, h('button', { class: 'btn btn--block', type: 'button', onClick: doLogout }, 'Cerrar sesión')),
+    error
+  );
+  setTimeout(() => code.focus(), 200);
 }
 
 function renderNoAccess() {
@@ -493,7 +522,10 @@ async function boot() {
   onStatus((st) => {
     if (st.state !== 'ok') return;
     clearTimeout(autoT);
-    autoT = setTimeout(() => autoSaveMine().catch(() => {}), 3000);
+    autoT = setTimeout(() => {
+      flushUploads().catch(() => {});
+      autoSaveMine().catch(() => {});
+    }, 3000);
   });
 
   const deduped = getDedupeCount();
@@ -502,7 +534,6 @@ async function boot() {
   applyTheme();
   onSetting(() => applyTheme());
 
-  await loadDefaultLogin();
 
   if (SYNC_ENABLED && !currentUser()) {
     renderLoginGate();
@@ -514,6 +545,8 @@ async function boot() {
 
   subscribe(queueRender);
   onFx(() => queueRender());
+  startReminderLoop();
+  window.addEventListener('online', () => flushUploads().catch(() => {}));
   refreshFx();
   window.addEventListener('online', () => refreshFx());
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refreshFx());

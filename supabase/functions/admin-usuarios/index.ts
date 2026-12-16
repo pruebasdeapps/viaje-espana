@@ -9,6 +9,10 @@
 //   crear      { nombre, password, rol? }
 //   contrasena { user_id, password }
 //   eliminar   { user_id }
+//   codigos                        → códigos de acceso de todos (solo admin)
+//   nuevo_codigo { user_id }       → genera (o regenera) el código de esa persona
+//   dispositivos                   → dispositivos autorizados de cada persona
+//   revocar_dispositivo { id }     → quita la autorización a un dispositivo
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -19,12 +23,25 @@ const DOMINIO = Deno.env.get('FAMILIA_EMAIL_DOMAIN') ?? 'familia.viaje-espana.ap
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-device-token',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
 function json(obj: unknown, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+}
+
+// Código legible de 8 caracteres sin letras confusas (0/O, 1/I/L)
+function newCode() {
+  const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  const raw = [...bytes].map((b) => abc[b % abc.length]).join('');
+  return raw.slice(0, 4) + '-' + raw.slice(4);
+}
+
+async function sha256(text: string) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function slug(nombre: string) {
@@ -49,6 +66,14 @@ Deno.serve(async (req) => {
     const admin = createClient(URL, SERVICE, { auth: { persistSession: false } });
     const { data: me } = await admin.from('profiles').select('rol').eq('user_id', who.user.id).maybeSingle();
     if (!me || me.rol !== 'admin') return json({ error: 'Solo el administrador puede gestionar perfiles' }, 403);
+
+    // Si el admin ya tiene código, también se le exige estar en un dispositivo autorizado.
+    const { data: myCode } = await admin.from('access_codes').select('user_id').eq('user_id', who.user.id).maybeSingle();
+    if (myCode) {
+      const th = await sha256(req.headers.get('x-device-token') ?? '');
+      const { data: dev } = await admin.from('devices').select('id').eq('user_id', who.user.id).eq('token_hash', th).maybeSingle();
+      if (!dev) return json({ error: 'Este dispositivo no está autorizado' }, 403);
+    }
 
     const body = await req.json().catch(() => ({}));
     const accion = body?.accion;
@@ -84,7 +109,9 @@ Deno.serve(async (req) => {
         await admin.auth.admin.deleteUser(created.user.id);
         return json({ error: pErr.message }, 400);
       }
-      return json({ ok: true, perfil: { user_id: created.user.id, nombre, rol, email } });
+      const code = newCode();
+      await admin.from('access_codes').upsert({ user_id: created.user.id, code, updated_at: new Date().toISOString() });
+      return json({ ok: true, codigo: code, perfil: { user_id: created.user.id, nombre, rol, email } });
     }
 
     if (accion === 'contrasena') {
@@ -99,6 +126,34 @@ Deno.serve(async (req) => {
       const id = String(body.user_id ?? '');
       if (id === who.user.id) return json({ error: 'No puedes eliminar tu propio perfil' }, 400);
       const { error } = await admin.auth.admin.deleteUser(id);
+      if (error) return json({ error: error.message }, 400);
+      return json({ ok: true });
+    }
+
+    if (accion === 'codigos') {
+      const { data: perfiles } = await admin.from('profiles').select('user_id,nombre,rol').order('nombre');
+      const { data: codes } = await admin.from('access_codes').select('user_id,code,updated_at');
+      const m = new Map((codes ?? []).map((c) => [c.user_id, c]));
+      return json({ codigos: (perfiles ?? []).map((p) => ({ ...p, codigo: m.get(p.user_id)?.code ?? null, actualizado: m.get(p.user_id)?.updated_at ?? null })) });
+    }
+
+    if (accion === 'nuevo_codigo') {
+      const id = String(body.user_id ?? '');
+      const code = newCode();
+      const { error } = await admin.from('access_codes').upsert({ user_id: id, code, updated_at: new Date().toISOString() });
+      if (error) return json({ error: error.message }, 400);
+      // Un código nuevo invalida los dispositivos anteriores de esa persona (salvo el del propio admin actual)
+      if (body.revocar !== false && id !== who.user.id) await admin.from('devices').delete().eq('user_id', id);
+      return json({ ok: true, codigo: code });
+    }
+
+    if (accion === 'dispositivos') {
+      const { data } = await admin.from('devices').select('id,user_id,nombre,created_at,last_seen').order('created_at', { ascending: false });
+      return json({ dispositivos: data ?? [] });
+    }
+
+    if (accion === 'revocar_dispositivo') {
+      const { error } = await admin.from('devices').delete().eq('id', String(body.id ?? ''));
       if (error) return json({ error: error.message }, 400);
       return json({ ok: true });
     }

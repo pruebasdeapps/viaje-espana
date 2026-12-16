@@ -36,6 +36,8 @@ export function render() {
         'div',
         { class: 'tiles' },
         tile({ key: 'documentos', iconName: 'documentos', color: 'plum', title: 'Reservas', count: n('documentos') }),
+        tile({ key: 'recordatorios', iconName: 'reloj', color: 'rose', title: 'Recordatorios', sub: 'Avisos y calendario' }),
+        tile({ key: 'mapa', iconName: 'mapa', color: 'teal', title: 'Mapa del viaje', sub: 'Todo en un mapa' }),
         tile({ key: 'hospedajes', iconName: 'casa', color: 'teal', title: 'Hospedaje', count: n('hospedajes') }),
         tile({ key: 'checklist', iconName: 'maleta', color: 'sun', title: 'Equipaje', sub: check.length ? listos + ' de ' + check.length + ' listos' : 'Sin ítems' }),
         tile({ key: 'notas', iconName: 'notas', color: 'rose', title: 'Diario', count: n('notas') }),

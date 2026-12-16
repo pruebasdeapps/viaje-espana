@@ -2,6 +2,7 @@
 import { CONFIG, SYNC_ENABLED } from './config.js';
 import { ensureFreshSession, currentUser } from './sync.js';
 import { get as getSetting, setMany } from './settings.js';
+import { deviceToken, deviceName } from './device.js';
 
 const KEY_ME = 'viaje.profile';
 const KEY_LIST = 'viaje.perfiles';
@@ -69,7 +70,7 @@ function applyProfileToSettings(p, list) {
 
 async function headers(extra = {}) {
   const token = (await ensureFreshSession()) || CONFIG.supabaseAnonKey;
-  return { apikey: CONFIG.supabaseAnonKey, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...extra };
+  return { apikey: CONFIG.supabaseAnonKey, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'x-device-token': deviceToken(), ...extra };
 }
 
 function isMissingSchema(status, body) {
@@ -112,6 +113,13 @@ export async function loadMyProfile() {
     if (mode === 'legacy') return { status: 'legacy', profile: null };
     let uid = u.id;
     if (!uid) return { status: 'offline', profile: myProfile() };
+    // Estado de acceso (código personal / dispositivo autorizado)
+    let estado = null;
+    const er = await fetch(base() + '/rest/v1/rpc/estado_acceso', { method: 'POST', headers: await headers(), body: '{}' });
+    if (er.ok) estado = await er.json().catch(() => null);
+    if (estado && estado.tiene_perfil && estado.requiere_codigo && !estado.dispositivo_ok) {
+      return { status: 'code', profile: null, hasAdmin: true };
+    }
     const res = await fetch(base() + '/rest/v1/profiles?select=*&user_id=eq.' + encodeURIComponent(uid), { headers: await headers() });
     const body = await res.json().catch(() => null);
     if (!res.ok) {
@@ -174,6 +182,21 @@ export async function changeMyPassword(password) {
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.msg || body.error_description || 'No se pudo cambiar la contraseña');
+  return true;
+}
+
+// Autoriza este dispositivo con el código personal que da el admin.
+export async function verifyAccessCode(codigo) {
+  const res = await fetch(base() + '/functions/v1/acceso', {
+    method: 'POST',
+    headers: await headers(),
+    body: JSON.stringify({ codigo, device_token: deviceToken(), nombre_dispositivo: deviceName() }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 404 && !body.error) throw new Error('Falta desplegar la función «acceso» en Supabase');
+    throw new Error(body.error || 'No se pudo comprobar el código');
+  }
   return true;
 }
 

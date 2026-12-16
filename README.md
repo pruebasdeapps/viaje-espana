@@ -72,34 +72,38 @@ export const CONFIG = {
 
 > Sin configurar Supabase la app funciona igual en modo **solo local**.
 
-## 2b. Perfiles de la familia (admin + miembros)
+## 2b. Puesta en marcha en Supabase (una sola vez)
 
-Cada persona entra **eligiendo su nombre y su contraseña**. Todos ven y editan el
-mismo viaje y la app registra quién hizo cada cambio («Actividad de la familia» en Hoy).
-
-1. En **SQL Editor** ejecuta `supabase/migrations/20261216000000_perfiles_familia.sql`.
-   Crea la tabla `profiles` y limita el acceso a los datos **solo a miembros**
-   (antes cualquier cuenta registrada podía leer el viaje).
-2. Despliega la función que crea cuentas (usa la clave de servicio en el servidor):
+1. **SQL:** en *SQL Editor* pega y ejecuta `supabase/setup_completo.sql`
+   (tablas, perfiles, códigos de acceso, dispositivos y permisos solo para miembros).
+2. **Funciones** (con la CLI de Supabase, desde la carpeta del proyecto):
    ```bash
+   supabase login
+   supabase link --project-ref rcpdyrhskvtliiuobvar
    supabase functions deploy admin-usuarios
-   ```
-   y la del tipo de cambio a soles (dato oficial del BCRP, público):
-   ```bash
+   supabase functions deploy acceso
    supabase functions deploy tipo-cambio --no-verify-jwt
+   supabase functions deploy ai
+   supabase secrets set DEEPSEEK_API_KEY=sk-...     # para Papacito
    ```
-   Si no está desplegada, la app usa un tipo de cambio referencial.
-3. En **Authentication → Sign In / Providers** desactiva *Allow new users to sign up*:
-   las cuentas solo las crea el administrador.
-4. Abre la app con la cuenta del administrador (Sebastian). La primera vez te
-   pedirá confirmar que eres el admin.
-5. **Configuración → Familia y accesos**: toca *Crear* junto a Claudia, Marcela,
-   Leonor y Roberto y pon la contraseña de cada uno. Desde ahí también puedes
-   cambiar contraseñas o quitar perfiles. Cada persona puede cambiar la suya en
-   *Mi perfil*.
+3. **Auth → Sign In / Providers → Email:** desactiva *Allow new users to sign up*.
+4. Entra en la app con tu cuenta (Sebastian) y confirma que eres el admin.
+5. **Configuración → Familia y accesos:**
+   - Genera tu propio código de acceso y autoriza tu móvil.
+   - Toca *Crear* en Claudia, Marcela, Leonor y Roberto: pon su contraseña y
+     apunta el **código de acceso** que aparece (solo lo ve el admin).
+   - *Descargar códigos (.local.json)* guarda una copia en tu ordenador
+     (está en `.gitignore`, no se sube).
+6. Cada persona: toca su nombre → contraseña → la primera vez en cada móvil, su código.
 
-> Las cuentas de la familia usan correos internos `nombre@familia.viaje-espana.app`
-> (no reciben correos); solo sirven para iniciar sesión.
+### Seguridad
+
+- Solo los perfiles creados por el admin pueden entrar (registro público desactivado).
+- Cada móvil debe autorizarse con el código personal; la base de datos rechaza
+  peticiones de móviles no autorizados aunque tengan la contraseña.
+- 5 intentos fallidos de código → bloqueo de 15 minutos. El admin puede revocar móviles.
+- Cabeceras de seguridad en `vercel.json` (CSP estricta, anti-iframe, HSTS…).
+- Ninguna clave secreta en el navegador: la de IA y la de servicio viven en Supabase.
 
 ## Documentos, pases y PDF sin conexión
 

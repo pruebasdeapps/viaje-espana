@@ -29,16 +29,9 @@
   <link rel="modulepreload" href="js/modules/common.js" />
   <link rel="modulepreload" href="js/modules/hoy.js" />
 
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <link rel="stylesheet" href="css/styles.css" />
-  <script>
-    (function () {
-      try {
-        var s = JSON.parse(localStorage.getItem('viaje.settings.v1') || '{}');
-        var t = s.designV2 && (s.theme === 'dark' || s.theme === 'system') ? s.theme : 'light';
-        document.documentElement.setAttribute('data-theme', t);
-      } catch (e) {}
-    })();
-  </script>
+  <script src="js/theme-boot.js"></script>
 </head>
 <body>
   <div id="app">

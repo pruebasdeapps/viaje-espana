@@ -2,6 +2,7 @@ import { CONFIG, SYNC_ENABLED } from './config.js';
 import { applyRemote, allLocal, setSyncHook, getVersion, dedupeLocal } from './store.js';
 import { get as getSetting } from './settings.js';
 import { toast } from './ui.js';
+import { deviceToken } from './device.js';
 
 const TABLE = 'trip_items';
 const listeners = new Set();
@@ -20,6 +21,7 @@ function headers(extra = {}) {
     apikey: CONFIG.supabaseAnonKey,
     Authorization: `Bearer ${token || CONFIG.supabaseAnonKey}`,
     'Content-Type': 'application/json',
+    'x-device-token': deviceToken(),
     ...extra,
   };
 }

@@ -1,5 +1,6 @@
 import { CONFIG, SYNC_ENABLED } from './config.js';
 import { authToken, ensureFreshSession } from './sync.js';
+import { deviceToken } from './device.js';
 
 function base() {
   return CONFIG.supabaseUrl.replace(/\/$/, '');
@@ -9,6 +10,7 @@ function headers(extra = {}) {
   return {
     apikey: CONFIG.supabaseAnonKey,
     Authorization: `Bearer ${authToken() || CONFIG.supabaseAnonKey}`,
+    'x-device-token': deviceToken(),
     ...extra,
   };
 }

@@ -1,18 +1,6 @@
 import { CONFIG, SYNC_ENABLED } from './config.js';
 import { ensureFreshSession } from './sync.js';
-
-let key = null;
-
-async function loadKey() {
-  if (key !== null) return key;
-  try {
-    const m = await import('./ai.local.js');
-    key = (m.AI && m.AI.apiKey) || '';
-  } catch (_) {
-    key = '';
-  }
-  return key;
-}
+import { deviceToken } from './device.js';
 
 async function callAI(messages) {
   let serverError = '';
@@ -26,6 +14,7 @@ async function callAI(messages) {
             'Content-Type': 'application/json',
             Authorization: 'Bearer ' + token,
             apikey: CONFIG.supabaseAnonKey,
+            'x-device-token': deviceToken(),
           },
           body: JSON.stringify({ messages }),
         });
@@ -43,25 +32,8 @@ async function callAI(messages) {
     }
   }
 
-  const k = await loadKey();
-  if (!k) {
-    throw new Error(serverError ? 'Papacito no está disponible (' + serverError + ').' : 'IA no configurada. Despliega la función "ai" en Supabase o añade la clave local.');
-  }
-
-  const url = 'https://api.deepseek.com/chat/completions';
-  let res;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + k },
-      body: JSON.stringify({ model: 'deepseek-chat', messages, temperature: 0.4, stream: false }),
-    });
-    if (res.ok || (res.status !== 429 && res.status !== 503 && res.status < 500)) break;
-    await new Promise((r) => setTimeout(r, 1200));
-  }
-  if (!res.ok) throw new Error('Error de IA: HTTP ' + res.status);
-  const data = await res.json();
-  return (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+  // Por seguridad la clave de IA vive solo en el servidor (función «ai» de Supabase).
+  throw new Error(serverError ? 'Papacito no está disponible (' + serverError + ').' : 'Papacito necesita la función «ai» desplegada en Supabase.');
 }
 
 export async function askChat(query) {

@@ -4,6 +4,9 @@ import { list as storeList, allLocal } from '../store.js';
 import { all as settingsAll, get as getSetting } from '../settings.js';
 import { section, row, list, barChart, statTile, progressRing } from './common.js';
 import { penNote } from '../fx.js';
+import { budgetCard } from './presupuesto.js';
+import { openCalc } from './calculadora.js';
+import { allReminders, reminderRow, create as addRecordatorio } from './recordatorios.js';
 import { create as addActividad, openDay } from './itinerario.js';
 import { create as addGasto, baseOf, paidByPerson, groupTotal } from './gastos.js';
 import { create as addLugar } from './lugares.js';
@@ -67,10 +70,13 @@ function weatherChip(ciudad, fecha) {
 
 function quickActions() {
   const items = [
-    { ic: 'calendario', lb: 'Actividad', color: 'sea', fn: addActividad },
-    { ic: 'euro', lb: 'Gasto', color: 'olive', fn: addGasto },
-    { ic: 'lugares', lb: 'Lugar', color: 'coral', fn: addLugar },
+    { ic: 'euro', lb: 'Gasto', color: 'olive', fn: () => addGasto() },
+    { ic: 'calculadora', lb: 'Calculadora', color: 'sea', fn: openCalc },
+    { ic: 'mapa', lb: 'Mapa', color: 'teal', fn: () => (location.hash = '#/mapa') },
     { ic: 'documentos', lb: 'Entradas', color: 'plum', fn: openEntradas },
+    { ic: 'calendario', lb: 'Actividad', color: 'sea', fn: () => addActividad() },
+    { ic: 'lugares', lb: 'Lugar', color: 'coral', fn: () => addLugar() },
+    { ic: 'reloj', lb: 'Recordatorio', color: 'rose', fn: () => addRecordatorio() },
     { ic: 'maleta', lb: 'Equipaje', color: 'sun', fn: () => (location.hash = '#/checklist') },
   ];
   return h(
@@ -376,6 +382,12 @@ export function render() {
     if (phase !== 'after' && checklist.length) fragment.append(equipajeSection(checklist));
   }
 
+  const prox = allReminders().filter((r) => r.alert.getTime() - Date.now() < 48 * 3600000).slice(0, 3);
+  if (prox.length) {
+    fragment.append(section('Próximos avisos', list(...prox.map((r) => reminderRow(r, { compact: true }))), null, { label: 'Ver todos', onClick: () => (location.hash = '#/recordatorios') }));
+  }
+  const bc = budgetCard({ compact: true });
+  if (bc) fragment.append(h('section', { class: 'section' }, bc));
   fragment.append(statsGrid(gastos, itinerario, checklist));
   const feed = feedSection();
   if (feed) fragment.append(feed);

@@ -4,6 +4,11 @@ import { list as storeList, save, remove } from '../store.js';
 import { all as settingsAll, get as getSetting } from '../settings.js';
 import { section, row, list, empty, chips } from './common.js';
 import { penNote } from '../fx.js';
+import { pickImage, storeReceipt, receiptBlob, deleteReceipt, isPending } from '../media.js';
+import { openImage } from '../docviewer.js';
+import { uid } from '../ui.js';
+import { budgetCard } from './presupuesto.js';
+import { downloadExpenseReport } from './informe.js';
 import { amountInBase, balancesCents, settleCents, sharesOf, myShareCents, groupTotalCents, validateSplit, participantsOf as splitParticipants, TIPOS } from '../split.js';
 
 export const meta = { key: 'gastos', label: 'Gastos', icon: 'euro' };
@@ -99,6 +104,9 @@ function expenseForm(item = {}) {
     valores: { ...((item.reparto && item.reparto.valores) || {}) },
   };
   if (state.tipo === 'reembolso' && !item.participantes) state.participantes = [];
+  const gastoId = item.id || uid();
+  let recibo = item.recibo || null;
+  let reciboOriginal = item.recibo || null;
 
   let overlay;
   const close = () => exitOverlay(overlay);
@@ -313,6 +321,53 @@ function expenseForm(item = {}) {
     );
   };
 
+  const receiptBox = h('div', { class: 'receipt' });
+  const paintReceipt = async () => {
+    if (!recibo) {
+      receiptBox.replaceChildren(
+        h('div', { class: 'xform__label' }, 'Recibo'),
+        h(
+          'div',
+          { class: 'receipt__btns' },
+          h('button', { class: 'btn btn--small', type: 'button', onClick: () => addPhoto(true) }, icon('camara', { size: 17, strokeWidth: 2 }), 'Hacer foto'),
+          h('button', { class: 'btn btn--small', type: 'button', onClick: () => addPhoto(false) }, icon('importar', { size: 17, strokeWidth: 2 }), 'Elegir de la galería')
+        )
+      );
+      return;
+    }
+    const img = h('img', { class: 'receipt__img', alt: 'Recibo' });
+    receiptBox.replaceChildren(
+      h('div', { class: 'xform__label' }, 'Recibo'),
+      h(
+        'div',
+        { class: 'receipt__card' },
+        h('button', { class: 'receipt__thumb', type: 'button', onClick: async () => openImage(await receiptBlob(recibo), { nombre: 'Recibo · ' + (titleInput.value || 'gasto') }) }, img),
+        h('div', { class: 'receipt__info' }, h('b', {}, 'Foto adjunta'), h('small', {}, isPending(recibo) ? 'Se subirá al tener conexión' : 'Guardada en la nube y en este móvil')),
+        h('button', { class: 'row__more', type: 'button', 'aria-label': 'Quitar foto', onClick: () => { recibo = null; paintReceipt(); } }, icon('cerrar', { size: 18, strokeWidth: 2.2 }))
+      )
+    );
+    try {
+      const b = await receiptBlob(recibo);
+      img.src = URL.createObjectURL(b);
+    } catch (_) {
+      img.alt = 'Sin conexión';
+    }
+  };
+  const addPhoto = async (camera) => {
+    const file = await pickImage({ camera });
+    if (!file) return;
+    toast('Guardando foto…');
+    try {
+      const r = await storeReceipt(file, gastoId);
+      recibo = r.path;
+      toast(r.pending ? 'Foto guardada; se subirá al tener conexión' : 'Foto del recibo añadida', 'success');
+      paintReceipt();
+    } catch (e) {
+      toast(e.message || 'No se pudo guardar la foto', 'error');
+    }
+  };
+  paintReceipt();
+
   const dateInput = h('input', { type: 'date', value: state.fecha });
   const metodoSel = h('select', {}, h('option', { value: '' }, '—'), ...metodos().map((m) => h('option', { value: m, selected: m === state.metodo }, m)));
   const notaInput = h('textarea', { rows: 2, placeholder: 'Notas (opcional)' }, state.nota);
@@ -338,8 +393,12 @@ function expenseForm(item = {}) {
     const err = validateSplit(monto, reparto, state.participantes);
     if (err) return toast(err, 'error');
     const moneda = currencySel.value;
+    if (reciboOriginal && reciboOriginal !== recibo) deleteReceipt(reciboOriginal);
+    reciboOriginal = recibo;
     const data = {
       ...(isEdit ? item : {}),
+      id: gastoId,
+      recibo,
       tipo: state.tipo,
       descripcion,
       monto,
@@ -370,6 +429,7 @@ function expenseForm(item = {}) {
     payerBox,
     catBox,
     splitBox,
+    receiptBox,
     h(
       'div',
       { class: 'list xform__more' },
@@ -407,8 +467,8 @@ function expenseForm(item = {}) {
   if (!isEdit) setTimeout(() => amountInput.focus(), 250);
 }
 
-export function create() {
-  expenseForm({});
+export function create(pre) {
+  expenseForm(pre && !(pre instanceof Event) && typeof pre === 'object' ? { ...pre, id: undefined } : {});
 }
 
 function edit(item) {
@@ -417,6 +477,7 @@ function edit(item) {
 
 async function removeItem(g) {
   if (await confirmDialog('¿Eliminar «' + g.descripcion + '»?', { title: 'Eliminar' })) {
+    if (g.recibo) deleteReceipt(g.recibo);
     await remove(g.id);
     toast('Eliminado', 'success');
     return true;
@@ -492,7 +553,7 @@ function expenseRow(g) {
     ? g.pagado_por + ' → ' + (g.participantes || []).join(', ')
     : (g.tipo === 'ingreso' ? 'Recibido por ' : 'Pagado por ') + (g.pagado_por === me() ? 'mí' : g.pagado_por || '—');
   const r = row({
-    leading: h('span', { class: 'emo' + (isT ? ' emo--transfer' : '') }, emojiFor(g)),
+    leading: h('span', { class: 'emo' + (isT ? ' emo--transfer' : '') }, emojiFor(g), g.recibo ? h('i', { class: 'emo__clip', title: 'Con recibo' }, '📎') : null),
     title: g.descripcion,
     sub,
     accessory: h(
@@ -504,6 +565,19 @@ function expenseRow(g) {
     onClick: () => edit(g),
   });
   attachContextMenu(r, () => [
+    g.recibo
+      ? {
+          icon: 'camara',
+          label: 'Ver recibo',
+          onClick: async () => {
+            try {
+              openImage(await receiptBlob(g.recibo), { nombre: 'Recibo · ' + g.descripcion });
+            } catch (e) {
+              toast(e.message, 'error');
+            }
+          },
+        }
+      : null,
     { icon: 'lapiz', label: 'Editar', onClick: () => edit(g) },
     {
       icon: 'plus',
@@ -513,6 +587,7 @@ function expenseRow(g) {
         delete copy.id;
         delete copy.created_at;
         delete copy.created_by;
+        delete copy.recibo;
         await save('gastos', copy);
         toast('Duplicado', 'success');
       },
@@ -622,6 +697,15 @@ function saldosView(items) {
 
 function resumenView(items) {
   const frag = h('div', {});
+  frag.append(
+    h(
+      'button',
+      { class: 'report-btn', type: 'button', onClick: () => downloadExpenseReport() },
+      h('span', { class: 'report-btn__ic' }, icon('documentos', { size: 22, strokeWidth: 2 })),
+      h('span', { class: 'report-btn__txt' }, h('b', {}, 'Descargar informe PDF'), h('small', {}, 'Totales, saldos, cómo saldar cuentas, categorías, días y todos los movimientos')),
+      icon('importar', { size: 20, strokeWidth: 2 })
+    )
+  );
   const gastos = items.filter((g) => g.tipo !== 'reembolso');
   const total = gastos.reduce((s, g) => s + (g.tipo === 'ingreso' ? -1 : 1) * baseOf(g), 0);
   const porTipo = new Map();
@@ -710,6 +794,8 @@ export function render() {
   const items = storeList('gastos');
   const frag = h('div', {});
   frag.append(summaryCards(items));
+  const bc = budgetCard();
+  if (bc) frag.append(bc);
   frag.append(
     h(
       'div',
