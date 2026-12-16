@@ -276,3 +276,21 @@ body {
 .more-settings > summary { cursor: pointer; list-style: none; min-height: 52px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--accent); background: var(--glass-strong); border-radius: 16px; box-shadow: var(--glass-edge), var(--glass-drop); margin: 8px 0 14px; }
 .more-settings > summary::-webkit-details-marker { display: none; }
 .more-settings[open] > summary { margin-bottom: 4px; }
+
+/* Tiempo compacto */
+.wx { padding: 8px 10px; border-radius: 14px; margin: 0 0 10px; }
+.wx__head { display: flex; align-items: baseline; gap: 6px; }
+.wx__head b { font-size: 13px; }
+.wx__head small { font-size: 12px; }
+.wx__cols { margin-top: 6px; gap: 6px; }
+.wx__col { padding: 5px 8px; border-radius: 10px; }
+.wx__col > small { font-size: 12px; }
+.wx__t { font-size: 17px; }
+.wx__min { font-size: 13px; }
+.wx__msg { font-size: 12px; line-height: 1.25; margin-top: 1px; }
+.wx__line svg { width: 18px; height: 18px; }
+.hero-card { padding: 14px 16px; margin-bottom: 10px; }
+.hero-card__big { font-size: 28px; }
+.hero-card__btn { margin-top: 10px; min-height: 44px; }
+.askbar { margin-bottom: 10px; min-height: 44px; }
+.setup { margin-bottom: 10px; }

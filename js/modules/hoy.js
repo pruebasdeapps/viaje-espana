@@ -167,7 +167,7 @@ function wxCol(label, el) {
 function weatherCard(ciudad, hoy) {
   const hoyBox = h('div', { class: 'wx__body' }, h('span', { class: 'wx__t' }, '—'));
   const manBox = h('div', { class: 'wx__body' }, h('span', { class: 'wx__t' }, '—'));
-  const card = h('div', { class: 'wx' }, h('div', { class: 'wx__head' }, h('b', {}, 'Tiempo en ' + (ciudad || 'tu destino')), h('small', {}, 'Open-Meteo')), h('div', { class: 'wx__cols' }, wxCol('Hoy', hoyBox), wxCol('Mañana', manBox)));
+  const card = h('div', { class: 'wx' }, h('div', { class: 'wx__head' }, h('b', {}, (ciudad || 'Tu destino')), h('small', {}, 'Tiempo')), h('div', { class: 'wx__cols' }, wxCol('Hoy', hoyBox), wxCol('Mañana', manBox)));
   const paint = (box, w) => {
     if (!w) {
       box.replaceChildren(h('span', { class: 'wx__msg' }, navigator.onLine ? 'Sin previsión aún' : 'Se actualiza al tener conexión'));
@@ -267,10 +267,10 @@ export function render() {
 
   const fragment = h('div', {});
   fragment.append(askBar());
+  fragment.append(weatherCard(ciudad, hoy));
+  if (phase !== 'empty') fragment.append(heroCard({ phase, tripStart, tripEnd, hoy }));
   const setup = setupCard();
   if (setup) fragment.append(setup);
-  if (phase !== 'empty') fragment.append(heroCard({ phase, tripStart, tripEnd, hoy }));
-  fragment.append(weatherCard(ciudad, hoy));
   fragment.append(nowTiles());
 
   if (phase === 'during' && deHoy.length) fragment.append(agendaSection(deHoy, siguiente, nowMin));
