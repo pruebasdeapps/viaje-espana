@@ -1,4 +1,4 @@
-// Gastos compartidos al estilo Tricount: Gastos · Saldos · Resumen
+// Gastos compartidos con reparto por persona: Gastos · Saldos · Resumen
 import { h, icon, toast, fmtMoney, fmtDate, todayISO, addDaysISO, localISO, attachContextMenu, openSheet, exitOverlay, confirmDialog, actionSheet, avatar, avatarColor } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { all as settingsAll, get as getSetting } from '../settings.js';
@@ -85,7 +85,7 @@ export function groupTotal(items) {
   return groupTotalCents(items, { base: baseCurrency(), rates: rates() }) / 100;
 }
 
-// ---------- Formulario estilo Tricount ----------
+// ---------- Formulario con reparto por persona ----------
 function expenseForm(item = {}) {
   const isEdit = !!item.id;
   const all = everyone(storeList('gastos'));
@@ -470,7 +470,6 @@ function expenseForm(item = {}) {
   overlay = sheet._overlay;
   sheet.classList.add('sheet--tall');
   if (item._recibo) {
-    receiptBox.classList.add('receipt--hl');
     setTimeout(() => receiptBox.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
   } else if (!isEdit) setTimeout(() => amountInput.focus(), 250);
 }
@@ -532,6 +531,33 @@ function summaryCards(items) {
   const total = groupTotalCents(items, o);
   const bal = balancesCents(items, o);
   const myBal = me() ? bal.get(me()) || 0 : null;
+  // Al tocar «Debes / Te deben» se despliegan los reembolsos pendientes de esta persona.
+  const mios = me() ? settleCents(bal).filter((t) => t.from === me() || t.to === me()) : [];
+  const panel = h(
+    'div',
+    { class: 'bal-panel', hidden: true },
+    mios.length
+      ? h(
+          'div',
+          { class: 'list' },
+          ...mios.map((t) =>
+            h(
+              'div',
+              { class: 'settle settle--me' },
+              h(
+                'div',
+                { class: 'settle__who' },
+                avatar(t.from, 'sm'),
+                h('div', { class: 'settle__txt' }, h('b', {}, t.from === me() ? 'Tú' : t.from), h('span', {}, t.from === me() ? ' debes a ' : ' debe a '), h('b', {}, t.to === me() ? 'ti' : t.to)),
+                h('strong', { class: 'settle__amt' }, money(t.cents))
+              ),
+              h('button', { class: 'btn btn--small', type: 'button', onClick: () => markPaid(t) }, 'Reembolso hecho')
+            )
+          )
+        )
+      : h('div', { class: 'allgood' }, h('b', {}, 'Estás al día'), h('small', {}, 'No tienes reembolsos pendientes.')),
+    h('button', { class: 'link-btn', type: 'button', onClick: () => { tab = 'saldos'; refresh(); } }, 'Ver todos los saldos')
+  );
   return h(
     'div',
     { class: 'tc-summary-wrap' },
@@ -543,12 +569,13 @@ function summaryCards(items) {
     myBal != null
       ? h(
           'button',
-          { type: 'button', class: 'tc-summary__bal ' + (myBal > 0 ? 'pos' : myBal < 0 ? 'neg' : ''), onClick: () => { tab = 'saldos'; refresh(); } },
+          { type: 'button', class: 'tc-summary__bal ' + (myBal > 0 ? 'pos' : myBal < 0 ? 'neg' : ''), 'aria-expanded': 'false', onClick: (e) => { const b = e.currentTarget; panel.hidden = !panel.hidden; b.setAttribute('aria-expanded', String(!panel.hidden)); b.classList.toggle('is-open', !panel.hidden); } },
           myBal === 0 ? 'Estás al día ✓' : myBal > 0 ? 'Te deben ' + money(myBal) : 'Debes ' + money(-myBal),
           icon('chevron', { size: 15, strokeWidth: 2.6 })
         )
       : null
     ),
+    panel,
     penNote(total / 100)
   );
 }
@@ -813,8 +840,7 @@ function resumenView(items) {
 }
 
 export function subtitle() {
-  const n = everyone(storeList('gastos')).length;
-  return n + ' participantes · ' + baseCurrency();
+  return ''; // ya se asume: la app está configurada para el grupo y el euro
 }
 
 export function render() {

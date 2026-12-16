@@ -12,7 +12,7 @@ guarda todo en el dispositivo (IndexedDB) y permite **sincronizar entre teléfon
 | 💶 Gastos | Registro de gastos con conversión de moneda (EUR/PEN) |
 | 📄 Reservas | Vuelos, hoteles, seguros y documentos con referencia y enlace |
 | 🧳 Equipaje | Checklist con progreso, categorías y responsable |
-| 📝 Diario | Notas del viaje con estado de ánimo |
+| 📝 Notas | Notas privadas: cada persona ve solo las suyas |
 | 🔗 Recursos | Enlaces útiles (Renfe, AEMET, museos…) |
 | ⚙️ Ajustes | Cuenta, sincronización, exportar/importar y borrar datos |
 

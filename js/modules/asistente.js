@@ -96,9 +96,9 @@ function checklistAnswer() {
 }
 
 function notasAnswer() {
-  const n = storeList('notas').sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
-  if (!n.length) return { text: 'No hay notas en el diario.', matched: true };
-  return { text: 'Diario:\n' + n.slice(0, 8).map((x) => `${x.fecha || ''} ${x.titulo}: ${(x.contenido || '').slice(0, 60)}`).join('\n'), matched: true };
+  const n = storeList('notas').filter((x) => !x.autor || x.autor === getSetting('currentPerson')).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+  if (!n.length) return { text: 'No tienes notas.', matched: true };
+  return { text: 'Tus notas:\n' + n.slice(0, 8).map((x) => `${x.fecha || ''} ${x.titulo}: ${(x.contenido || '').slice(0, 60)}`).join('\n'), matched: true };
 }
 
 function enlacesAnswer() {
@@ -139,7 +139,7 @@ function itinerarioAnswer() {
 
 function helpAnswer() {
   return {
-    text: 'Puedo responderte con lo que hay en tu app:\n• "¿Qué toca el día 6?"\n• "¿Cuánto llevamos gastado?" / "¿Quién debe a quién?"\n• "¿Dónde nos alojamos?"\n• "Entradas" / "equipaje" / "diario" / "recursos"\n• "Lugares en Roma"\n\nY si pides una categoría ("restaurantes en Roma"), busco sitios reales y abro Maps.',
+    text: 'Puedo responderte con lo que hay en tu app:\n• "¿Qué toca el día 6?"\n• "¿Cuánto llevamos gastado?" / "¿Quién debe a quién?"\n• "¿Dónde nos alojamos?"\n• "Entradas" / "equipaje" / "notas" / "recursos"\n• "Lugares en Roma"\n\nY si pides una categoría ("restaurantes en Roma"), busco sitios reales y abro Maps.',
     matched: true,
   };
 }
@@ -380,6 +380,6 @@ export function open() {
     }
   });
 
-  bubble('bot', 'Hola, soy Papacito. Pregúntame por tu itinerario, un día concreto, gastos, deudas, alojamiento, entradas, equipaje, diario o lugares. Si pides una categoría ("restaurantes en Roma") te busco sitios reales.');
+  bubble('bot', 'Hola, soy Papacito. Pregúntame por tu itinerario, un día concreto, gastos, deudas, alojamiento, entradas, equipaje, notas o lugares. Si pides una categoría ("restaurantes en Roma") te busco sitios reales.');
   setTimeout(() => input.focus(), 200);
 }

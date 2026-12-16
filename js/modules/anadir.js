@@ -16,7 +16,7 @@ const ITEMS = [
   { ic: 'lugares', lb: 'Lugar', color: 'coral', fn: () => addLugar() },
   { ic: 'documentos', lb: 'Reserva', color: 'plum', fn: () => addReserva() },
   { ic: 'reloj', lb: 'Recordatorio', color: 'rose', fn: () => addRecordatorio() },
-  { ic: 'notas', lb: 'Nota del diario', color: 'teal', fn: () => addNota() },
+  { ic: 'notas', lb: 'Nota privada', color: 'teal', fn: () => addNota() },
   { ic: 'maleta', lb: 'Equipaje', color: 'olive', fn: () => addEquipaje() },
 ];
 

@@ -17,7 +17,7 @@ export const COLLECTIONS = {
   hospedajes: { label: 'Hospedaje', icon: '🏨', order: 4 },
   documentos: { label: 'Reservas', icon: '📄', order: 5 },
   checklist: { label: 'Equipaje', icon: '🧳', order: 6 },
-  notas: { label: 'Diario', icon: '📝', order: 7 },
+  notas: { label: 'Notas', icon: '📝', order: 7 },
   enlaces: { label: 'Recursos', icon: '🔗', order: 8 },
   seguro: { label: 'Seguro', icon: '🛡️', order: 9 },
 };
