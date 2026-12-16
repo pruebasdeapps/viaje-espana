@@ -3,8 +3,9 @@ import { openExternal, directionsUrl } from '../platform.js';
 import { list as storeList, allLocal } from '../store.js';
 import { all as settingsAll, get as getSetting } from '../settings.js';
 import { section, row, list, barChart, statTile, progressRing } from './common.js';
+import { penNote } from '../fx.js';
 import { create as addActividad, openDay } from './itinerario.js';
-import { create as addGasto, toBase, paidByPerson } from './gastos.js';
+import { create as addGasto, baseOf, paidByPerson, groupTotal } from './gastos.js';
 import { create as addLugar } from './lugares.js';
 import { openArchivo, archivoLabel, openEntradas } from './documentos.js';
 import { forecast, resolveCoords, cityForMoment } from '../weather.js';
@@ -234,8 +235,8 @@ function entradasSection(entradasHoy) {
 
 function statsGrid(gastos, itinerario, checklist) {
   const cur = settingsAll().currency;
-  const totalViaje = gastos.reduce((s, g) => s + toBase(g.monto, g.moneda), 0);
-  const totalHoy = gastos.filter((g) => g.fecha === todayISO()).reduce((s, g) => s + toBase(g.monto, g.moneda), 0);
+  const totalViaje = groupTotal(gastos);
+  const totalHoy = groupTotal(gastos.filter((g) => g.fecha === todayISO()));
   const listos = checklist.filter((c) => c.hecho).length;
   const hechas = itinerario.filter((i) => i.hecho).length;
   return section(
@@ -244,10 +245,11 @@ function statsGrid(gastos, itinerario, checklist) {
       'div',
       { class: 'stats' },
       statTile({ iconName: 'euro', color: 'olive', label: 'Gastado hoy', value: fmtMoney(totalHoy, cur), onClick: () => (location.hash = '#/gastos') }),
-      statTile({ iconName: 'grafica', color: 'sea', label: 'Total del viaje', value: fmtMoney(totalViaje, cur), sub: gastos.length + ' gastos', onClick: () => (location.hash = '#/gastos') }),
+      statTile({ iconName: 'grafica', color: 'sea', label: 'Total del viaje', value: fmtMoney(totalViaje, cur), sub: gastos.filter((g) => g.tipo !== 'reembolso').length + ' gastos', onClick: () => (location.hash = '#/gastos') }),
       statTile({ iconName: 'calendario', color: 'coral', label: 'Actividades', value: hechas + '/' + itinerario.length, sub: 'completadas', onClick: () => (location.hash = '#/itinerario') }),
       statTile({ iconName: 'maleta', color: 'sun', label: 'Equipaje', value: listos + '/' + checklist.length, sub: 'listos', onClick: () => (location.hash = '#/checklist') })
-    )
+    ),
+    penNote(totalViaje)
   );
 }
 
@@ -380,4 +382,8 @@ export function render() {
   fragment.append(gastosChart(gastos));
 
   return fragment;
+}
+
+export function primaryAction() {
+  return { icon: 'plus', label: 'Nuevo gasto', onClick: addGasto };
 }

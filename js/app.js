@@ -19,6 +19,8 @@ import * as notas from './modules/notas.js';
 import * as enlaces from './modules/enlaces.js';
 import * as ajustes from './modules/ajustes.js';
 import { open as openAsistente } from './modules/asistente.js';
+import { autoSaveMine } from './modules/documentos.js';
+import { refreshFx, onFx } from './fx.js';
 
 const MODULES = { hoy, itinerario, lugares, gastos, hospedajes, mas, documentos, checklist, notas, enlaces, ajustes };
 
@@ -96,11 +98,10 @@ function renderAppbar() {
 
   const trailing = h('div', { class: 'appbar__trailing' });
   trailing.append(navButton('', openSearch, { iconName: 'buscar', ariaLabel: 'Buscar en el viaje' }));
+  trailing.append(navButton('', openAsistente, { iconName: 'chispa', ariaLabel: 'Pregúntale a Papacito', cls: 'nav-btn--ai' }));
   trailing.append(syncBtn);
   const action = mod.primaryAction && mod.primaryAction();
-  if (action) {
-    trailing.append(navButton('', action.onClick, { iconName: action.icon || 'plus', ariaLabel: action.label || 'Añadir', cls: 'nav-btn--primary' }));
-  }
+  setFab(action);
 
   header.append(
     h('div', { class: 'appbar__bar' }, leading, h('div', { class: 'appbar__compact' }, pageTitle(mod)), trailing)
@@ -159,29 +160,22 @@ let fabLabel = null;
 
 function ensureFab() {
   if (fab) return;
-  fab = h(
-    'button',
-    { class: 'fab', 'aria-label': 'Pregúntale a Papacito', title: 'Pregúntale a Papacito', type: 'button', onClick: openAsistente },
-    icon('chispa', { size: 24, strokeWidth: 1.9 })
-  );
-  fabLabel = h('div', { class: 'fab-label' }, 'Pregúntale a Papacito');
-  document.body.append(fabLabel, fab);
-  let seen = false;
-  try {
-    seen = localStorage.getItem('viaje.fabSeen') === '1';
-    localStorage.setItem('viaje.fabSeen', '1');
-  } catch (_) {
-    /* noop */
-  }
-  if (!seen) {
-    fabLabel.classList.add('fab-label--show');
-    setTimeout(() => fabLabel.classList.remove('fab-label--show'), 4500);
-  }
+  fabLabel = h('span', { class: 'fab__label' });
+  fab = h('button', { class: 'fab', type: 'button' }, icon('plus', { size: 26, strokeWidth: 2.6 }), fabLabel);
+  fab.addEventListener('click', () => fab._action && fab._action());
+  document.body.append(fab);
+}
+
+function setFab(action) {
+  ensureFab();
+  fab._action = action ? action.onClick : null;
+  fab.setAttribute('aria-label', action ? action.label || 'Añadir' : '');
+  fabLabel.textContent = action ? action.label || 'Añadir' : '';
+  fab.classList.toggle('fab--hidden', !action || gated);
 }
 
 function setFabVisible(visible) {
-  if (fab) fab.style.display = visible ? '' : 'none';
-  if (fabLabel) fabLabel.style.display = visible ? '' : 'none';
+  if (fab) fab.classList.toggle('fab--hidden', !visible || !fab._action);
 }
 
 async function loadDefaultLogin() {
@@ -495,6 +489,12 @@ async function boot() {
   persistStorage();
   await initStore();
   initSync();
+  let autoT = null;
+  onStatus((st) => {
+    if (st.state !== 'ok') return;
+    clearTimeout(autoT);
+    autoT = setTimeout(() => autoSaveMine().catch(() => {}), 3000);
+  });
 
   const deduped = getDedupeCount();
   if (deduped > 0) toast('Duplicados limpiados: ' + deduped, 'success');
@@ -513,6 +513,10 @@ async function boot() {
   updateScrolled();
 
   subscribe(queueRender);
+  onFx(() => queueRender());
+  refreshFx();
+  window.addEventListener('online', () => refreshFx());
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refreshFx());
   window.addEventListener('hashchange', () => {
     if (gated) return;
     const sameRoute = lastRenderedKey === currentRoute();

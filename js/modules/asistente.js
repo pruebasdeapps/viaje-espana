@@ -3,7 +3,7 @@ import { list as storeList } from '../store.js';
 import { get as getSetting, all as settingsAll } from '../settings.js';
 import { searchUrl, openExternal, mapUrl, mapsSearchUrl } from '../platform.js';
 import { CITY_COUNTRY } from '../geo.js';
-import { toBase, computeBalances, settle } from './gastos.js';
+import { baseOf, computeBalances, settle, groupTotal } from './gastos.js';
 import { chat } from '../ai.js';
 import { searchPlaces, searchOverpass } from '../search.js';
 import { coordsForCity } from '../weather.js';
@@ -61,9 +61,9 @@ function dayAnswer(fecha) {
 function gastosAnswer() {
   const g = storeList('gastos');
   if (!g.length) return { text: 'Todavía no hay gastos registrados.', matched: true };
-  const total = g.reduce((s, x) => s + toBase(x.monto, x.moneda), 0);
+  const total = groupTotal(g);
   const people = [...new Set(g.map((x) => x.pagado_por).filter(Boolean))];
-  const per = people.map((p) => `${p}: ${fmtMoney(g.filter((x) => x.pagado_por === p).reduce((s, x) => s + toBase(x.monto, x.moneda), 0), cur())}`);
+  const per = people.map((p) => `${p}: ${fmtMoney(g.filter((x) => x.pagado_por === p && x.tipo !== 'reembolso').reduce((s, x) => s + baseOf(x), 0), cur())}`);
   return { text: `Total del viaje: ${fmtMoney(total, cur())}\nPagado por persona:\n${per.join('\n')}\n\nPregunta "¿quién debe a quién?" para ver la liquidación.`, matched: true };
 }
 
@@ -242,7 +242,7 @@ function buildContext() {
 
   const g = storeList('gastos');
   if (g.length) {
-    const total = g.reduce((s, x) => s + toBase(x.monto, x.moneda), 0);
+    const total = groupTotal(g);
     const bal = [...computeBalances(g).entries()].map(([n, v]) => `${n}: ${fmtMoney(v, cur())}`).join('; ');
     lines.push('\nGASTOS: total ' + fmtMoney(total, cur()) + '\nSaldos por persona: ' + bal);
   }

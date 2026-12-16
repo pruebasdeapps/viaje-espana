@@ -108,3 +108,12 @@ export async function deleteFile(path) {
     req.onerror = () => reject(req.error);
   });
 }
+
+export async function listFileKeys() {
+  const store = await fileTx('readonly');
+  return new Promise((resolve, reject) => {
+    const req = store.getAllKeys();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}

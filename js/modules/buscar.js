@@ -1,6 +1,6 @@
 import { h, icon, openSheet, exitOverlay, fmtDate, fmtMoney } from '../ui.js';
 import { list as storeList } from '../store.js';
-import { toBase } from './gastos.js';
+import { baseOf } from './gastos.js';
 import { openDay } from './itinerario.js';
 import { get as getSetting } from '../settings.js';
 
@@ -32,7 +32,7 @@ const SOURCES = [
     color: 'olive',
     text: (x) => [x.descripcion, x.categoria, x.pagado_por, x.nota],
     title: (x) => x.descripcion,
-    sub: (x) => [fmtDate(x.fecha), x.pagado_por, fmtMoney(toBase(x.monto, x.moneda), getSetting('currency'))].filter(Boolean).join(' · '),
+    sub: (x) => [fmtDate(x.fecha), x.pagado_por, fmtMoney(baseOf(x), getSetting('currency'))].filter(Boolean).join(' · '),
     go: () => (location.hash = '#/gastos'),
   },
   {

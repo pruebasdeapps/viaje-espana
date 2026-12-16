@@ -1,10 +1,11 @@
-import { h, openForm, confirmDialog, fmtDate, fmtMoney, toast, attachContextMenu, openDocViewer } from '../ui.js';
+import { h, openForm, confirmDialog, fmtDate, fmtMoney, toast, attachContextMenu } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting } from '../settings.js';
 import { section, row, list, empty, badge, chips } from './common.js';
 import { mapUrl, openExternal } from '../platform.js';
 import { uploadFile, signedUrl, downloadFile, removeFile as removeStorageFile } from '../storage.js';
-import { putFile, getFile, deleteFile as deleteCachedFile } from '../db.js';
+import { putFile, getFile, deleteFile as deleteCachedFile, listFileKeys } from '../db.js';
+import { openFile } from '../docviewer.js';
 import { currentPerson, actionSheet, icon } from '../ui.js';
 import { SYNC_ENABLED } from '../config.js';
 import { currentUser } from '../sync.js';
@@ -125,23 +126,94 @@ async function removeItem(d) {
   return false;
 }
 
+// Archivos guardados en este dispositivo (para usar sin conexión)
+const offline = new Set();
+let offlineLoaded = false;
+async function loadOffline() {
+  try {
+    (await listFileKeys()).forEach((k) => offline.add(k));
+  } catch (_) {
+    /* noop */
+  }
+  offlineLoaded = true;
+}
+loadOffline();
+
+async function getBlob(d) {
+  const cached = await getFile(d.archivo).catch(() => null);
+  if (cached && cached.blob) return cached.blob;
+  if (!navigator.onLine) throw new Error('Sin conexión y este archivo aún no está guardado en el móvil');
+  const blob = await downloadFile('entradas', d.archivo);
+  await putFile({ path: d.archivo, blob, type: d.archivo_tipo, nombre: d.archivo_nombre });
+  offline.add(d.archivo);
+  return blob;
+}
+
 export async function openArchivo(d) {
   try {
-    if (d.archivo_tipo === 'pkpass') {
-      const url = await signedUrl('entradas', d.archivo);
-      if (url) {
-        openExternal(url);
-        return;
-      }
-    }
-    let blob = (await getFile(d.archivo))?.blob;
-    if (!blob) {
-      blob = await downloadFile('entradas', d.archivo);
-      await putFile({ path: d.archivo, blob, type: d.archivo_tipo, nombre: d.archivo_nombre });
-    }
-    openDocViewer(blob, { type: d.archivo_tipo === 'imagen' ? 'imagen' : 'pdf', nombre: d.archivo_nombre || d.titulo });
+    toast('Abriendo…');
+    const blob = await getBlob(d);
+    await openFile(blob, {
+      tipo: d.archivo_tipo,
+      nombre: d.archivo_nombre || d.titulo,
+      onWallet: async () => {
+        try {
+          const url = await signedUrl('entradas', d.archivo);
+          if (url) openExternal(url);
+        } catch (e) {
+          toast(navigator.onLine ? e.message : 'Para añadirlo a Wallet necesitas conexión', 'error');
+        }
+      },
+    });
   } catch (e) {
     toast(e.message, 'error');
+  }
+}
+
+// Descarga al móvil los archivos indicados (para el aeropuerto sin datos)
+export async function saveOffline(docs, { quiet = false } = {}) {
+  const pending = docs.filter((d) => d.archivo && !offline.has(d.archivo));
+  if (!pending.length) {
+    if (!quiet) toast('Todo está ya guardado en este móvil', 'success');
+    return 0;
+  }
+  if (!navigator.onLine) {
+    if (!quiet) toast('Necesitas conexión para descargarlos', 'error');
+    return 0;
+  }
+  if (!quiet) toast('Descargando ' + pending.length + ' archivos…');
+  let ok = 0;
+  for (const d of pending) {
+    try {
+      const blob = await downloadFile('entradas', d.archivo);
+      await putFile({ path: d.archivo, blob, type: d.archivo_tipo, nombre: d.archivo_nombre });
+      offline.add(d.archivo);
+      ok++;
+    } catch (e) {
+      console.warn('offline', d.archivo, e);
+    }
+  }
+  if (!quiet) toast(ok + ' de ' + pending.length + ' guardados para usar sin conexión', ok ? 'success' : 'error');
+  refresh();
+  return ok;
+}
+
+// Tras sincronizar: guarda en segundo plano los documentos de la persona actual
+let autoRunning = false;
+export async function autoSaveMine() {
+  if (autoRunning || !canUpload() || !navigator.onLine) return;
+  if (getSetting('syncWifiOnly')) {
+    const c = navigator.connection;
+    if (c && c.type && c.type !== 'wifi' && c.type !== 'ethernet') return;
+  }
+  autoRunning = true;
+  try {
+    if (!offlineLoaded) await loadOffline();
+    const person = currentPerson();
+    const mine = storeList('documentos').filter((d) => d.archivo && (!d.asignado || d.asignado === person));
+    await saveOffline(mine, { quiet: true });
+  } finally {
+    autoRunning = false;
   }
 }
 
@@ -169,6 +241,8 @@ function attachFile(d) {
       const path = (d.id || 'doc') + '-' + Date.now() + '-' + safe;
       const ct = tipo === 'pkpass' ? 'application/vnd.apple.pkpass' : file.type || undefined;
       await uploadFile('entradas', path, file, ct);
+      await putFile({ path, blob: file, type: tipo, nombre: file.name }).catch(() => {});
+      offline.add(path);
       await save('documentos', { ...d, archivo: path, archivo_nombre: file.name, archivo_tipo: tipo });
       toast('Archivo adjuntado', 'success');
     } catch (e) {
@@ -267,7 +341,16 @@ export function render() {
       'div',
       { class: 'toolbar' },
       seg,
-      isAdmin() ? h('button', { class: 'btn btn--small', type: 'button', title: 'Asigna cada archivo a una persona según su nombre', onClick: bulkUpload }, icon('clip', { size: 16, strokeWidth: 2 }), 'Subir varios') : null
+      h(
+        'div',
+        { class: 'row-actions' },
+        !all.some((d) => d.archivo)
+          ? null
+          : all.some((d) => d.archivo && !offline.has(d.archivo))
+          ? h('button', { class: 'btn btn--small', type: 'button', title: 'Guarda los archivos en este móvil para verlos sin conexión', onClick: () => saveOffline(vistaMios && person ? all.filter((d) => d.asignado === person) : all) }, icon('importar', { size: 16, strokeWidth: 2 }), 'Sin conexión')
+          : h('span', { class: 'badge badge--green' }, '✓ Todo sin conexión'),
+        isAdmin() ? h('button', { class: 'btn btn--small', type: 'button', title: 'Asigna cada archivo a una persona según su nombre', onClick: bulkUpload }, icon('clip', { size: 16, strokeWidth: 2 }), 'Subir varios') : null
+      )
     )
   );
   const tipoCounts = new Map();
@@ -315,7 +398,7 @@ export function render() {
     const rows = groups.get(tipo).map((d) => {
       const st = styleFor(d.tipo);
       const accessories = [];
-      if (d.archivo) accessories.push(badge(archivoLabel(d.archivo_tipo), 'sea'));
+      if (d.archivo) accessories.push(badge((offline.has(d.archivo) ? '✓ ' : '') + archivoLabel(d.archivo_tipo), offline.has(d.archivo) ? 'green' : 'sea'));
       if (d.asignado) accessories.push(badge(d.asignado, 'soft'));
       const r = row({
         iconName: st.iconName,

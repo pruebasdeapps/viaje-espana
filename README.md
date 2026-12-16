@@ -84,6 +84,11 @@ mismo viaje y la app registra quién hizo cada cambio («Actividad de la familia
    ```bash
    supabase functions deploy admin-usuarios
    ```
+   y la del tipo de cambio a soles (dato oficial del BCRP, público):
+   ```bash
+   supabase functions deploy tipo-cambio --no-verify-jwt
+   ```
+   Si no está desplegada, la app usa un tipo de cambio referencial.
 3. En **Authentication → Sign In / Providers** desactiva *Allow new users to sign up*:
    las cuentas solo las crea el administrador.
 4. Abre la app con la cuenta del administrador (Sebastian). La primera vez te
@@ -95,6 +100,20 @@ mismo viaje y la app registra quién hizo cada cambio («Actividad de la familia
 
 > Las cuentas de la familia usan correos internos `nombre@familia.viaje-espana.app`
 > (no reciben correos); solo sirven para iniciar sesión.
+
+## Documentos, pases y PDF sin conexión
+
+- Los **.pkpass** (tarjetas de embarque, entradas) se leen dentro de la app: se
+  muestran con su código QR/PDF417/Aztec listo para escanear, sin internet.
+- Los **PDF** se ven completos, página a página, con zoom.
+- En **Reservas → Sin conexión** se descargan todos los archivos al móvil; además,
+  cada persona guarda automáticamente los suyos al sincronizar.
+
+## Gastos compartidos
+
+Gastos · Saldos · Resumen. Reparto a partes iguales, por partes o por importes,
+reembolsos («Marcar como pagado»), ingresos y tipo de cambio guardado en cada gasto.
+Pruebas del cálculo: `node tests/split.test.mjs`.
 
 ## 3. Publicar en GitHub Pages
 
