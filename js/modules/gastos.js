@@ -428,13 +428,13 @@ function expenseForm(item = {}) {
     titleInput,
     payerBox,
     splitBox,
+    receiptBox,
     h(
       'details',
       { class: 'xform__details', open: isEdit },
       h('summary', {}, 'Más opciones'),
-      h('p', { class: 'xform__hint' }, 'Categoría, recibo, fecha, método y nota'),
+      h('p', { class: 'xform__hint' }, 'Categoría, fecha, método y nota'),
       catBox,
-      receiptBox,
       h(
         'div',
         { class: 'list xform__more' },
@@ -470,7 +470,10 @@ function expenseForm(item = {}) {
   });
   overlay = sheet._overlay;
   sheet.classList.add('sheet--tall');
-  if (!isEdit) setTimeout(() => amountInput.focus(), 250);
+  if (item._recibo) {
+    receiptBox.classList.add('receipt--hl');
+    setTimeout(() => receiptBox.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+  } else if (!isEdit) setTimeout(() => amountInput.focus(), 250);
 }
 
 export function create(pre) {
@@ -492,10 +495,10 @@ async function removeItem(g) {
 }
 
 async function markPaid(t) {
-  if (!(await confirmDialog(t.from + ' paga ' + money(t.cents) + ' a ' + t.to + '. ¿Registrar el reembolso?', { okText: 'Marcar como pagado', danger: false }))) return;
+  if (!(await confirmDialog(t.from + ' paga ' + money(t.cents) + ' a ' + t.to + '. ¿Marcar el reembolso como hecho? Quedará guardado en el historial.', { okText: 'Reembolso hecho', danger: false }))) return;
   await save('gastos', {
     tipo: 'reembolso',
-    descripcion: 'Reembolso',
+    descripcion: 'Reembolso hecho',
     monto: t.cents / 100,
     moneda: baseCurrency(),
     base: baseCurrency(),
@@ -504,7 +507,7 @@ async function markPaid(t) {
     participantes: [t.to],
     fecha: todayISO(),
   });
-  toast('Reembolso registrado', 'success');
+  toast('Reembolso hecho: ya no aparece como deuda', 'success');
 }
 
 export function primaryAction() {
@@ -690,14 +693,35 @@ function saldosView(items) {
                   h('div', { class: 'settle__txt' }, h('b', {}, t.from === me() ? 'Tú' : t.from), h('span', {}, t.from === me() ? ' debes a ' : ' debe a '), h('b', {}, t.to === me() ? 'ti' : t.to)),
                   h('strong', { class: 'settle__amt' }, money(t.cents))
                 ),
-                h('button', { class: 'btn btn--small btn--outline', type: 'button', onClick: () => markPaid(t) }, 'Marcar como pagado')
+                h('button', { class: 'btn btn--small btn--outline', type: 'button', onClick: () => markPaid(t) }, 'Reembolso hecho')
               )
             )
           )
         : h('div', { class: 'allgood' }, h('span', {}, '🎉'), h('b', {}, '¡Todo cuadra!'), h('small', {}, 'Nadie debe nada a nadie.')),
-      transfers.length ? 'Propuesta con el menor número de pagos. Al marcarlo se añade un reembolso.' : null
+      transfers.length ? 'Propuesta con el menor número de pagos. Al marcar «Reembolso hecho» la deuda desaparece y el pago queda guardado abajo.' : null
     )
   );
+  const hechos = items.filter((g) => g.tipo === 'reembolso').sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+  if (hechos.length) {
+    frag.append(
+      section(
+        'Reembolsos hechos',
+        h(
+          'div',
+          { class: 'list' },
+          ...hechos.map((g) =>
+            row({
+              leading: h('span', { class: 'emo emo--transfer' }, '✅'),
+              title: g.pagado_por + ' pagó a ' + (g.participantes || []).join(', '),
+              sub: 'Reembolso hecho · ' + (g.fecha || ''),
+              accessory: h('span', { class: 'amount amount--muted' }, h('b', {}, fmtMoney(g.monto, g.moneda || baseCurrency()))),
+              onClick: () => edit(g),
+            })
+          )
+        )
+      )
+    );
+  }
   return frag;
 }
 

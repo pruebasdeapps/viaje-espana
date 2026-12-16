@@ -103,3 +103,4 @@ small, .small, .muted.small { font-size: max(13px, 0.8125rem); }
 .xform__details > summary::after { content: '▾'; margin-left: 6px; }
 .xform__details[open] > summary::after { content: '▴'; }
 .xform__hint { margin: 0 0 10px; color: var(--ink-2); font-size: 13px; }
+.receipt--hl { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 14px; }
