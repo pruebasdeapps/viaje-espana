@@ -301,3 +301,7 @@ body {
 .bal-panel { margin: 8px 0 4px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .bal-panel[hidden] { display: none; }
 .bal-panel .list { width: 100%; }
+
+/* El aviso de conexión solo se ve siempre en Inicio; en el resto solo si no hay conexión */
+.conn-wrap--quiet .conn:not(.conn--off) { display: none; }
+.conn-wrap--quiet:has(.conn:not(.conn--off)) { display: none; }

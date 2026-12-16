@@ -143,7 +143,7 @@ function renderView() {
   const titleWrap = h(
     'div',
     { class: 'large-title-wrap' },
-    h('div', {}, h('h1', { class: 'large-title' }, pageTitle(mod)), mod.subtitle && mod.subtitle() ? h('p', { class: 'large-sub' }, mod.subtitle()) : null, h('div', { class: 'conn-wrap' }, connPill())),
+    h('div', {}, h('h1', { class: 'large-title' }, pageTitle(mod)), mod.subtitle && mod.subtitle() ? h('p', { class: 'large-sub' }, mod.subtitle()) : null, (mod.meta && mod.meta.key === 'hoy') ? h('div', { class: 'conn-wrap' }, connPill()) : h('div', { class: 'conn-wrap conn-wrap--quiet' }, connPill())),
     (() => {
       const action = mod.primaryAction && mod.primaryAction();
       return action ? h('button', { class: 'title-add', type: 'button', 'aria-label': action.label || 'Añadir', title: action.label || 'Añadir', onClick: action.onClick }, icon(action.icon || 'plus', { size: 22, strokeWidth: 2.4 })) : null;
