@@ -218,7 +218,7 @@ function dayBlock(fecha, listItems) {
       'span',
       { class: 'day-head__info' },
       h('span', { class: 'day-head__date' }, fecha === hoy ? 'Hoy · ' + p.wd : cap(p.wd) + ' ' + p.num + ' de ' + p.mon),
-      h('span', { class: 'day-head__meta' }, [city, items.length + (items.length === 1 ? ' actividad' : ' actividades')].filter(Boolean).join(' · '))
+      h('span', { class: 'day-head__meta' }, city || '')
     ),
     wx,
     progressRing(pct, 34),
@@ -309,17 +309,14 @@ function renderPaises(items) {
     }
     const blocks = days.map(([fecha, listItems]) => dayBlock(fecha, listItems));
     fragment.append(
-      section(`${pais} · ${days.length} ${days.length === 1 ? 'día' : 'días'} · ${paisDone}/${paisTotal}`, h('div', { class: 'stack' }, ...blocks))
+      section(pais, h('div', { class: 'stack' }, ...blocks))
     );
   }
   return fragment;
 }
 
 export function subtitle() {
-  const items = storeList('itinerario');
-  if (!items.length) return '';
-  const dias = new Set(items.map((i) => i.fecha).filter(Boolean)).size;
-  return dias + (dias === 1 ? ' día' : ' días') + ' · ' + items.length + ' actividades';
+  return '';
 }
 
 function renderInner() {
