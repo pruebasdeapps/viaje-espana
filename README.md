@@ -72,6 +72,30 @@ export const CONFIG = {
 
 > Sin configurar Supabase la app funciona igual en modo **solo local**.
 
+## 2b. Perfiles de la familia (admin + miembros)
+
+Cada persona entra **eligiendo su nombre y su contraseña**. Todos ven y editan el
+mismo viaje y la app registra quién hizo cada cambio («Actividad de la familia» en Hoy).
+
+1. En **SQL Editor** ejecuta `supabase/migrations/20261216000000_perfiles_familia.sql`.
+   Crea la tabla `profiles` y limita el acceso a los datos **solo a miembros**
+   (antes cualquier cuenta registrada podía leer el viaje).
+2. Despliega la función que crea cuentas (usa la clave de servicio en el servidor):
+   ```bash
+   supabase functions deploy admin-usuarios
+   ```
+3. En **Authentication → Sign In / Providers** desactiva *Allow new users to sign up*:
+   las cuentas solo las crea el administrador.
+4. Abre la app con la cuenta del administrador (Sebastian). La primera vez te
+   pedirá confirmar que eres el admin.
+5. **Configuración → Familia y accesos**: toca *Crear* junto a Claudia, Marcela,
+   Leonor y Roberto y pon la contraseña de cada uno. Desde ahí también puedes
+   cambiar contraseñas o quitar perfiles. Cada persona puede cambiar la suya en
+   *Mi perfil*.
+
+> Las cuentas de la familia usan correos internos `nombre@familia.viaje-espana.app`
+> (no reciben correos); solo sirven para iniciar sesión.
+
 ## 3. Publicar en GitHub Pages
 
 ```powershell

@@ -1,4 +1,4 @@
-import { h } from '../ui.js';
+import { h, icon } from '../ui.js';
 import { list as storeList } from '../store.js';
 import { currentUser } from '../sync.js';
 import { SYNC_ENABLED } from '../config.js';
@@ -13,26 +13,34 @@ export function subtitle() {
   return user ? 'Sincronizado · ' + (user.email || '') : 'Sin iniciar sesión';
 }
 
+function tile({ key, iconName, color, title, count, sub }) {
+  return h(
+    'a',
+    { class: 'tile tile--' + color, href: '#/' + key },
+    h('span', { class: 'tile__ic' }, icon(iconName, { size: 22, strokeWidth: 2 })),
+    h('span', { class: 'tile__title' }, title),
+    h('span', { class: 'tile__sub' }, sub != null ? sub : count === 1 ? '1 elemento' : count + ' elementos')
+  );
+}
+
 export function render() {
   const fragment = h('div', {});
-
-  const counts = {
-    documentos: storeList('documentos').length,
-    checklist: storeList('checklist').length,
-    notas: storeList('notas').length,
-    enlaces: storeList('enlaces').length,
-    hospedajes: storeList('hospedajes').length,
-  };
+  const n = (c) => storeList(c).length;
+  const check = storeList('checklist');
+  const listos = check.filter((c) => c.hecho).length;
 
   fragment.append(
     section(
       'Organización',
-      list(
-        row({ iconName: 'documentos', iconColor: 'indigo', title: 'Reservas', detail: String(counts.documentos), chevron: true, onClick: () => (location.hash = '#/documentos') }),
-        row({ iconName: 'casa', iconColor: 'purple', title: 'Hospedaje', detail: String(counts.hospedajes), chevron: true, onClick: () => (location.hash = '#/hospedajes') }),
-        row({ iconName: 'maleta', iconColor: 'orange', title: 'Equipaje', detail: String(counts.checklist), chevron: true, onClick: () => (location.hash = '#/checklist') }),
-        row({ iconName: 'notas', iconColor: 'purple', title: 'Diario', detail: String(counts.notas), chevron: true, onClick: () => (location.hash = '#/notas') }),
-        row({ iconName: 'enlaces', iconColor: 'teal', title: 'Recursos', detail: String(counts.enlaces), chevron: true, onClick: () => (location.hash = '#/enlaces') })
+      h(
+        'div',
+        { class: 'tiles' },
+        tile({ key: 'documentos', iconName: 'documentos', color: 'plum', title: 'Reservas', count: n('documentos') }),
+        tile({ key: 'hospedajes', iconName: 'casa', color: 'teal', title: 'Hospedaje', count: n('hospedajes') }),
+        tile({ key: 'checklist', iconName: 'maleta', color: 'sun', title: 'Equipaje', sub: check.length ? listos + ' de ' + check.length + ' listos' : 'Sin ítems' }),
+        tile({ key: 'notas', iconName: 'notas', color: 'rose', title: 'Diario', count: n('notas') }),
+        tile({ key: 'enlaces', iconName: 'enlaces', color: 'sea', title: 'Recursos', count: n('enlaces') }),
+        tile({ key: 'ajustes', iconName: 'ajustes', color: 'gray', title: 'Configuración', sub: 'Personas, monedas…' })
       )
     )
   );
@@ -40,25 +48,29 @@ export function render() {
   fragment.append(
     section(
       'Asistente',
-      list(
-        row({ iconName: 'info', iconColor: 'tint', title: 'Pregúntale a Papacito', sub: 'Recomendaciones y búsqueda web', chevron: true, onClick: openAsistente })
+      h(
+        'button',
+        { class: 'ai-card', type: 'button', onClick: openAsistente },
+        h('span', { class: 'ai-card__ic' }, icon('chispa', { size: 26, strokeWidth: 1.9 })),
+        h('span', { class: 'ai-card__txt' }, h('strong', {}, 'Pregúntale a Papacito'), h('small', {}, '«¿Qué toca mañana?», «¿Quién debe a quién?», «Restaurantes en Roma»…')),
+        icon('chevron', { size: 18, strokeWidth: 2.4 })
       )
     )
   );
 
+  const user = currentUser();
   fragment.append(
     section(
       'Cuenta',
       list(
         row({
-          iconName: currentUser() ? 'persona' : 'candado',
-          iconColor: currentUser() ? 'green' : 'gray',
-          title: currentUser() ? currentUser().email || 'Sesión activa' : 'Iniciar sesión',
-          sub: currentUser() ? 'Todo se sincroniza entre dispositivos' : 'Para compartir el viaje con la familia',
+          iconName: user ? 'persona' : 'candado',
+          iconColor: user ? 'olive' : 'gray',
+          title: user ? user.email || 'Sesión activa' : 'Iniciar sesión',
+          sub: user ? 'Todo se sincroniza entre dispositivos' : SYNC_ENABLED ? 'Para compartir el viaje con la familia' : 'Solo en este dispositivo',
           chevron: true,
           onClick: () => (location.hash = '#/ajustes'),
-        }),
-        row({ iconName: 'ajustes', iconColor: 'gray', title: 'Configuración', chevron: true, onClick: () => (location.hash = '#/ajustes') })
+        })
       )
     )
   );

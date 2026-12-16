@@ -1,5 +1,5 @@
 import { CONFIG, SYNC_ENABLED } from './config.js';
-import { authToken } from './sync.js';
+import { authToken, ensureFreshSession } from './sync.js';
 
 function base() {
   return CONFIG.supabaseUrl.replace(/\/$/, '');
@@ -15,6 +15,7 @@ function headers(extra = {}) {
 
 export async function uploadFile(bucket, path, file, contentType) {
   if (!SYNC_ENABLED) throw new Error('Sincronización no configurada');
+  await ensureFreshSession();
   const res = await fetch(`${base()}/storage/v1/object/${bucket}/${path}`, {
     method: 'POST',
     headers: {
@@ -28,17 +29,22 @@ export async function uploadFile(bucket, path, file, contentType) {
   return path;
 }
 
-export async function signedUrl(bucket, path) {
+export async function signedUrl(bucket, path, expiresIn = 3600) {
+  await ensureFreshSession();
   const res = await fetch(`${base()}/storage/v1/object/sign/${bucket}/${path}`, {
     method: 'POST',
-    headers: headers(),
+    headers: headers({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ expiresIn }),
   });
   if (!res.ok) throw new Error('No se pudo firmar el archivo (HTTP ' + res.status + ')');
   const data = await res.json();
-  return data.signedURL || data.signedUrl || null;
+  const rel = data.signedURL || data.signedUrl || null;
+  if (!rel) return null;
+  return /^https?:/.test(rel) ? rel : base() + '/storage/v1' + (rel.startsWith('/') ? rel : '/' + rel);
 }
 
 export async function downloadFile(bucket, path) {
+  await ensureFreshSession();
   const res = await fetch(`${base()}/storage/v1/object/authenticated/${bucket}/${path}`, {
     headers: headers(),
   });
@@ -47,6 +53,7 @@ export async function downloadFile(bucket, path) {
 }
 
 export async function removeFile(bucket, path) {
+  await ensureFreshSession();
   const res = await fetch(`${base()}/storage/v1/object/${bucket}/${path}`, {
     method: 'DELETE',
     headers: headers(),

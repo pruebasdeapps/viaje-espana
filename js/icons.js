@@ -31,6 +31,8 @@ const PATHS = {
   candado: '<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.2M12 7.8h.01"/>',
   chevron: '<path d="M9 5.5l7 6.5-7 6.5"/>',
+  chevronL: '<path d="M15 5.5 8 12l7 6.5"/>',
+  chevronD: '<path d="M5.5 9l6.5 7 6.5-7"/>',
   ubicacion: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3.3M12 18.2v3.3M2.5 12h3.3M18.2 12h3.3"/>',
   euro: '<path d="M16.5 7.2a5.5 5.5 0 1 0 0 9.6"/><path d="M7 10.8h8M7 13.2h8"/>',
   sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.1 5.1l1.7 1.7M17.2 17.2l1.7 1.7M18.9 5.1l-1.7 1.7M6.8 17.2l-1.7 1.7"/>',
@@ -54,6 +56,18 @@ const PATHS = {
   parcial: '<circle cx="15" cy="7.5" r="2.6"/><path d="M15 2.8v1.4M19.7 7.5h-1.4M18.3 4.2l-1 1M18.3 10.8l-1-1"/><path d="M7 19a4.2 4.2 0 0 1-.6-8.3 5.2 5.2 0 0 1 9.9 1.2A3.5 3.5 0 0 1 16 19H7Z"/>',
   sobre_cerrado: '<rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M4 7.5l8 5.5 8-5.5"/>',
   informacion: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.2M12 7.8h.01"/>',
+  masH: '<circle cx="5.5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+  chispa: '<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9L12 3.5Z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/>',
+  avion: '<path d="M10.5 20.5l1.5-1.2v-5.1l8 3.1v-2.1l-8-5.2V5a1.5 1.5 0 0 0-3 0v5L1 15.2v2.1l8-3.1v5.1l1.5 1.2"/>',
+  tren: '<rect x="5" y="3.5" width="14" height="13" rx="3"/><path d="M5 10.5h14M9 20.5l1.5-4M15 20.5l-1.5-4"/><circle cx="9" cy="13.5" r=".9" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r=".9" fill="currentColor" stroke="none"/>',
+  cubiertos: '<path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10"/><path d="M17 21V3c-2.2 1.2-3.5 3.6-3.5 7v3H17"/>',
+  museo: '<path d="M3.5 9 12 4l8.5 5"/><path d="M5 9.5v8M9.5 9.5v8M14.5 9.5v8M19 9.5v8M3.5 20h17"/>',
+  paseo: '<circle cx="13" cy="4.5" r="1.8"/><path d="M9.5 21l2.2-6.2L14 17v4M9 11.5l2.5-3.5 3 1 2 3M11.7 14.8 12.5 9"/>',
+  copa: '<path d="M7 3.5h10l-1 6a4 4 0 0 1-8 0l-1-6Z"/><path d="M12 13.5V20M8.5 20.5h7"/>',
+  bolsa: '<path d="M5.5 8h13l-1 12.5h-11L5.5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
+  ola: '<path d="M3 15c2 0 2-1.5 4.5-1.5S10 15 12 15s2-1.5 4.5-1.5S19 15 21 15"/><path d="M3 19c2 0 2-1.5 4.5-1.5S10 19 12 19s2-1.5 4.5-1.5S19 19 21 19"/><circle cx="16" cy="7" r="2.6"/>',
+  flecha: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  check2: '<circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8L16.2 9.6"/>',
 };
 
 export function icon(name, { size = 24, cls = '', strokeWidth = 1.8, fill = false } = {}) {

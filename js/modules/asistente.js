@@ -60,7 +60,7 @@ function dayAnswer(fecha) {
 
 function gastosAnswer() {
   const g = storeList('gastos');
-  if (!g.length) return { text: 'Todavía no habéis registrado gastos.', matched: true };
+  if (!g.length) return { text: 'Todavía no hay gastos registrados.', matched: true };
   const total = g.reduce((s, x) => s + toBase(x.monto, x.moneda), 0);
   const people = [...new Set(g.map((x) => x.pagado_por).filter(Boolean))];
   const per = people.map((p) => `${p}: ${fmtMoney(g.filter((x) => x.pagado_por === p).reduce((s, x) => s + toBase(x.monto, x.moneda), 0), cur())}`);
@@ -270,17 +270,22 @@ export function open() {
   const head = h(
     'div',
     { class: 'chat__head' },
-    h('div', { class: 'chat__title' }, 'Papacito'),
-    h('button', { class: 'nav-btn', onClick: closeTopOverlay }, 'Listo')
+    h(
+      'div',
+      { class: 'chat__who' },
+      h('span', { class: 'chat__avatar' }, icon('chispa', { size: 20, strokeWidth: 2 })),
+      h('div', {}, h('div', { class: 'chat__title' }, 'Papacito'), h('div', { class: 'chat__status' }, 'Tu asistente del viaje'))
+    ),
+    h('button', { class: 'nav-btn nav-btn--strong', type: 'button', onClick: closeTopOverlay }, 'Listo')
   );
   const chips = h(
     'div',
-    { class: 'chips', style: { padding: '10px 16px' } },
-    ...SUGGESTIONS.map((s) => h('button', { class: 'chip', onClick: () => ask(s) }, s))
+    { class: 'chips chips--scroll chat__chips' },
+    ...SUGGESTIONS.map((s) => h('button', { class: 'chip', type: 'button', onClick: () => ask(s) }, s))
   );
   const listEl = h('div', { class: 'chat__list' });
   const input = h('input', { type: 'text', placeholder: 'Pregúntale a Papacito…', enterkeyhint: 'send' });
-  const sendBtn = h('button', { class: 'nav-btn', 'aria-label': 'Enviar' }, icon('navegar', { size: 22, strokeWidth: 2 }));
+  const sendBtn = h('button', { class: 'chat__send', type: 'button', 'aria-label': 'Enviar' }, icon('flecha', { size: 20, strokeWidth: 2.4 }));
   const inputBar = h('div', { class: 'chat__input' }, input, sendBtn);
 
   overlay.append(head, chips, listEl, inputBar);
@@ -297,8 +302,13 @@ export function open() {
     scroll();
     return {
       setText: (t) => {
+        wrap.classList.remove('msg__bubble--typing');
         textEl.textContent = t;
         scroll();
+      },
+      typing: (on) => {
+        wrap.classList.toggle('msg__bubble--typing', on);
+        if (on) textEl.replaceChildren(h('i'), h('i'), h('i'));
       },
       setGoogle: (qq) => {
         wrap.append(h('button', { class: 'msg__link', onClick: () => openExternal(searchUrl(qq)) }, 'Buscar en Google'));
@@ -326,7 +336,8 @@ export function open() {
   const ask = async (text) => {
     if (!text || !text.trim()) return;
     bubble('user', text);
-    const loading = bubble('bot', '…');
+    const loading = bubble('bot', '');
+    loading.typing(true);
     try {
       const messages = [
         { role: 'system', content: SYSTEM_PROMPT + '\n\nCONTEXTO DEL VIAJE:\n' + buildContext() },

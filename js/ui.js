@@ -41,6 +41,20 @@ export function h(tag, props = {}, ...kids) {
   return el;
 }
 
+const viewCleanups = [];
+export function onViewCleanup(fn) {
+  viewCleanups.push(fn);
+}
+export function runViewCleanup() {
+  while (viewCleanups.length) {
+    try {
+      viewCleanups.pop()();
+    } catch (_) {
+      /* noop */
+    }
+  }
+}
+
 export function clear(node) {
   while (node.firstChild) node.removeChild(node.firstChild);
   return node;
@@ -68,10 +82,19 @@ export function fmtDateLong(value) {
   return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
+export function localISO(d) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+
 export function todayISO() {
-  const d = new Date();
-  const off = d.getTimezoneOffset();
-  return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
+  return localISO(new Date());
+}
+
+export function addDaysISO(iso, n) {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return localISO(d);
 }
 
 export function escapeHTML(str) {
@@ -88,7 +111,8 @@ export function toast(message, kind = 'info') {
     document.body.append(box);
   }
   box.className = 'toast toast--' + kind + ' toast--show';
-  box.textContent = message;
+  const ic = { success: 'check', error: 'info', info: 'info' }[kind] || 'info';
+  box.replaceChildren(icon(ic, { size: 18, strokeWidth: 2.2 }), h('span', {}, message));
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (box.className = 'toast toast--' + kind), 2400);
 }
@@ -112,16 +136,38 @@ export function enterOverlay(el) {
   }
 }
 
+function removeOverlayEl(el) {
+  if (!el) return;
+  const done = () => {
+    if (document.body.contains(el)) el.remove();
+  };
+  if (el.classList && el.classList.contains('sheet-overlay') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    el.classList.add('is-closing');
+    setTimeout(done, 200);
+  } else {
+    done();
+  }
+  if (typeof el._onClose === 'function') {
+    const fn = el._onClose;
+    el._onClose = null;
+    try {
+      fn();
+    } catch (_) {
+      /* noop */
+    }
+  }
+}
+
 export function exitOverlay(el) {
   const i = overlayStack.indexOf(el);
   if (i === -1) {
-    if (el && document.body.contains(el)) el.remove();
+    removeOverlayEl(el);
     unlockScroll();
     return;
   }
   const wasTop = i === overlayStack.length - 1;
   overlayStack.splice(i, 1);
-  if (document.body.contains(el)) el.remove();
+  removeOverlayEl(el);
   unlockScroll();
   if (wasTop) {
     suppressPop = true;
@@ -144,34 +190,32 @@ window.addEventListener('popstate', () => {
     return;
   }
   const el = overlayStack.pop();
-  if (el && document.body.contains(el)) el.remove();
+  removeOverlayEl(el);
   unlockScroll();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && overlayStack.length) closeTopOverlay();
 });
 
 export function closeSheet() {
   closeTopOverlay();
 }
 
-function mountOverlay(overlay, { dismissible = true } = {}) {
+function mountOverlay(overlay, { dismissible = true, onClose } = {}) {
   if (dismissible) {
     overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) closeSheet();
+      if (e.target === overlay) exitOverlay(overlay);
     });
   }
-  const onKey = (e) => {
-    if (e.key === 'Escape') {
-      closeSheet();
-      document.removeEventListener('keydown', onKey);
-    }
-  };
-  document.addEventListener('keydown', onKey);
+  if (onClose) overlay._onClose = onClose;
   document.body.append(overlay);
   lockScroll();
   enterOverlay(overlay);
   return overlay;
 }
 
-export function actionSheet({ title, items = [] } = {}) {
+export function actionSheet({ title, items = [], onClose } = {}) {
   const group = h('div', { class: 'action-sheet__group' });
   if (title) group.append(h('div', { class: 'action-sheet__title' }, title));
   for (const item of items) {
@@ -180,12 +224,15 @@ export function actionSheet({ title, items = [] } = {}) {
         'button',
         {
           class: 'action-sheet__item' + (item.danger ? ' action-sheet__item--danger' : ''),
+          type: 'button',
           onClick: () => {
-            closeSheet();
+            overlay._onClose = null;
+            exitOverlay(overlay);
             if (item.onClick) setTimeout(() => item.onClick(), 10);
           },
         },
-        item.label
+        item.icon ? icon(item.icon, { size: 20, strokeWidth: 1.9 }) : null,
+        h('span', {}, item.label)
       )
     );
   }
@@ -193,11 +240,10 @@ export function actionSheet({ title, items = [] } = {}) {
     'div',
     { class: 'action-sheet', onClick: (e) => e.stopPropagation() },
     group,
-    h('button', { class: 'action-sheet__cancel', onClick: closeSheet }, 'Cancelar')
+    h('button', { class: 'action-sheet__cancel', type: 'button', onClick: () => exitOverlay(overlay) }, 'Cancelar')
   );
-  const overlay = h('div', { class: 'sheet-overlay' }, wrap);
-  overlay.style.alignItems = 'flex-end';
-  return mountOverlay(overlay);
+  const overlay = h('div', { class: 'sheet-overlay sheet-overlay--bottom' }, wrap);
+  return mountOverlay(overlay, { onClose });
 }
 
 export function openSheet({ title, body, leading, trailing, dismissible = true } = {}) {
@@ -216,47 +262,39 @@ export function openSheet({ title, body, leading, trailing, dismissible = true }
   );
   const overlay = h('div', { class: 'sheet-overlay' }, sheet);
   mountOverlay(overlay, { dismissible });
+  sheet._overlay = overlay;
   return sheet;
 }
 
 export function confirmDialog(message, { title, okText = 'Eliminar', danger = true } = {}) {
   return new Promise((resolve) => {
     actionSheet({
-      title: title || message,
-      items: [
-        {
-          label: okText,
-          danger,
-          onClick: () => resolve(true),
-        },
-        { label: 'Cancelar', onClick: () => resolve(false) },
-      ],
+      title: message,
+      items: [{ label: okText, danger, onClick: () => resolve(true) }],
+      onClose: () => resolve(false),
     });
-    const overlay = document.querySelector('.sheet-overlay');
-    if (overlay) {
-      overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) resolve(false);
-      });
-    }
   });
 }
 
-export function attachContextMenu(el, getItems) {
+export function attachContextMenu(el, getItems, { button = true } = {}) {
   let timer = null;
+  const resolveItems = () => (typeof getItems === 'function' ? getItems() : getItems) || [];
   const suppress = (e) => {
     e.preventDefault();
     e.stopPropagation();
   };
-  const start = () => {
+  const open = () => {
+    const items = resolveItems().filter(Boolean);
+    if (items.length) actionSheet({ title: null, items });
+  };
+  const start = (e) => {
+    if (e.target.closest && e.target.closest('button, a, input, label') && e.target.closest('button, a, input, label') !== el) return;
     timer = setTimeout(() => {
       timer = null;
       navigator.vibrate && navigator.vibrate(8);
-      const items = typeof getItems === 'function' ? getItems() : getItems;
-      if (items && items.length) {
-        el.addEventListener('click', suppress, true);
-        setTimeout(() => el.removeEventListener('click', suppress, true), 700);
-        actionSheet({ title: null, items });
-      }
+      el.addEventListener('click', suppress, true);
+      setTimeout(() => el.removeEventListener('click', suppress, true), 700);
+      open();
     }, 480);
   };
   const cancel = () => {
@@ -270,9 +308,27 @@ export function attachContextMenu(el, getItems) {
   el.addEventListener('pointerleave', cancel);
   el.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    const items = typeof getItems === 'function' ? getItems() : getItems;
-    if (items && items.length) actionSheet({ items });
+    open();
   });
+  if (button) {
+    const more = h(
+      'button',
+      {
+        class: 'row__more',
+        type: 'button',
+        'aria-label': 'Más opciones',
+        onClick: (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          open();
+        },
+      },
+      icon('masH', { size: 20, strokeWidth: 2.2 })
+    );
+    const chev = el.querySelector(':scope > .row__chevron');
+    if (chev) chev.replaceWith(more);
+    else el.append(more);
+  }
 }
 
 function fieldControl(field, values) {
@@ -348,17 +404,32 @@ function buildForm(fields, values) {
       return;
     }
     if (field.type === 'people') {
-      const current = Array.isArray(values[field.name]) ? values[field.name] : field.options || [];
+      const current = Array.isArray(values[field.name]) && values[field.name].length ? values[field.name] : field.options || [];
       const boxes = [];
-      const wrap = h('div', { class: 'list' });
+      const wrap = h('div', { class: 'pchips' });
       for (const p of field.options || []) {
         const cb = h('input', { type: 'checkbox', checked: current.includes(p) });
         boxes.push({ name: p, cb });
-        wrap.append(
-          h('label', { class: 'field field--check' }, h('span', { class: 'field__label' }, p), h('span', { class: 'switch' }, cb, h('span', {})))
-        );
+        wrap.append(h('label', { class: 'pchip' }, cb, h('span', { class: 'pchip__avatar' }, initials(p)), h('span', {}, p)));
       }
-      const sec = h('section', { class: 'section' }, h('div', { class: 'section__header' }, field.label), wrap);
+      const toggleAll = h(
+        'button',
+        {
+          class: 'link-btn',
+          type: 'button',
+          onClick: () => {
+            const allOn = boxes.every((b) => b.cb.checked);
+            boxes.forEach((b) => (b.cb.checked = !allOn));
+          },
+        },
+        'Todos / ninguno'
+      );
+      const sec = h(
+        'section',
+        { class: 'section' },
+        h('div', { class: 'section__header section__header--row' }, h('span', {}, field.label), toggleAll),
+        h('div', { class: 'list list--pad' }, wrap)
+      );
       sec._people = boxes;
       sec._name = field.name;
       form._peopleFields = form._peopleFields || [];
@@ -395,6 +466,16 @@ function buildForm(fields, values) {
   };
 
   for (const field of fields) {
+    if (field.type === 'people') {
+      addField(field);
+      list = null;
+      currentSection = null;
+      continue;
+    }
+    if (field.type === 'hidden') {
+      addField(field);
+      continue;
+    }
     const section = field.section || null;
     if (!list || section !== currentSection) {
       currentSection = section;
@@ -409,14 +490,40 @@ function buildForm(fields, values) {
   return form;
 }
 
-export function openForm({ title, fields, values = {}, onSubmit, submitText = 'Guardar' }) {
+export function openForm({ title, fields, values = {}, onSubmit, submitText = 'Guardar', onDelete, deleteText = 'Eliminar' }) {
   const form = buildForm(fields, values);
   const formId = 'sheetform_' + Math.random().toString(36).slice(2, 8);
   form.setAttribute('id', formId);
 
-  const cancel = h('button', { class: 'nav-btn', type: 'button', onClick: closeSheet }, 'Cancelar');
-  const done = h('button', { class: 'nav-btn', type: 'submit' }, submitText);
+  let overlay;
+  const close = () => exitOverlay(overlay);
+  const cancel = h('button', { class: 'nav-btn', type: 'button', onClick: close }, 'Cancelar');
+  const done = h('button', { class: 'nav-btn nav-btn--strong', type: 'submit' }, submitText);
   done.setAttribute('form', formId);
+
+  if (onDelete) {
+    form.append(
+      h(
+        'div',
+        { class: 'form__danger' },
+        h(
+          'button',
+          {
+            class: 'btn btn--danger-soft btn--block',
+            type: 'button',
+            onClick: async () => {
+              const ok = await onDelete();
+              if (ok !== false) close();
+            },
+          },
+          icon('papelera', { size: 18, strokeWidth: 2 }),
+          deleteText
+        )
+      )
+    );
+  }
+  form.append(h('button', { class: 'btn btn--primary btn--block form__submit', type: 'submit' }, submitText));
+
   const sheet = h(
     'div',
     { class: 'sheet' },
@@ -424,17 +531,20 @@ export function openForm({ title, fields, values = {}, onSubmit, submitText = 'G
     h('div', { class: 'sheet__nav' }, cancel, h('div', { class: 'sheet__title' }, title || ''), done),
     h('div', { class: 'sheet__body' }, form)
   );
-  const overlay = h('div', { class: 'sheet-overlay' }, sheet);
+  overlay = h('div', { class: 'sheet-overlay' }, sheet);
 
+  let busy = false;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (busy) return;
     const data = {};
     for (const field of fields) {
       const input = form.elements[field.name];
-      if (!input) continue;
+      if (!input || field.type === 'people') continue;
       if (field.type === 'checkbox') data[field.name] = input.checked;
       else if (field.type === 'number') data[field.name] = input.value === '' ? '' : Number(input.value);
-      else data[field.name] = input.value.trim();
+      else if (field.type === 'password') data[field.name] = input.value || '';
+      else data[field.name] = (input.value || '').trim();
     }
     for (const sec of form._peopleFields || []) {
       data[sec._name] = sec._people.filter((b) => b.cb.checked).map((b) => b.name);
@@ -442,18 +552,25 @@ export function openForm({ title, fields, values = {}, onSubmit, submitText = 'G
     for (const field of fields) {
       if (field.required && (data[field.name] === '' || data[field.name] == null)) {
         toast('Completa: ' + field.label, 'error');
-        form.elements[field.name]?.focus();
+        const el = form.elements[field.name];
+        if (el && el.focus) {
+          el.focus();
+          el.closest('.field')?.classList.add('field--invalid');
+          setTimeout(() => el.closest('.field')?.classList.remove('field--invalid'), 1600);
+        }
         return;
       }
     }
+    busy = true;
     done.disabled = true;
     try {
       const result = await onSubmit(data);
-      if (result !== false) closeSheet();
+      if (result !== false) close();
     } catch (err) {
       console.error(err);
       toast(err.message || 'Error al guardar', 'error');
     } finally {
+      busy = false;
       done.disabled = false;
     }
   });
@@ -498,6 +615,22 @@ export function openDocViewer(blob, { type = 'pdf', nombre = '' } = {}) {
   lockScroll();
   enterOverlay(overlay);
   return overlay;
+}
+
+export function initials(name) {
+  const parts = String(name || '?').trim().split(/\s+/);
+  return ((parts[0] || '?')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+}
+
+const AVATAR_COLORS = ['coral', 'sea', 'sun', 'olive', 'plum', 'teal', 'rose'];
+export function avatarColor(name) {
+  let n = 0;
+  for (const c of String(name || '')) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  return AVATAR_COLORS[n % AVATAR_COLORS.length];
+}
+
+export function avatar(name, size = 'md') {
+  return h('span', { class: 'avatar avatar--' + size + ' avatar--' + avatarColor(name), title: name }, initials(name));
 }
 
 export function currentPerson() {

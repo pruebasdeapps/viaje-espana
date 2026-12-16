@@ -1,4 +1,4 @@
-const CACHE = 'viaje-v20';
+const CACHE = 'viaje-v21';
 
 const APP_SHELL = [
   './',
@@ -14,6 +14,7 @@ const APP_SHELL = [
   './js/sync.js',
   './js/storage.js',
   './js/settings.js',
+  './js/profiles.js',
   './js/platform.js',
   './js/geo.js',
   './js/ai.js',
@@ -33,6 +34,7 @@ const APP_SHELL = [
   './js/modules/notas.js',
   './js/modules/enlaces.js',
   './js/modules/ajustes.js',
+  './js/modules/buscar.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
@@ -43,7 +45,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) => cache.addAll(APP_SHELL.map((u) => new Request(u, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });

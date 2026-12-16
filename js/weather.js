@@ -10,6 +10,13 @@ const STATIC_COORDS = {
   Pisa: { lat: 43.7228, lng: 10.4017 },
   Florencia: { lat: 43.7696, lng: 11.2558 },
   'París': { lat: 48.8566, lng: 2.3522 },
+  Sevilla: { lat: 37.3891, lng: -5.9845 },
+  Valencia: { lat: 39.4699, lng: -0.3763 },
+  Venecia: { lat: 45.4408, lng: 12.3155 },
+  'Milán': { lat: 45.4642, lng: 9.19 },
+  Niza: { lat: 43.7102, lng: 7.262 },
+  Lyon: { lat: 45.764, lng: 4.8357 },
+  'Bogotá': { lat: 4.711, lng: -74.0721 },
   Barcelona: { lat: 41.3874, lng: 2.1686 },
   Granada: { lat: 37.1773, lng: -3.5986 },
 };
@@ -62,6 +69,35 @@ export function coordsForCity(ciudad) {
   const l = storeList('lugares').find((x) => x.ciudad === ciudad && x.lat && x.lng);
   if (l) return { lat: l.lat, lng: l.lng };
   return STATIC_COORDS[ciudad] || null;
+}
+
+// Coordenadas de cualquier ciudad (tabla fija, lugares guardados o geocoding de Open-Meteo con caché).
+export async function resolveCoords(ciudad) {
+  const known = coordsForCity(ciudad);
+  if (known || !ciudad) return known;
+  const key = 'geo:' + ciudad.toLowerCase();
+  try {
+    const cached = localStorage.getItem(key);
+    if (cached) return JSON.parse(cached);
+  } catch (_) {
+    /* noop */
+  }
+  try {
+    const res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=es&name=' + encodeURIComponent(ciudad));
+    if (!res.ok) return null;
+    const j = await res.json();
+    const r = j.results && j.results[0];
+    if (!r) return null;
+    const c = { lat: r.latitude, lng: r.longitude };
+    try {
+      localStorage.setItem(key, JSON.stringify(c));
+    } catch (_) {
+      /* noop */
+    }
+    return c;
+  } catch (_) {
+    return null;
+  }
 }
 
 function minutesOf(hora) {

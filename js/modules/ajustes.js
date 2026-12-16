@@ -1,15 +1,17 @@
-import { h, openSheet, confirmDialog, toast, closeSheet, actionSheet, openForm, fmtDate, ensurePerson } from '../ui.js';
+import { h, openSheet, confirmDialog, toast, closeSheet, actionSheet, openForm, fmtDate, ensurePerson, onViewCleanup } from '../ui.js';
 import { CONFIG, SYNC_ENABLED } from '../config.js';
 import { get, set, setRate, all as settingsAll } from '../settings.js';
 import { exportJSON, importJSON, resetAll, list as storeList, dedupeLocal } from '../store.js';
 import { login, signup, logout, currentUser, onStatus, syncNow } from '../sync.js';
 import { icsExport } from '../platform.js';
 import { section, row, list } from './common.js';
+import { myProfile, isAdmin, profilesMode, adminCall, changeMyPassword, loadMyProfile, FAMILIA_PREDETERMINADA } from '../profiles.js';
+import { avatar } from '../ui.js';
 import { renderHistory } from './itinerario.js';
 
 export const meta = { key: 'ajustes', label: 'Configuración', icon: 'ajustes' };
 
-const VERSION = '1.1.0';
+const VERSION = '2.0.0';
 const refresh = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 
 function download(filename, text, type = 'application/json') {
@@ -98,7 +100,8 @@ function dateRow({ iconName, iconColor, title, value, onSave }) {
         closeSheet();
         refresh();
       });
-      const body = h('div', {}, list(h('label', { class: 'field' }, h('span', { class: 'field__label' }, title), input)));
+      const auto = h('button', { class: 'btn btn--block', type: 'button', onClick: () => { onSave(''); closeSheet(); refresh(); } }, 'Usar la primera fecha del itinerario');
+      const body = h('div', {}, list(h('label', { class: 'field' }, h('span', { class: 'field__label' }, title), input)), h('div', { class: 'row-actions', style: { marginTop: '14px' } }, auto));
       openSheet({ title, body, leading: h('button', { class: 'nav-btn', onClick: closeSheet }, 'Cancelar'), trailing: save });
     },
   });
@@ -181,7 +184,6 @@ function openRatesSheet() {
     title: 'Tasas de cambio',
     body,
     leading: h('button', { class: 'nav-btn', onClick: () => { closeSheet(); refresh(); } }, 'Listo'),
-    trailing: h('button', { class: 'nav-btn', onClick: closeSheet }, ''),
   });
 }
 
@@ -205,8 +207,13 @@ function openAuth() {
   crear.addEventListener('click', async () => {
     try {
       await signup(email.value.trim(), pass.value);
+      if (!currentUser()) {
+        toast('Cuenta creada: revisa tu correo para confirmarla', 'info');
+        return;
+      }
       toast('Cuenta creada', 'success');
       closeSheet();
+      await syncNow({ quiet: true });
       refresh();
       ensurePerson();
     } catch (e) {
@@ -256,6 +263,143 @@ function openStorage() {
   openSheet({ title: 'Almacenamiento', body, leading: h('button', { class: 'nav-btn', onClick: closeSheet }, 'Listo') });
 }
 
+function passwordForm({ title, nombreFijo, onSubmit }) {
+  const fields = [];
+  if (!nombreFijo) fields.push({ name: 'nombre', label: 'Nombre', required: true, section: 'Perfil', type: 'combobox', options: FAMILIA_PREDETERMINADA });
+  fields.push(
+    { name: 'password', label: 'Contraseña', type: 'password', required: true, section: 'Acceso', attrs: { autocomplete: 'new-password', minlength: 6 } },
+    { name: 'password2', label: 'Repetir', type: 'password', required: true, section: 'Acceso', attrs: { autocomplete: 'new-password' } }
+  );
+  openForm({
+    title,
+    fields,
+    submitText: 'Guardar',
+    onSubmit: async (data) => {
+      if (data.password.length < 6) throw new Error('Mínimo 6 caracteres');
+      if (data.password !== data.password2) throw new Error('Las contraseñas no coinciden');
+      await onSubmit({ nombre: nombreFijo || data.nombre, password: data.password });
+    },
+  });
+}
+
+let familiaCache = null;
+
+function familiaSection() {
+  const me = myProfile();
+  const body = h('div', {}, list(row({ iconName: 'personas', iconColor: 'sea', title: 'Cargando perfiles…' })));
+  const paint = (perfiles) => {
+    const names = new Set(perfiles.map((p) => p.nombre.toLowerCase()));
+    const rows = perfiles.map((p) =>
+      row({
+        leading: avatar(p.nombre),
+        title: p.nombre + (me && p.user_id === me.user_id ? ' (tú)' : ''),
+        sub: (p.rol === 'admin' ? 'Administrador' : 'Miembro') + ' · ' + (p.ultimo_acceso ? 'último acceso ' + new Date(p.ultimo_acceso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : 'aún no ha entrado'),
+        chevron: true,
+        onClick: () =>
+          actionSheet({
+            title: p.nombre,
+            items: [
+              {
+                icon: 'candado',
+                label: 'Cambiar contraseña',
+                onClick: () =>
+                  passwordForm({
+                    title: 'Contraseña de ' + p.nombre,
+                    nombreFijo: p.nombre,
+                    onSubmit: async ({ password }) => {
+                      await adminCall('contrasena', { user_id: p.user_id, password });
+                      toast('Contraseña actualizada', 'success');
+                    },
+                  }),
+              },
+              me && p.user_id === me.user_id
+                ? null
+                : {
+                    icon: 'papelera',
+                    label: 'Eliminar perfil',
+                    danger: true,
+                    onClick: async () => {
+                      if (!(await confirmDialog('Se borrará la cuenta de ' + p.nombre + ' (los datos del viaje se conservan).', { title: 'Eliminar perfil', okText: 'Eliminar' }))) return;
+                      try {
+                        await adminCall('eliminar', { user_id: p.user_id });
+                        toast('Perfil eliminado', 'success');
+                        familiaCache = null;
+                        refresh();
+                      } catch (e) {
+                        toast(e.message, 'error');
+                      }
+                    },
+                  },
+            ].filter(Boolean),
+          }),
+      })
+    );
+    const pending = FAMILIA_PREDETERMINADA.filter((n) => !names.has(n.toLowerCase()));
+    for (const n of pending) {
+      rows.push(
+        row({
+          leading: h('span', { class: 'avatar avatar--md avatar--ghost' }, n[0]),
+          title: n,
+          sub: 'Sin cuenta todavía',
+          className: 'row--pending',
+          accessory: h('span', { class: 'badge badge--coral' }, 'Crear'),
+          onClick: () => crearPerfil(n),
+        })
+      );
+    }
+    rows.push(row({ iconName: 'plus', iconColor: 'olive', title: 'Añadir otra persona', onClick: () => crearPerfil(null) }));
+    body.replaceChildren(list(...rows));
+  };
+  const crearPerfil = (nombre) =>
+    passwordForm({
+      title: nombre ? 'Perfil de ' + nombre : 'Nuevo perfil',
+      nombreFijo: nombre,
+      onSubmit: async ({ nombre: n, password }) => {
+        await adminCall('crear', { nombre: n, password });
+        toast('Perfil de ' + n + ' creado', 'success');
+        familiaCache = null;
+        await loadMyProfile();
+        refresh();
+      },
+    });
+  if (familiaCache) paint(familiaCache);
+  adminCall('listar')
+    .then((r) => {
+      familiaCache = r.perfiles || [];
+      if (body.isConnected || !familiaCache) paint(familiaCache);
+    })
+    .catch((e) => {
+      body.replaceChildren(list(row({ iconName: 'info', iconColor: 'red', title: 'No se pudieron cargar los perfiles', sub: e.message, wrap: true })));
+    });
+  return section('Familia y accesos', body, 'Cada persona entra eligiendo su nombre y su contraseña. Todos ven y editan el mismo viaje.');
+}
+
+function miPerfilSection() {
+  const me = myProfile();
+  if (!me) return null;
+  return section(
+    'Mi perfil',
+    list(
+      row({ leading: avatar(me.nombre), title: me.nombre, sub: me.rol === 'admin' ? 'Administrador del viaje' : 'Miembro de la familia' }),
+      row({
+        iconName: 'candado',
+        iconColor: 'plum',
+        title: 'Cambiar mi contraseña',
+        chevron: true,
+        onClick: () =>
+          passwordForm({
+            title: 'Mi contraseña',
+            nombreFijo: me.nombre,
+            onSubmit: async ({ password }) => {
+              await changeMyPassword(password);
+              toast('Contraseña cambiada', 'success');
+            },
+          }),
+      })
+    )
+  );
+}
+
 function cuentaSection() {
   const user = currentUser();
   const rows = [];
@@ -283,12 +427,13 @@ function cuentaSection() {
     );
     const statusRow = row({ iconName: 'info', iconColor: 'gray', title: 'Estado', detail: '…' });
     const lastRow = row({ iconName: 'reloj', iconColor: 'gray', title: 'Última actualización', detail: '—' });
-    onStatus((s) => {
+    const off = onStatus((s) => {
       statusRow.querySelector('.row__detail').textContent = s.message || s.state;
       lastRow.querySelector('.row__detail').textContent = s.last
         ? new Date(s.last).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
         : '—';
     });
+    onViewCleanup(off);
     rows.push(statusRow, lastRow);
     rows.push(
       pickerRow({
@@ -330,6 +475,13 @@ export function render() {
   const fragment = h('div', {});
   const rates = settingsAll().rates;
   const base = get('currency');
+  const me = myProfile();
+  const profilesOn = profilesMode() === 'ready' && !!me;
+
+  if (profilesOn) {
+    fragment.append(miPerfilSection());
+    if (me.rol === 'admin') fragment.append(familiaSection());
+  }
 
   fragment.append(
     section(
@@ -355,12 +507,20 @@ export function render() {
           ],
           onChange: (v) => set('theme', v),
         }),
+        textRow({
+          iconName: 'casa',
+          iconColor: 'teal',
+          title: 'Ciudad de origen',
+          value: get('homeCity'),
+          placeholder: 'Lima',
+          onSave: (v) => set('homeCity', v || 'Lima'),
+        }),
         dateRow({
           iconName: 'calendario',
           iconColor: 'tint',
           title: 'Inicio del viaje',
           value: get('tripStart'),
-          onSave: (v) => set('tripStart', v || '2027-02-04'),
+          onSave: (v) => set('tripStart', v || ''),
         })
       )
     )
@@ -394,16 +554,18 @@ export function render() {
           sub: 'Para «quién paga» y el desglose',
           detail: String((get('people') || []).length),
           chevron: true,
-          onClick: openPeopleSheet,
+          onClick: isAdmin() ? openPeopleSheet : () => toast('Solo el administrador puede cambiar el grupo', 'info'),
         }),
-        pickerRow({
-          iconName: 'persona',
-          iconColor: 'tint',
-          title: 'Tú eres',
-          value: get('currentPerson') || '',
-          options: [{ value: '', label: 'Sin asignar' }, ...(get('people') || []).map((p) => ({ value: p, label: p }))],
-          onChange: (v) => set('currentPerson', v),
-        })
+        profilesOn
+          ? row({ iconName: 'persona', iconColor: 'tint', title: 'Tú eres', detail: me.nombre, detailStrong: true })
+          : pickerRow({
+              iconName: 'persona',
+              iconColor: 'tint',
+              title: 'Tú eres',
+              value: get('currentPerson') || '',
+              options: [{ value: '', label: 'Sin asignar' }, ...(get('people') || []).map((p) => ({ value: p, label: p }))],
+              onChange: (v) => set('currentPerson', v),
+            })
       )
     )
   );
@@ -626,11 +788,12 @@ export function render() {
           iconName: 'basura',
           iconColor: 'red',
           title: 'Borrar datos locales',
-          sub: 'Restaura el itinerario por defecto',
+          sub: currentUser() ? 'Vacía este dispositivo; los datos de la nube se volverán a descargar' : 'Vacía este dispositivo (haz antes un respaldo)',
           onClick: async () => {
-            if (await confirmDialog('Se borrarán tus datos y se restaurará el itinerario por defecto. ¿Continuar?', { title: 'Reiniciar datos', okText: 'Restaurar' })) {
+            if (await confirmDialog('Se borrarán los datos guardados en este dispositivo. ¿Continuar?', { title: 'Borrar datos locales', okText: 'Borrar' })) {
               await resetAll();
-              toast('Datos restaurados', 'success');
+              toast('Datos locales borrados', 'success');
+              if (currentUser()) await syncNow({ quiet: true });
               refresh();
             }
           },

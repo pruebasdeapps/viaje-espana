@@ -24,19 +24,48 @@ function headers(extra = {}) {
   };
 }
 
-export function authToken() {
+function readSession() {
   try {
     const raw = localStorage.getItem('viaje.session');
-    if (!raw) return null;
-    const session = JSON.parse(raw);
-    if (!session.access_token) return null;
-    if (session.expires_at && Date.now() > session.expires_at - 30000) {
-      refreshSession(session).catch(() => {});
-    }
-    return session.access_token;
+    return raw ? JSON.parse(raw) : null;
   } catch (_) {
     return null;
   }
+}
+
+export function authToken() {
+  const session = readSession();
+  if (!session || !session.access_token) return null;
+  if (session.expires_at && Date.now() > session.expires_at - 60000) {
+    ensureFreshSession().catch(() => {});
+  }
+  return session.access_token;
+}
+
+let refreshing = null;
+// Renueva el token si está por caducar. Devuelve el token vigente (o null).
+export async function ensureFreshSession() {
+  const session = readSession();
+  if (!session || !session.access_token) return null;
+  if (!session.expires_at || Date.now() < session.expires_at - 60000) return session.access_token;
+  if (!session.refresh_token || !navigator.onLine) return session.access_token;
+  if (!refreshing) {
+    refreshing = refreshSession(session)
+      .catch((e) => {
+        if (e && e.status && e.status >= 400 && e.status < 500) {
+          // El refresh token ya no sirve: hay que volver a entrar.
+          localStorage.removeItem('viaje.session');
+          setStatus({ state: SYNC_ENABLED ? 'idle' : 'disabled', message: 'La sesión caducó. Vuelve a entrar.' });
+          window.dispatchEvent(new CustomEvent('viaje:auth'));
+        }
+      })
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+  await refreshing;
+  const next = readSession();
+  return next ? next.access_token : null;
 }
 
 export function setStatus(next) {
@@ -77,6 +106,7 @@ export async function login(email, password) {
 
 export async function logout() {
   localStorage.removeItem('viaje.session');
+  localStorage.removeItem('viaje.profile');
   setStatus({ state: SYNC_ENABLED ? 'idle' : 'disabled', message: 'Sesión cerrada' });
 }
 
@@ -92,11 +122,12 @@ export function currentUser() {
 }
 
 function saveSession(data) {
+  const prev = readSession() || {};
   const session = {
     access_token: data.access_token,
-    refresh_token: data.refresh_token,
+    refresh_token: data.refresh_token || prev.refresh_token,
     expires_at: Date.now() + (data.expires_in || 3600) * 1000,
-    user: data.user,
+    user: data.user || prev.user,
   };
   localStorage.setItem('viaje.session', JSON.stringify(session));
 }
@@ -107,12 +138,17 @@ async function refreshSession(session) {
     headers: headers(),
     body: JSON.stringify({ refresh_token: session.refresh_token }),
   });
-  if (!res.ok) throw new Error('refresh failed');
+  if (!res.ok) {
+    const err = new Error('refresh failed');
+    err.status = res.status;
+    throw err;
+  }
   saveSession(await res.json());
 }
 
 async function rest(path, options = {}) {
   if (!SYNC_ENABLED) throw new Error('Sync no configurado');
+  await ensureFreshSession();
   const res = await fetch(`${baseUrl()}/rest/v1/${path}`, {
     ...options,
     headers: headers(options.headers),
@@ -136,8 +172,14 @@ export async function pull() {
   if (!currentUser()) return false;
   setStatus({ state: 'syncing', message: 'Descargando…' });
   try {
-    const rows = await rest(`${TABLE}?select=id,collection,deleted,updated_at,created_at,data`);
-    const remote = (rows || []).map((row) => ({
+    const rows = [];
+    const PAGE = 1000;
+    for (let offset = 0; ; offset += PAGE) {
+      const page = await rest(`${TABLE}?select=id,collection,deleted,updated_at,created_at,data&order=id&limit=${PAGE}&offset=${offset}`);
+      rows.push(...(page || []));
+      if (!page || page.length < PAGE) break;
+    }
+    const remote = rows.map((row) => ({
       ...(row.data || {}),
       id: row.id,
       collection: row.collection,
@@ -198,15 +240,16 @@ export async function pushAll() {
     setStatus({ state: 'syncing', message: 'Subiendo…' });
     const items = allLocal().filter((i) => i.updated_at);
     const rows = items.map(rowFor);
-    if (rows.length) {
+    const versionAtStart = getVersion();
+    for (let i = 0; i < rows.length; i += 500) {
       await rest(`${TABLE}?on_conflict=id`, {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify(rows),
+        body: JSON.stringify(rows.slice(i, i + 500)),
       });
     }
     setStatus({ state: 'ok', message: 'Sincronizado', last: new Date() });
-    lastPushedVersion = getVersion();
+    lastPushedVersion = versionAtStart;
   } catch (e) {
     setStatus({ state: 'error', message: e.message });
   } finally {
@@ -214,18 +257,23 @@ export async function pushAll() {
   }
 }
 
-export async function syncNow() {
+export async function syncNow({ quiet = false } = {}) {
   if (!SYNC_ENABLED) {
     toast('Configura Supabase en js/config.js', 'error');
-    return;
+    return false;
   }
   if (!currentUser()) {
     toast('Inicia sesión para sincronizar', 'error');
-    return;
+    return false;
+  }
+  if (!navigator.onLine) {
+    toast('Sin conexión: se sincronizará al volver la red', 'info');
+    return false;
   }
   await pushAll();
-  await pull();
-  toast('Sincronización completada', 'success');
+  const ok = await pull();
+  if (!quiet) toast(ok && status.state !== 'error' ? 'Sincronización completada' : 'No se pudo sincronizar: ' + (status.message || ''), ok ? 'success' : 'error');
+  return ok;
 }
 
 export function initSync() {

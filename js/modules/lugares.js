@@ -1,25 +1,26 @@
-import { h, openForm, confirmDialog, toast, attachContextMenu } from '../ui.js';
+import { h, openForm, confirmDialog, toast, attachContextMenu, actionSheet } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting } from '../settings.js';
 import { CITY_COUNTRY, CITY_ORDER } from '../geo.js';
-import { section, row, list, empty, stars, placeActions } from './common.js';
+import { section, row, list, empty, stars, placeActions, chips, mapButton } from './common.js';
 import { mapUrl, openExternal } from '../platform.js';
 
 export const meta = { key: 'lugares', label: 'Lugares', icon: 'lugares' };
 
 const CATEGORIAS = ['Restaurante', 'Bar / Tapas', 'Atracción', 'Museo', 'Parque', 'Compras', 'Playa', 'Mirador', 'Otro'];
 const CAT_STYLE = {
-  Restaurante: ['estrella', 'orange'],
-  'Bar / Tapas': ['gastos', 'pink'],
-  Atracción: ['lugares', 'red'],
-  Museo: ['documentos', 'indigo'],
-  Parque: ['sol', 'green'],
-  Compras: ['gastos', 'purple'],
-  Playa: ['sol', 'teal'],
-  Mirador: ['ubicacion', 'tint'],
-  Otro: ['info', 'gray'],
+  Restaurante: ['cubiertos', 'sun'],
+  'Bar / Tapas': ['copa', 'rose'],
+  Atracción: ['estrella', 'coral'],
+  Museo: ['museo', 'plum'],
+  Parque: ['paseo', 'olive'],
+  Compras: ['bolsa', 'rose'],
+  Playa: ['ola', 'teal'],
+  Mirador: ['ubicacion', 'sea'],
+  Otro: ['lugares', 'gray'],
 };
 let filtro = '';
+let ciudadFiltro = 'Todas';
 
 function styleFor(cat) {
   const [iconName, iconColor] = CAT_STYLE[cat] || CAT_STYLE.Otro;
@@ -71,6 +72,7 @@ function edit(item) {
       await save('lugares', { ...data, maps_url });
       toast('Lugar guardado', 'success');
     },
+    onDelete: () => removeItem(item),
   });
 }
 
@@ -78,7 +80,20 @@ async function removeItem(l) {
   if (await confirmDialog('¿Eliminar «' + l.nombre + '»?', { title: 'Eliminar lugar' })) {
     await remove(l.id);
     toast('Eliminado', 'success');
+    return true;
   }
+  return false;
+}
+
+function actionsFor(l) {
+  return placeActions(l, {
+    extra: [
+      { icon: 'clip', label: 'Copiar enlace de Maps', onClick: async () => { try { await navigator.clipboard.writeText(l.maps_url || mapUrl(l)); toast('Enlace copiado', 'success'); } catch (_) { toast('No se pudo copiar', 'error'); } } },
+      l.url ? { icon: 'enlaces', label: 'Abrir web', onClick: () => openExternal(l.url) } : null,
+      { icon: 'lapiz', label: 'Editar', onClick: () => edit(l) },
+      { icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(l) },
+    ].filter(Boolean),
+  });
 }
 
 export function primaryAction() {
@@ -88,9 +103,10 @@ export function primaryAction() {
 export function render() {
   const all = storeList('lugares');
   const term = filtro.trim().toLowerCase();
-  const items = term
+  let items = term
     ? all.filter((l) => [l.nombre, l.ciudad, l.categoria, l.nota, l.direccion].join(' ').toLowerCase().includes(term))
     : all;
+  if (ciudadFiltro !== 'Todas') items = items.filter((l) => l.ciudad === ciudadFiltro);
 
   const fragment = h('div', {});
 
@@ -107,6 +123,7 @@ export function render() {
         const next = render();
         page.replaceChild(next, content);
         const input = next.querySelector('.search');
+        if (!input) return;
         if (input) {
           input.focus();
           input.setSelectionRange(input.value.length, input.value.length);
@@ -114,6 +131,27 @@ export function render() {
       },
     });
     fragment.append(h('div', { class: 'search-wrap' }, search));
+    const ciudades = new Map();
+    for (const l of all) if (l.ciudad) ciudades.set(l.ciudad, (ciudades.get(l.ciudad) || 0) + 1);
+    if (ciudadFiltro !== 'Todas' && !ciudades.has(ciudadFiltro)) ciudadFiltro = 'Todas';
+    if (ciudades.size > 1) {
+      const ordered = [...ciudades.keys()].sort((a, b) => {
+        const ia = CITY_ORDER.indexOf(a);
+        const ib = CITY_ORDER.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
+      });
+      fragment.append(
+        chips(
+          [{ value: 'Todas', label: 'Todas', count: all.length }, ...ordered.map((c) => ({ value: c, label: c, count: ciudades.get(c) }))],
+          ciudadFiltro,
+          (v) => {
+            ciudadFiltro = v;
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+          },
+          { className: 'chips--scroll' }
+        )
+      );
+    }
   }
 
   if (!items.length) {
@@ -165,23 +203,14 @@ export function render() {
           title: l.nombre,
           sub: [l.categoria, l.direccion].filter(Boolean).join(' · ') || null,
           note: l.nota || null,
-          accessory: h('span', { class: 'row__accessory' }, stars(l.rating)),
+          accessory: h('span', { class: 'row__accessory' }, stars(l.rating), mapButton(l)),
           wrap: true,
-          onClick: () => openExternal(mapUrl(l)),
+          onClick: () => actionSheet({ title: l.nombre, items: actionsFor(l) }),
         });
-        attachContextMenu(r, () =>
-          placeActions(l, {
-            extra: [
-              { label: 'Copiar enlace de Maps', onClick: async () => { try { await navigator.clipboard.writeText(l.maps_url || mapUrl(l)); toast('Enlace copiado', 'success'); } catch (_) { toast('No se pudo copiar', 'error'); } } },
-              l.url ? { label: 'Abrir enlace', onClick: () => window.open(l.url, '_blank') } : null,
-              { label: 'Editar', onClick: () => edit(l) },
-              { label: 'Eliminar', danger: true, onClick: () => removeItem(l) },
-            ].filter(Boolean),
-          })
-        );
+        attachContextMenu(r, () => actionsFor(l), { button: false });
         return r;
       });
-      return h('div', {}, h('div', { class: 'day-title' }, ciudad), list(...rows));
+      return h('div', {}, h('div', { class: 'day-title' }, ciudad + ' · ' + rows.length), list(...rows));
     });
 
     fragment.append(section(pais, h('div', { class: 'stack' }, ...cityBlocks)));

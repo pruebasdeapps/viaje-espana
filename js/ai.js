@@ -1,5 +1,5 @@
 import { CONFIG, SYNC_ENABLED } from './config.js';
-import { authToken } from './sync.js';
+import { ensureFreshSession } from './sync.js';
 
 let key = null;
 
@@ -15,8 +15,9 @@ async function loadKey() {
 }
 
 async function callAI(messages) {
+  let serverError = '';
   if (SYNC_ENABLED) {
-    const token = authToken();
+    const token = await ensureFreshSession();
     if (token) {
       try {
         const res = await fetch(CONFIG.supabaseUrl.replace(/\/$/, '') + '/functions/v1/ai', {
@@ -31,15 +32,21 @@ async function callAI(messages) {
         if (res.ok) {
           const data = await res.json();
           if (data && data.text) return data.text;
+          serverError = 'respuesta vacía';
+        } else {
+          const data = await res.json().catch(() => ({}));
+          serverError = data.error || 'HTTP ' + res.status;
         }
-      } catch (_) {
-        /* probar con la clave local */
+      } catch (e) {
+        serverError = navigator.onLine ? e.message || 'sin respuesta' : 'sin conexión';
       }
     }
   }
 
   const k = await loadKey();
-  if (!k) throw new Error('IA no configurada. Despliega la función "ai" en Supabase o añade la clave local.');
+  if (!k) {
+    throw new Error(serverError ? 'Papacito no está disponible (' + serverError + ').' : 'IA no configurada. Despliega la función "ai" en Supabase o añade la clave local.');
+  }
 
   const url = 'https://api.deepseek.com/chat/completions';
   let res;

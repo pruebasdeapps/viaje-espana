@@ -1,30 +1,33 @@
 import { h, openForm, confirmDialog, fmtDate, fmtMoney, toast, attachContextMenu, openDocViewer } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting } from '../settings.js';
-import { section, row, list, empty, badge } from './common.js';
+import { section, row, list, empty, badge, chips } from './common.js';
 import { mapUrl, openExternal } from '../platform.js';
 import { uploadFile, signedUrl, downloadFile, removeFile as removeStorageFile } from '../storage.js';
 import { putFile, getFile, deleteFile as deleteCachedFile } from '../db.js';
-import { currentPerson } from '../ui.js';
+import { currentPerson, actionSheet, icon } from '../ui.js';
+import { SYNC_ENABLED } from '../config.js';
+import { currentUser } from '../sync.js';
+import { isAdmin } from '../profiles.js';
 
 export const meta = { key: 'documentos', label: 'Reservas', icon: 'documentos' };
 
 const TIPOS = ['Entrada', 'Documento', 'Vuelo', 'Hotel', 'Tren', 'Seguro', 'Pasaporte', 'Alquiler auto', 'Otro'];
 const TYPE_STYLE = {
-  Entrada: ['documentos', 'orange'],
+  Entrada: ['documentos', 'coral'],
   Documento: ['clip', 'teal'],
-  Vuelo: ['navegar', 'tint'],
-  Hotel: ['lugares', 'purple'],
-  Tren: ['mapa', 'teal'],
-  Seguro: ['candado', 'green'],
+  Vuelo: ['avion', 'sea'],
+  Hotel: ['casa', 'plum'],
+  Tren: ['tren', 'teal'],
+  Seguro: ['candado', 'olive'],
   Pasaporte: ['persona', 'red'],
-  'Alquiler auto': ['navegar', 'indigo'],
+  'Alquiler auto': ['navegar', 'sun'],
   Otro: ['info', 'gray'],
 };
 const FILE_LABEL = { pdf: 'PDF', pkpass: 'Pass', imagen: 'Imagen', otro: 'Archivo' };
 
 let tipoFilter = '';
-let vistaMios = false;
+let vistaMios = null; // null = según el perfil (miembros ven primero lo suyo)
 const refresh = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 
 export function archivoLabel(tipo) {
@@ -73,12 +76,27 @@ function FIELDS() {
 export function create() {
   openForm({
     title: 'Nueva reserva',
+    values: { tipo: tipoFilter || '' },
     fields: FIELDS(),
     onSubmit: async (data) => {
-      await save('documentos', data);
+      const saved = await save('documentos', data);
       toast('Reserva guardada', 'success');
+      if (canUpload()) {
+        setTimeout(
+          () =>
+            actionSheet({
+              title: '¿Quieres adjuntar el archivo (PDF, foto o pase .pkpass)?',
+              items: [{ icon: 'clip', label: 'Adjuntar ahora', onClick: () => attachFile(saved) }],
+            }),
+          320
+        );
+      }
     },
   });
+}
+
+function canUpload() {
+  return SYNC_ENABLED && !!currentUser();
 }
 
 function edit(item) {
@@ -87,9 +105,10 @@ function edit(item) {
     values: item,
     fields: FIELDS(),
     onSubmit: async (data) => {
-      await save('documentos', data);
+      await save('documentos', { ...item, ...data });
       toast('Reserva guardada', 'success');
     },
+    onDelete: () => removeItem(item),
   });
 }
 
@@ -101,7 +120,9 @@ async function removeItem(d) {
     }
     await remove(d.id);
     toast('Eliminada', 'success');
+    return true;
   }
+  return false;
 }
 
 export async function openArchivo(d) {
@@ -136,6 +157,10 @@ function pickFile(accept, onFile) {
 }
 
 function attachFile(d) {
+  if (!canUpload()) {
+    toast('Inicia sesión para subir archivos', 'error');
+    return;
+  }
   pickFile('.pdf,.pkpass,image/*', async (file) => {
     toast('Subiendo archivo…');
     try {
@@ -170,6 +195,10 @@ function boardingPass(d) {
 }
 
 export function bulkUpload() {
+  if (!canUpload()) {
+    toast('Inicia sesión para subir archivos', 'error');
+    return;
+  }
   const input = h('input', { type: 'file', multiple: true, accept: '.pdf,.pkpass,image/*', style: { display: 'none' } });
   document.body.append(input);
   input.addEventListener('change', async () => {
@@ -221,31 +250,44 @@ export function openEntradas() {
 export function render() {
   const all = storeList('documentos');
   const person = currentPerson();
+  if (vistaMios === null) vistaMios = !!person && !isAdmin() && all.some((d) => d.asignado === person);
   const fragment = h('div', {});
 
-  const seg = h('div', { class: 'segmented' });
-  if (tipoFilter === '') {
-    if (person) {
-      seg.append(
-        h('button', { class: vistaMios ? 'active' : '', onClick: () => { vistaMios = true; refresh(); } }, 'Míos'),
-        h('button', { class: !vistaMios ? 'active' : '', onClick: () => { vistaMios = false; refresh(); } }, 'Todos')
-      );
-    } else {
-      seg.append(h('button', { class: 'active' }, 'Todos'));
-    }
+  const seg = h('div', { class: 'segmented segmented--inline' });
+  if (person) {
+    seg.append(
+      h('button', { class: vistaMios ? 'active' : '', type: 'button', onClick: () => { vistaMios = true; refresh(); } }, 'Míos'),
+      h('button', { class: !vistaMios ? 'active' : '', type: 'button', onClick: () => { vistaMios = false; refresh(); } }, 'Todos')
+    );
   } else {
-    seg.append(h('button', { class: 'active', onClick: () => { tipoFilter = ''; refresh(); } }, 'Entradas ✕'));
+    seg.append(h('button', { class: 'active', type: 'button' }, 'Todos'));
   }
-  fragment.append(seg);
-
   fragment.append(
-    section(
-      null,
-      list(
-        row({ iconName: 'clip', iconColor: 'tint', title: 'Subir varios (admin)', sub: 'Asigna cada archivo a una persona por su nombre', chevron: true, onClick: bulkUpload })
-      )
+    h(
+      'div',
+      { class: 'toolbar' },
+      seg,
+      isAdmin() ? h('button', { class: 'btn btn--small', type: 'button', title: 'Asigna cada archivo a una persona según su nombre', onClick: bulkUpload }, icon('clip', { size: 16, strokeWidth: 2 }), 'Subir varios') : null
     )
   );
+  const tipoCounts = new Map();
+  for (const d of all) tipoCounts.set(d.tipo || 'Otro', (tipoCounts.get(d.tipo || 'Otro') || 0) + 1);
+  if (tipoFilter && !tipoCounts.has(tipoFilter)) {
+    if (tipoFilter !== 'Entrada') tipoFilter = '';
+  }
+  if (tipoCounts.size > 1 || tipoFilter) {
+    fragment.append(
+      chips(
+        [{ value: '', label: 'Todo', count: all.length }, ...TIPOS.filter((t) => tipoCounts.has(t) || t === tipoFilter).map((t) => ({ value: t, label: t, count: tipoCounts.get(t) || 0 }))],
+        tipoFilter,
+        (v) => {
+          tipoFilter = v;
+          refresh();
+        },
+        { className: 'chips--scroll' }
+      )
+    );
+  }
 
   if (!all.length) {
     fragment.append(empty('documentos', 'Guarda aquí vuelos, hoteles y entradas.', 'Añadir reserva', create));
@@ -253,7 +295,7 @@ export function render() {
   }
 
   let items = all;
-  if (tipoFilter === 'Entrada') items = items.filter((d) => d.tipo === 'Entrada');
+  if (tipoFilter) items = items.filter((d) => (d.tipo || 'Otro') === tipoFilter);
   if (vistaMios && person) items = items.filter((d) => d.asignado === person);
 
   if (!items.length) {
@@ -273,7 +315,7 @@ export function render() {
     const rows = groups.get(tipo).map((d) => {
       const st = styleFor(d.tipo);
       const accessories = [];
-      if (d.archivo) accessories.push(badge(archivoLabel(d.archivo_tipo), 'tint'));
+      if (d.archivo) accessories.push(badge(archivoLabel(d.archivo_tipo), 'sea'));
       if (d.asignado) accessories.push(badge(d.asignado, 'soft'));
       const r = row({
         iconName: st.iconName,
@@ -288,14 +330,14 @@ export function render() {
       });
       attachContextMenu(r, () => {
         const items2 = [];
-        if (d.archivo) items2.push({ label: 'Abrir archivo (' + archivoLabel(d.archivo_tipo) + ')', onClick: () => openArchivo(d) });
-        if (d.tipo === 'Vuelo') items2.push({ label: 'Boarding pass', onClick: () => boardingPass(d) });
-        items2.push({ label: d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', onClick: () => attachFile(d) });
-        if (d.archivo) items2.push({ label: 'Quitar archivo', danger: true, onClick: () => removeArchivo(d) });
-        if (d.url) items2.push({ label: 'Abrir enlace', onClick: () => window.open(d.url, '_blank') });
-        if (d.ubicacion) items2.push({ label: 'Ver en Google Maps', onClick: () => openExternal(mapUrl({ nombre: d.ubicacion, direccion: d.ubicacion })) });
-        items2.push({ label: 'Editar', onClick: () => edit(d) });
-        items2.push({ label: 'Eliminar', danger: true, onClick: () => removeItem(d) });
+        if (d.archivo) items2.push({ icon: 'documentos', label: 'Abrir archivo (' + archivoLabel(d.archivo_tipo) + ')', onClick: () => openArchivo(d) });
+        if (d.tipo === 'Vuelo') items2.push({ icon: 'avion', label: 'Boarding pass', onClick: () => boardingPass(d) });
+        items2.push({ icon: 'clip', label: d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', onClick: () => attachFile(d) });
+        if (d.archivo) items2.push({ icon: 'tache', label: 'Quitar archivo', danger: true, onClick: () => removeArchivo(d) });
+        if (d.url) items2.push({ icon: 'enlaces', label: 'Abrir enlace', onClick: () => openExternal(d.url) });
+        if (d.ubicacion) items2.push({ icon: 'mapa', label: 'Ver en el mapa', onClick: () => openExternal(mapUrl({ nombre: d.ubicacion, direccion: d.ubicacion })) });
+        items2.push({ icon: 'lapiz', label: 'Editar', onClick: () => edit(d) });
+        items2.push({ icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(d) });
         return items2;
       });
       return r;
