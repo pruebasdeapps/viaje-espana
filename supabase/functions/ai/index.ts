@@ -7,11 +7,15 @@
 //
 // La función exige un JWT válido (por defecto), así que solo la usan usuarios logueados.
 
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+
 const DEEPSEEK_KEY = Deno.env.get('DEEPSEEK_API_KEY') ?? '';
+const URL = Deno.env.get('SUPABASE_URL') ?? '';
+const ANON = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-device-token',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
@@ -27,6 +31,13 @@ Deno.serve(async (req) => {
 
   try {
     if (!DEEPSEEK_KEY) return json({ error: 'Falta el secreto DEEPSEEK_API_KEY' }, 500);
+
+    // Solo miembros del viaje desde un dispositivo autorizado
+    const userClient = createClient(URL, ANON, {
+      global: { headers: { Authorization: req.headers.get('Authorization') ?? '', 'x-device-token': req.headers.get('x-device-token') ?? '' } },
+    });
+    const { data: miembro } = await userClient.rpc('es_miembro');
+    if (miembro !== true) return json({ error: 'Sin acceso al viaje' }, 403);
 
     const body = await req.json();
     const messages = body?.messages;

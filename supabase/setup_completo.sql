@@ -1,7 +1,7 @@
 -- =====================================================================
 -- CONFIGURACIÓN COMPLETA (un solo paso): pega TODO este archivo en
--- Supabase → SQL Editor → New query → Run. Es idempotente (se puede repetir).
--- Generado a partir de schema.sql + migrations/. Si cambias algo, cambia también las migraciones.
+-- Supabase → SQL Editor → New query → Run.
+-- Generado a partir de schema.sql + migrations/.
 -- =====================================================================
 
 -- Esquema Supabase para "Viaje a España"
@@ -184,6 +184,10 @@ create policy "entradas_update" on storage.objects
 drop policy if exists "entradas_delete" on storage.objects;
 create policy "entradas_delete" on storage.objects
   for delete to authenticated using (bucket_id = 'entradas' and public.es_miembro());
+
+-- Permisos de la API (el proyecto no concede acceso automático a tablas nuevas)
+grant select on table public.profiles to authenticated;
+grant select, insert, update, delete on table public.profiles to service_role;
 -- =====================================================================
 -- Código de acceso personal + dispositivos autorizados
 -- Requiere 20261216000000_perfiles_familia.sql. Idempotente.
@@ -329,3 +333,11 @@ create policy "entradas_delete" on storage.objects
   for delete to authenticated using (bucket_id = 'entradas' and public.es_miembro_archivos());
 
 -- trip_items ya usa es_miembro() (ahora incluye el dispositivo).
+
+grant select on table public.devices to authenticated;
+grant select, insert, update, delete on table public.devices, public.access_codes, public.access_attempts to service_role;
+grant usage, select on sequence public.access_attempts_id_seq to service_role;
+revoke all on table public.access_codes, public.access_attempts from anon, authenticated;
+
+-- Nota: tras crear el administrador (en la app o con un INSERT en profiles), ejecuta también:
+--   supabase/migrations/20261216020000_endurecer_funciones.sql

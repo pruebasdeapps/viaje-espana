@@ -119,3 +119,7 @@ create policy "entradas_update" on storage.objects
 drop policy if exists "entradas_delete" on storage.objects;
 create policy "entradas_delete" on storage.objects
   for delete to authenticated using (bucket_id = 'entradas' and public.es_miembro());
+
+-- Permisos de la API (el proyecto no concede acceso automático a tablas nuevas)
+grant select on table public.profiles to authenticated;
+grant select, insert, update, delete on table public.profiles to service_role;
