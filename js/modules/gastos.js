@@ -329,8 +329,7 @@ function expenseForm(item = {}) {
         h(
           'div',
           { class: 'receipt__btns' },
-          h('button', { class: 'btn btn--small', type: 'button', onClick: () => addPhoto(true) }, icon('camara', { size: 17, strokeWidth: 2 }), 'Hacer foto'),
-          h('button', { class: 'btn btn--small', type: 'button', onClick: () => addPhoto(false) }, icon('importar', { size: 17, strokeWidth: 2 }), 'Elegir de la galería')
+          h('button', { class: 'btn btn--small', type: 'button', onClick: () => addPhoto(false) }, icon('importar', { size: 17, strokeWidth: 2 }), 'Subir foto de la galería')
         )
       );
       return;
