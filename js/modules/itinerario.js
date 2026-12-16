@@ -344,28 +344,8 @@ function renderInner() {
   if (!showPast) filtered = filtered.filter((it) => !isPast(it.fecha));
 
   const fragment = h('div', {});
-  fragment.append(
-    h(
-      'div',
-      { class: 'progress card' },
-      h('div', { class: 'progress__top' }, h('strong', {}, 'Progreso del viaje'), h('span', { class: 'progress__pct' }, pct + '%')),
-      h('div', { class: 'progress__bar' }, h('span', { style: { width: pct + '%' } })),
-      h('span', { class: 'progress__label' }, `${doneTotal} de ${items.length} actividades completadas`)
-    )
-  );
   const strip = dayStrip(showPast ? items : items.filter((it) => !isPast(it.fecha)));
   if (strip) fragment.append(strip);
-  fragment.append(
-    chips(
-      [{ value: 'Todos', label: 'Todos', count: items.length }, ...allPaises.map((p) => ({ value: p, label: p, count: counts.get(p) }))],
-      paisFilter,
-      (v) => {
-        paisFilter = v;
-        refresh();
-      },
-      { className: 'chips--scroll' }
-    )
-  );
   if (pastCount) {
     fragment.append(
       h(

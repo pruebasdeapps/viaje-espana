@@ -225,10 +225,11 @@ function setupCard(hoyTieneViaje) {
   ];
   const n = steps.filter((x) => x.done).length;
   if (n === steps.length) return null;
+  const nextStep = steps.find((x) => !x.done);
   return h(
-    'div',
-    { class: 'setup' },
-    h('div', { class: 'setup__head' }, h('small', {}, n + ' de ' + steps.length + ' pasos'), h('b', {}, 'Prepara el viaje'), h('div', { class: 'setup__bar' }, ...steps.map((x) => h('i', { class: x.done ? 'on' : '' })))),
+    'details',
+    { class: 'setup', open: n === 0 },
+    h('summary', { class: 'setup__head' }, h('small', {}, n + ' de ' + steps.length + ' pasos · toca para ver'), h('b', {}, n === 0 ? 'Prepara el viaje' : 'Siguiente: ' + nextStep.t), h('div', { class: 'setup__bar' }, ...steps.map((x) => h('i', { class: x.done ? 'on' : '' })))),
     h(
       'div',
       { class: 'list' },

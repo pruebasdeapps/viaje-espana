@@ -269,3 +269,10 @@ body {
 .add-item__ic.qa__ic--rose { background: #fde7f1; color: #be185d; }
 .add-item__ic.qa__ic--olive { background: #dff6e8; color: #0b7a4b; }
 .xform__details > summary { background: var(--glass-strong); border-radius: 14px; padding: 0 14px; box-shadow: var(--glass-edge); margin-bottom: 8px; }
+
+/* Simplificación */
+.setup > summary { list-style: none; cursor: pointer; }
+.setup > summary::-webkit-details-marker { display: none; }
+.more-settings > summary { cursor: pointer; list-style: none; min-height: 52px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--accent); background: var(--glass-strong); border-radius: 16px; box-shadow: var(--glass-edge), var(--glass-drop); margin: 8px 0 14px; }
+.more-settings > summary::-webkit-details-marker { display: none; }
+.more-settings[open] > summary { margin-bottom: 4px; }

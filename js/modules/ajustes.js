@@ -887,5 +887,13 @@ export function render() {
     )
   );
 
+  // Simplificación: lo de uso ocasional queda plegado en «Más ajustes».
+  const kids = [...fragment.children];
+  const at = kids.findIndex((el) => /^ruta/i.test((el.textContent || '').trim()));
+  if (at > 0) {
+    const more = h('details', { class: 'more-settings' }, h('summary', {}, 'Más ajustes'));
+    kids.slice(at).forEach((el) => more.append(el));
+    fragment.append(more);
+  }
   return fragment;
 }
