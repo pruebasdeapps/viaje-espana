@@ -104,3 +104,10 @@ small, .small, .muted.small { font-size: max(13px, 0.8125rem); }
 .xform__details[open] > summary::after { content: '▴'; }
 .xform__hint { margin: 0 0 10px; color: var(--ink-2); font-size: 13px; }
 .receipt--hl { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 14px; }
+
+.cam { position: fixed; inset: 0; z-index: 9999; background: #000; display: flex; flex-direction: column; }
+.cam video { flex: 1; min-height: 0; width: 100%; object-fit: cover; }
+.cam__bar { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px calc(18px + env(safe-area-inset-bottom)); background: #000; }
+.cam__cancel { background: none; border: 0; color: #fff; font: inherit; font-size: 17px; min-width: 84px; min-height: 48px; }
+.cam__sp { min-width: 84px; }
+.cam__shoot { width: 72px; height: 72px; border-radius: 50%; border: 5px solid #fff; background: #fff; box-shadow: inset 0 0 0 4px #000; }
