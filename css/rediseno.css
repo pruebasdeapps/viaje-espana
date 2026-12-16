@@ -316,3 +316,9 @@ body {
 @keyframes tabBlink { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(1.12); } }
 .tab--blink .tab__ic { animation: tabBlink 1.4s ease-in-out infinite; color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .trip-card--blink, .tab--blink .tab__ic { animation: none; } .trip-card--blink { background: var(--accent-soft); } }
+
+.cfg-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 14px; margin: 0 0 10px; border-radius: 14px; text-decoration: none; color: var(--accent); font-weight: 700; font-size: 15px; background: var(--glass-strong); box-shadow: var(--glass-edge), var(--glass-drop); }
+.cfg-btn span { flex: 1; }
+@keyframes cfgBlink { 0%, 100% { box-shadow: var(--glass-edge), 0 0 0 0 rgba(47, 91, 255, 0.5); } 50% { box-shadow: var(--glass-edge), 0 0 0 7px rgba(47, 91, 255, 0); background: var(--accent-soft); } }
+.cfg-btn--blink { animation: cfgBlink 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .cfg-btn--blink { animation: none; background: var(--accent-soft); } }

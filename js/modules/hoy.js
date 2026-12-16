@@ -215,28 +215,15 @@ function nowTiles() {
   );
 }
 
-// ---- Primeros pasos (la app arranca vacía)
-function setupCard(hoyTieneViaje) {
-  const steps = [
-    { done: Boolean(getSetting('tripStart') && getSetting('tripEnd')), t: 'Crear el viaje', s: 'En Más: nombre y fechas', go: '#/mas' },
-    { done: Boolean(seguroActual()), t: 'Datos del seguro', s: 'Póliza y teléfono de asistencia', go: '#/seguro' },
-    { done: storeList('documentos').length > 0, t: 'Primera reserva', s: 'Un billete, hotel o entrada', go: '#/documentos' },
-    { done: Boolean(myBudget()), t: 'Tu presupuesto', s: 'Total y por día', go: '#/gastos' },
-  ];
-  const n = steps.filter((x) => x.done).length;
-  if (n === steps.length) return null;
-  const nextStep = steps.find((x) => !x.done);
+// ---- Botón pequeño hacia la configuración básica del viaje (parpadea hasta que está configurado)
+function configButton() {
+  if (getSetting('tripStart')) return null;
   return h(
-    'details',
-    { class: 'setup', open: n === 0 },
-    h('summary', { class: 'setup__head' }, h('small', {}, n + ' de ' + steps.length + ' pasos · toca para ver'), h('b', {}, n === 0 ? 'Prepara el viaje' : 'Siguiente: ' + nextStep.t), h('div', { class: 'setup__bar' }, ...steps.map((x) => h('i', { class: x.done ? 'on' : '' })))),
-    h(
-      'div',
-      { class: 'list' },
-      ...steps.map((x, i) =>
-        row({ leading: h('span', { class: 'setup__n' + (x.done ? ' setup__n--done' : '') }, x.done ? icon('check', { size: 15, strokeWidth: 3 }) : String(i + 1)), title: x.t, sub: x.s, chevron: true, onClick: () => (location.hash = x.go) })
-      )
-    )
+    'a',
+    { class: 'cfg-btn cfg-btn--blink', href: '#/ajustes' },
+    icon('ajustes', { size: 18, strokeWidth: 2 }),
+    h('span', {}, 'Configura tu viaje'),
+    icon('chevron', { size: 16, strokeWidth: 2.4 })
   );
 }
 
@@ -255,7 +242,7 @@ export function render() {
   const itinerario = storeList('itinerario');
   const fechas = itinerario.map((i) => i.fecha).filter(Boolean).sort();
   const tripStart = getSetting('tripStart') || fechas[0] || null;
-  const tripEnd = getSetting('tripEnd') || (fechas.length ? fechas[fechas.length - 1] : tripStart);
+  const tripEnd = (fechas.length ? fechas[fechas.length - 1] : tripStart);
   const phase = !tripStart ? 'empty' : hoy < tripStart ? 'before' : tripEnd && hoy > tripEnd ? 'after' : 'during';
 
   const deHoy = itinerario.filter((i) => i.fecha === hoy).sort((a, b) => timeToMinutes(a.hora) - timeToMinutes(b.hora));
@@ -269,8 +256,8 @@ export function render() {
   fragment.append(askBar());
   fragment.append(weatherCard(ciudad, hoy));
   if (phase !== 'empty') fragment.append(heroCard({ phase, tripStart, tripEnd, hoy }));
-  const setup = setupCard();
-  if (setup) fragment.append(setup);
+  const cfg = configButton();
+  if (cfg) fragment.append(cfg);
   fragment.append(nowTiles());
 
   if (phase === 'during' && deHoy.length) fragment.append(agendaSection(deHoy, siguiente, nowMin));
