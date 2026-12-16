@@ -143,3 +143,8 @@ create policy "entradas_delete" on storage.objects
   for delete to authenticated using (bucket_id = 'entradas' and public.es_miembro_archivos());
 
 -- trip_items ya usa es_miembro() (ahora incluye el dispositivo).
+
+grant select on table public.devices to authenticated;
+grant select, insert, update, delete on table public.devices, public.access_codes, public.access_attempts to service_role;
+grant usage, select on sequence public.access_attempts_id_seq to service_role;
+revoke all on table public.access_codes, public.access_attempts from anon, authenticated;
