@@ -1,5 +1,6 @@
 // Ruta del día: lista de paradas con botones que abren directamente Google Maps
 // (sin mapa incrustado ni widgets).
+import { get as getSetting } from '../settings.js';
 import { h, icon, fmtDate, fmtDateLong, todayISO } from '../ui.js';
 import { list as storeList } from '../store.js';
 import { openExternal, directionsUrl, routeUrl } from '../platform.js';
@@ -40,7 +41,7 @@ export function render() {
 
   frag.append(
     chips(
-      fechas.map((f, i) => ({ value: f, label: 'Día ' + (i + 1) })),
+      fechas.map((f, i) => ({ value: f, label: 'Día ' + (i + 1) })).filter((c) => getSetting('showPastDays') || c.value >= hoy || c.value === dia),
       dia,
       (v) => {
         dia = v;

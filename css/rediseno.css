@@ -294,3 +294,5 @@ body {
 .hero-card__btn { margin-top: 10px; min-height: 44px; }
 .askbar { margin-bottom: 10px; min-height: 44px; }
 .setup { margin-bottom: 10px; }
+
+.past-toggle { display: inline-flex; margin: 0 0 12px; }

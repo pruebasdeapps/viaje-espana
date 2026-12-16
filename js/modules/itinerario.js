@@ -351,20 +351,20 @@ function renderInner() {
       h(
         'button',
         {
-          class: 'link-btn past-toggle',
+          class: 'btn btn--small past-toggle',
           type: 'button',
           onClick: () => {
             setSetting('showPastDays', !showPast);
             refresh();
           },
         },
-        showPast ? 'Ocultar días pasados' : 'Ver ' + pastCount + (pastCount === 1 ? ' actividad pasada' : ' actividades pasadas')
+        icon('calendario', { size: 16, strokeWidth: 2 }), showPast ? 'Ocultar días anteriores' : 'Ver días anteriores (' + pastCount + ')'
       )
     );
   }
 
   if (!filtered.length) {
-    fragment.append(h('div', { class: 'empty' }, h('p', {}, 'No hay días por mostrar. Toca «Ver actividades pasadas» para ver el histórico.')));
+    fragment.append(h('div', { class: 'empty' }, h('p', {}, 'No hay días por mostrar. Toca «Ver días anteriores» para ver los que ya pasaron.')));
     return fragment;
   }
   fragment.append(renderPaises(filtered));

@@ -1,4 +1,4 @@
-const CACHE = 'viaje-v32';
+const CACHE = 'viaje-v33';
 
 const APP_SHELL = [
   './',
