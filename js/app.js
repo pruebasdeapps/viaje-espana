@@ -4,7 +4,7 @@ import { get as getSetting, subscribe as onSetting } from './settings.js';
 import { initSync, onStatus, currentUser, syncNow, login, signup, logout } from './sync.js';
 import { loadMyProfile, myProfile, fetchLoginList, cachedLoginList, claimAdmin, clearProfile, verifyAccessCode } from './profiles.js';
 import { persistStorage } from './db.js';
-import { h, clear, toast, icon, ensurePerson, onViewCleanup, runViewCleanup, avatar } from './ui.js';
+import { h, clear, toast, icon, ensurePerson, onViewCleanup, runViewCleanup, avatar, overlayOpen, closeTopOverlay } from './ui.js';
 import { openSearch } from './modules/buscar.js';
 
 import * as hoy from './modules/hoy.js';
@@ -464,6 +464,51 @@ function registerServiceWorker() {
   });
 }
 
+// Gestos de móvil: deslizar desde el borde izquierdo para volver; deslizar a los lados para cambiar entre Itinerario, Mapa y Lugares.
+function setupSwipeNav() {
+  const PLAN = ['itinerario', 'mapa', 'lugares'];
+  let x0 = 0;
+  let y0 = 0;
+  let edge = false;
+  let ok = false;
+  const route = () => (location.hash || '#/hoy').replace(/^#\//, '').split(/[/?]/)[0];
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1) return (ok = false);
+      x0 = e.touches[0].clientX;
+      y0 = e.touches[0].clientY;
+      edge = x0 < 24;
+      const t = e.target;
+      ok = !(t.closest && t.closest('input, textarea, select, .chips--scroll, .daystrip, .tour, .cam, .docview, .sheet-overlay'));
+      if (edge) ok = true;
+    },
+    { passive: true }
+  );
+  document.addEventListener(
+    'touchend',
+    (e) => {
+      if (!ok || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      const dy = e.changedTouches[0].clientY - y0;
+      if (Math.abs(dy) > 60 || Math.abs(dx) < 70) return;
+      const key = route();
+      if (edge && dx > 70) {
+        if (overlayOpen()) return closeTopOverlay();
+        if (SECONDARY.includes(key) && history.length > 1) history.back();
+        else if (PLAN.includes(key) && key !== 'itinerario') location.hash = '#/itinerario';
+        return;
+      }
+      if (overlayOpen()) return;
+      const i = PLAN.indexOf(key);
+      if (i === -1) return;
+      const next = dx < 0 ? PLAN[i + 1] : PLAN[i - 1];
+      if (next) location.hash = '#/' + next;
+    },
+    { passive: true }
+  );
+}
+
 function setupPullToRefresh() {
   let startY = 0;
   let pullDy = 0;
@@ -582,6 +627,7 @@ async function boot() {
   window.addEventListener('offline', () => toast('Sin conexión: la app sigue funcionando offline', 'info'));
 
   setupPullToRefresh();
+  setupSwipeNav();
   setupGlobalErrors();
   registerServiceWorker();
 }

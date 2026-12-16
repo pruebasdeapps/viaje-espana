@@ -194,6 +194,10 @@ export function exitOverlay(el) {
   }
 }
 
+export function overlayOpen() {
+  return overlayStack.length > 0;
+}
+
 export function closeTopOverlay() {
   const el = overlayStack[overlayStack.length - 1];
   if (el) exitOverlay(el);
@@ -217,6 +221,62 @@ export function closeSheet() {
   closeTopOverlay();
 }
 
+
+// Gesto de móvil: arrastrar la hoja hacia abajo para cerrarla (desde el asa, la cabecera o el contenido arriba del todo).
+function attachSwipeDown(sheet, overlay) {
+  let startY = 0;
+  let dy = 0;
+  let dragging = false;
+  let armed = false;
+  let t0 = 0;
+  const body = sheet.querySelector('.sheet__body') || sheet;
+  const onStart = (e) => {
+    if (e.touches.length !== 1) return;
+    const inHandle = e.target.closest && e.target.closest('.sheet__grabber, .sheet__nav, .action-sheet__title');
+    const scrollable = e.target.closest && e.target.closest('.sheet__body, .action-sheet__group');
+    const atTop = !scrollable || (scrollable.scrollTop || 0) <= 0;
+    armed = Boolean(inHandle || atTop);
+    if (e.target.closest && e.target.closest('input, textarea, select')) armed = Boolean(inHandle);
+    startY = e.touches[0].clientY;
+    dy = 0;
+    dragging = false;
+    t0 = Date.now();
+  };
+  const onMove = (e) => {
+    if (!armed) return;
+    dy = e.touches[0].clientY - startY;
+    if (!dragging) {
+      if (dy > 8) {
+        dragging = true;
+        sheet.style.transition = 'none';
+      } else if (dy < -8) {
+        armed = false;
+        return;
+      }
+    }
+    if (dragging) {
+      e.preventDefault();
+      sheet.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
+    }
+  };
+  const onEnd = () => {
+    if (!dragging) return;
+    dragging = false;
+    const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
+    sheet.style.transition = 'transform 0.2s ease';
+    if (dy > 110 || (fast && dy > 40)) {
+      sheet.style.transform = 'translateY(100%)';
+      setTimeout(() => exitOverlay(overlay), 120);
+    } else {
+      sheet.style.transform = '';
+    }
+  };
+  sheet.addEventListener('touchstart', onStart, { passive: true });
+  sheet.addEventListener('touchmove', onMove, { passive: false });
+  sheet.addEventListener('touchend', onEnd);
+  sheet.addEventListener('touchcancel', onEnd);
+}
+
 function mountOverlay(overlay, { dismissible = true, onClose } = {}) {
   if (dismissible) {
     overlay.addEventListener('click', (e) => {
@@ -227,6 +287,10 @@ function mountOverlay(overlay, { dismissible = true, onClose } = {}) {
   document.body.append(overlay);
   lockScroll();
   enterOverlay(overlay);
+  if (dismissible) {
+    const sh = overlay.querySelector('.sheet, .action-sheet');
+    if (sh) attachSwipeDown(sh, overlay);
+  }
   return overlay;
 }
 
