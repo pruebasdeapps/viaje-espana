@@ -427,15 +427,21 @@ function expenseForm(item = {}) {
     rateRow,
     titleInput,
     payerBox,
-    catBox,
     splitBox,
-    receiptBox,
     h(
-      'div',
-      { class: 'list xform__more' },
-      h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Fecha'), dateInput),
-      h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Método'), metodoSel),
-      h('label', { class: 'field field--stack' }, notaInput)
+      'details',
+      { class: 'xform__details', open: isEdit },
+      h('summary', {}, 'Más opciones'),
+      h('p', { class: 'xform__hint' }, 'Categoría, recibo, fecha, método y nota'),
+      catBox,
+      receiptBox,
+      h(
+        'div',
+        { class: 'list xform__more' },
+        h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Fecha'), dateInput),
+        h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Método'), metodoSel),
+        h('label', { class: 'field field--stack' }, notaInput)
+      )
     ),
     isEdit
       ? h(
