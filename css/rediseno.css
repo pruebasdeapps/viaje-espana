@@ -296,3 +296,8 @@ body {
 .setup { margin-bottom: 10px; }
 
 .past-toggle { display: inline-flex; margin: 0 0 12px; }
+
+.tc-summary__bal.is-open svg { transform: rotate(90deg); }
+.bal-panel { margin: 8px 0 4px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.bal-panel[hidden] { display: none; }
+.bal-panel .list { width: 100%; }

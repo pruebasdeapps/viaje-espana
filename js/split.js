@@ -1,4 +1,4 @@
-// Lógica de reparto de gastos (estilo Tricount). Sin dependencias del navegador
+// Lógica de reparto de gastos (reparto entre personas). Sin dependencias del navegador
 // para poder probarla con Node: `node tests/split.test.mjs`.
 //
 // Un movimiento (colección "gastos") puede ser:
