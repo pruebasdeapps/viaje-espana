@@ -8,6 +8,7 @@ import { create as addRecordatorio } from './recordatorios.js';
 import { create as addNota } from './notas.js';
 import { create as addEquipaje } from './checklist.js';
 import { openCalc } from './calculadora.js';
+import { importarArchivos } from './compartido.js';
 
 const ITEMS = [
   { ic: 'euro', lb: 'Gasto', color: 'sea', fn: () => addGasto() },
@@ -17,6 +18,7 @@ const ITEMS = [
   { ic: 'reloj', lb: 'Recordatorio', color: 'rose', fn: () => addRecordatorio() },
   { ic: 'notas', lb: 'Nota privada', color: 'teal', fn: () => addNota() },
   { ic: 'maleta', lb: 'Equipaje', color: 'olive', fn: () => addEquipaje() },
+  { ic: 'importar', lb: 'Importar archivo', color: 'sea', fn: () => importarArchivos() },
 ];
 
 export function openAdd() {

@@ -1,4 +1,5 @@
-const CACHE = 'viaje-v45';
+const CACHE = 'viaje-v49';
+const SHARE = 'viaje-share';
 
 const APP_SHELL = [
   './',
@@ -29,6 +30,11 @@ const APP_SHELL = [
   './js/modules/informe.js',
   './vendor/jspdf.min.mjs',
   './js/docviewer.js',
+  './js/cartera.js',
+  './js/modules/cartera.js',
+  './js/modules/compartido.js',
+  './js/frases.js',
+  './js/modules/frases.js',
   './vendor/fflate.min.mjs',
   './vendor/bwip.min.mjs',
   './vendor/pdfjs/pdf.min.mjs',
@@ -75,13 +81,38 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SHARE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
+// "Compartir hacia la app": el sistema envía los archivos por POST. Se guardan en el móvil
+// y se abre la pantalla que pregunta qué son.
+async function handleShare(request) {
+  try {
+    const form = await request.formData();
+    const files = form.getAll('archivos').filter((f) => f && typeof f === 'object' && 'size' in f);
+    const cache = await caches.open(SHARE);
+    let n = 0;
+    for (const f of files) {
+      await cache.put(
+        new Request(self.registration.scope + '__shared/' + Date.now() + '-' + n++),
+        new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'x-name': encodeURIComponent(f.name || 'archivo') } })
+      );
+    }
+  } catch (e) {
+    /* si falla, igualmente se abre la app */
+  }
+  return Response.redirect(self.registration.scope + 'index.html#/compartido', 303);
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  if (request.method === 'POST') {
+    const u = new URL(request.url);
+    if (u.origin === self.location.origin && u.pathname.endsWith('/share-target')) event.respondWith(handleShare(request));
+    return;
+  }
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);

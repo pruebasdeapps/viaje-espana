@@ -21,6 +21,9 @@ import * as ajustes from './modules/ajustes.js';
 import * as recordatorios from './modules/recordatorios.js';
 import * as mapa from './modules/mapa.js';
 import * as seguro from './modules/seguro.js';
+import * as cartera from './modules/cartera.js';
+import * as frases from './modules/frases.js';
+import * as compartido from './modules/compartido.js';
 import { openAdd } from './modules/anadir.js';
 import { connPill } from './modules/conexion.js';
 import { startReminderLoop } from './modules/recordatorios.js';
@@ -30,7 +33,7 @@ import { open as openAsistente } from './modules/asistente.js';
 import { autoSaveMine } from './modules/documentos.js';
 import { refreshFx, onFx } from './fx.js';
 
-const MODULES = { hoy, itinerario, lugares, gastos, hospedajes, mas, documentos, checklist, notas, enlaces, ajustes, recordatorios, mapa, seguro };
+const MODULES = { hoy, itinerario, lugares, gastos, hospedajes, mas, documentos, checklist, notas, enlaces, ajustes, recordatorios, mapa, seguro, cartera, frases, compartido };
 
 const TABS = [
   { key: 'hoy', label: 'Inicio', icon: 'inicio' },

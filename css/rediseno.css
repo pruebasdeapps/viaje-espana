@@ -356,3 +356,37 @@ body {
 /* Foco visible para teclado */
 :focus-visible { outline: 3px solid rgba(47, 91, 255, 0.55); outline-offset: 2px; }
 .row__main[role="button"]:focus-visible { outline-offset: -2px; border-radius: 12px; }
+
+/* ===== Cartera a pantalla completa (fondo siempre blanco para que el QR se lea) ===== */
+.cartera { position: fixed; inset: 0; z-index: 97; background: #fff; color: #101828; display: flex; flex-direction: column; }
+.cartera__head { display: flex; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top) + 8px) 14px 8px; background: #fff; border-bottom: 1px solid #e6e8ee; }
+.cartera__close { width: 44px; height: 44px; border-radius: 50%; border: 0; background: #eef0f5; color: #101828; display: grid; place-items: center; flex: none; }
+.cartera__who { min-width: 0; flex: 1; }
+.cartera__title { font-weight: 800; font-size: 17px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cartera__count { font-size: 13px; color: #566074; }
+.cartera__stage { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y pinch-zoom; background: #fff; -webkit-overflow-scrolling: touch; }
+.cartera__pages { display: flex; flex-direction: column; }
+.cartera__pdf { display: block; background: #fff; }
+.cartera__img { display: block; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.cartera__msg { padding: 48px 24px; text-align: center; color: #566074; font-size: 16px; }
+.cartera__dots { display: flex; justify-content: center; gap: 7px; padding: 10px 0 calc(env(safe-area-inset-bottom) + 12px); background: #fff; }
+.cartera__dots i { width: 8px; height: 8px; border-radius: 50%; background: #c9ceda; }
+.cartera__dots i.on { background: #2f5bff; width: 22px; border-radius: 8px; }
+
+/* ===== Frases útiles ===== */
+.frases-tip { margin: 10px 4px 0; font-size: 13px; color: var(--ink-2); }
+.frase-big { position: fixed; inset: 0; z-index: 97; background: #fff; color: #101828; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 10px) 18px calc(env(safe-area-inset-bottom) + 18px); }
+.frase-big__body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; text-align: center; }
+.frase-big__tr { font-size: clamp(30px, 9vw, 46px); font-weight: 800; line-height: 1.15; letter-spacing: -0.5px; }
+.frase-big__pron { font-size: 19px; color: #566074; }
+.frase-big__es { font-size: 17px; color: #566074; padding-top: 14px; border-top: 1px solid #e6e8ee; }
+.frase-big__actions { display: flex; flex-direction: column; gap: 10px; }
+.frase-big__btn { min-height: 48px; border: 0; border-radius: 14px; background: #eef0f5; color: #101828; font: inherit; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* ===== Archivos recibidos ===== */
+.compartido { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.compartido__name { display: flex; gap: 10px; align-items: center; word-break: break-word; }
+.compartido__name b { display: block; }
+.compartido__name small { color: var(--ink-2); }
+.compartido__q { font-weight: 800; margin-top: 4px; }
+.compartido__btns { display: flex; flex-wrap: wrap; gap: 8px; }

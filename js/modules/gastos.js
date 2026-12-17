@@ -461,6 +461,19 @@ function expenseForm(item = {}) {
   renderSplit();
   updateConv();
 
+  if (item._file) {
+    (async () => {
+      try {
+        toast('Guardando foto…');
+        const r = await storeReceipt(item._file, gastoId);
+        recibo = r.path;
+        paintReceipt();
+      } catch (e) {
+        toast(e.message || 'No se pudo guardar la foto', 'error');
+      }
+    })();
+  }
+
   const sheet = openSheet({
     title: isEdit ? 'Editar' : 'Nuevo movimiento',
     body,
