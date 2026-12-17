@@ -414,3 +414,5 @@ body {
 .wcard__hora { font-weight: 800; font-size: 17px; }
 .wcard__sub { font-size: 14px; opacity: 0.92; }
 .wcard__open { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; opacity: 0.95; }
+
+/* ===== Fase 4: pulido — un solo acento, tarjetas de contenido planas y claras ===== */
