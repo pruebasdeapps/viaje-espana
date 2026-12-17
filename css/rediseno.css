@@ -47,7 +47,7 @@ small, .small, .muted.small { font-size: max(13px, 0.8125rem); }
 .wx__t { font-size: 20px; font-weight: 800; letter-spacing: -0.4px; }
 .wx__min { color: #35607f; font-size: 14px; }
 .wx__msg { display: block; font-size: 13px; font-weight: 600; margin-top: 2px; line-height: 1.3; }
-.now { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.now { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .now__tile { background: var(--surface); border: 0; border-radius: 18px; padding: 12px 8px; min-height: 96px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font: inherit; color: var(--ink); cursor: pointer; }
 .now__tile b { font-size: 14px; }
 .now__tile small { color: var(--ink-2); font-size: 13px; }

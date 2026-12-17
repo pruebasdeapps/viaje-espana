@@ -12,6 +12,7 @@ import { open as openAsistente } from './asistente.js';
 import { forecast, resolveCoords, cityForMoment, tempAdvice } from '../weather.js';
 import { CITY_COUNTRY } from '../geo.js';
 import { openWallet, nombreEntrada } from '../cartera.js';
+import * as carteraMod from './cartera.js';
 
 export const meta = { key: 'hoy', label: 'Inicio', icon: 'inicio' };
 
@@ -211,6 +212,7 @@ function nowTiles() {
     h(
       'div',
       { class: 'now' },
+      tile('museo', 'olive', 'Cartera', carteraMod.resumen(), carteraMod.abrir),
       tile('documentos', 'plum', 'Billete', proximo ? (proximo.archivo ? archivoLabel(proximo.archivo_tipo) : proximo.titulo) : 'Añádelo', () => (proximo && proximo.archivo ? openArchivo(proximo) : (location.hash = '#/documentos'))),
       tile('candado', 'coral', 'Seguro', s ? 'Ficha' : 'Rellénalo', () => (location.hash = '#/seguro')),
       tile('telefono', 'sea', 'Asistencia', s && s.telefono ? 'Llamar 24 h' : 'Añade el teléfono', () => (s && s.telefono ? openExternal(telUrl(s.telefono)) : (location.hash = '#/seguro')))
