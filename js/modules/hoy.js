@@ -11,6 +11,7 @@ import { current as seguroActual } from './seguro.js';
 import { open as openAsistente } from './asistente.js';
 import { forecast, resolveCoords, cityForMoment, tempAdvice } from '../weather.js';
 import { CITY_COUNTRY } from '../geo.js';
+import { openWallet, nombreEntrada } from '../cartera.js';
 
 export const meta = { key: 'hoy', label: 'Inicio', icon: 'inicio' };
 
@@ -87,7 +88,7 @@ function agendaSection(deHoy, siguiente, nowMin) {
 }
 
 function entradasSection(entradasHoy) {
-  const nombre = (d) => (/^entrada/i.test(d.titulo || '') ? d.titulo : 'Entrada ' + (d.titulo || ''));
+  const nombre = nombreEntrada;
   return section(
     'Entradas de hoy',
     h(
@@ -96,12 +97,14 @@ function entradasSection(entradasHoy) {
       ...entradasHoy.map((d) =>
         h(
           'button',
-          { class: 'entrada-btn', type: 'button', onClick: () => (d.archivo ? openArchivo(d) : (location.hash = '#/documentos')) },
+          { class: 'entrada-btn', type: 'button', onClick: () => (d.archivo ? openWallet(entradasHoy, d) : (location.hash = '#/documentos')) },
           h('span', { class: 'entrada-btn__ic' }, icon(d.archivo_tipo === 'pkpass' ? 'candado' : 'documentos', { size: 20, strokeWidth: 2 })),
           h('span', { class: 'entrada-btn__txt' }, h('b', {}, nombre(d)), h('small', {}, [d.hora, d.archivo ? 'Se abre sin conexión' : 'Sin archivo adjunto'].filter(Boolean).join(' · ')))
         )
       )
-    )
+    ),
+    null,
+    { label: 'Ver cartera', onClick: () => (location.hash = '#/cartera') }
   );
 }
 

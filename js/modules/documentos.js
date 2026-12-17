@@ -141,6 +141,10 @@ async function loadOffline() {
 }
 loadOffline();
 
+export async function getArchivoBlob(d) {
+  return getBlob(d);
+}
+
 async function getBlob(d) {
   const cached = await getFile(d.archivo).catch(() => null);
   if (cached && cached.blob) return cached.blob;

@@ -59,7 +59,7 @@ export function openImage(blob, { nombre = 'Imagen' } = {}) {
 
 // ---------------- PDF ----------------
 let pdfjsPromise = null;
-function loadPdfJs() {
+export function loadPdfJs() {
   if (!pdfjsPromise) {
     pdfjsPromise = import(VENDOR + 'pdfjs/pdf.min.mjs').then((m) => {
       m.GlobalWorkerOptions.workerSrc = VENDOR + 'pdfjs/pdf.worker.min.mjs';
