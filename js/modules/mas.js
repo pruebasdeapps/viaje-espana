@@ -46,6 +46,7 @@ export function render() {
       h(
         'div',
         { class: 'tiles' },
+        tile({ key: 'frases', iconName: 'idioma', color: 'sun', title: 'Frases útiles', sub: 'Inglés e italiano, sin conexión' }),
         tile({ key: 'cartera', iconName: 'candado', color: 'plum', title: 'Cartera', sub: 'Entradas a pantalla completa' }),
         tile({ key: 'documentos', iconName: 'documentos', color: 'plum', title: 'Reservas', sub: plural(n('documentos') + n('hospedajes'), 'documento', 'documentos') }),
         tile({ key: 'recordatorios', iconName: 'reloj', color: 'sun', title: 'Recordatorios', sub: 'Avisos y calendario' }),

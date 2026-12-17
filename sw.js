@@ -1,4 +1,4 @@
-const CACHE = 'viaje-v46';
+const CACHE = 'viaje-v48';
 
 const APP_SHELL = [
   './',
@@ -31,6 +31,8 @@ const APP_SHELL = [
   './js/docviewer.js',
   './js/cartera.js',
   './js/modules/cartera.js',
+  './js/frases.js',
+  './js/modules/frases.js',
   './vendor/fflate.min.mjs',
   './vendor/bwip.min.mjs',
   './vendor/pdfjs/pdf.min.mjs',
