@@ -274,6 +274,32 @@ function boardingPass(d) {
   toast('Adjunta el boarding pass (PDF o .pkpass) o una foto', 'info');
 }
 
+// Archivo recibido desde otra app: se sube como documento asignado a quien lo recibe
+// (así aparece en su Cartera) y se abre el formulario para poner nombre y fecha.
+export async function subirCompartido(file, tipoUi) {
+  if (!canUpload()) {
+    toast('Inicia sesión para subir archivos', 'error');
+    return null;
+  }
+  const tipo = fileTypeOf(file.name || '');
+  const safe = (file.name || 'archivo').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const path = 'share-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-' + safe;
+  const ct = tipo === 'pkpass' ? 'application/vnd.apple.pkpass' : file.type || undefined;
+  await uploadFile('entradas', path, file, ct);
+  const d = await save('documentos', {
+    titulo: prettyName(file.name || 'Documento'),
+    tipo: tipoUi,
+    asignado: getSetting('currentPerson') || '',
+    archivo: path,
+    archivo_nombre: file.name,
+    archivo_tipo: tipo,
+  });
+  await putFile({ path, blob: file, type: tipo, nombre: file.name }).catch(() => {});
+  offline.add(path);
+  edit(d);
+  return d;
+}
+
 export function bulkUpload() {
   if (!canUpload()) {
     toast('Inicia sesión para subir archivos', 'error');

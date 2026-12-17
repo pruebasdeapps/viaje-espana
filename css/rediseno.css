@@ -382,3 +382,11 @@ body {
 .frase-big__es { font-size: 17px; color: #566074; padding-top: 14px; border-top: 1px solid #e6e8ee; }
 .frase-big__actions { display: flex; flex-direction: column; gap: 10px; }
 .frase-big__btn { min-height: 48px; border: 0; border-radius: 14px; background: #eef0f5; color: #101828; font: inherit; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* ===== Archivos recibidos ===== */
+.compartido { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.compartido__name { display: flex; gap: 10px; align-items: center; word-break: break-word; }
+.compartido__name b { display: block; }
+.compartido__name small { color: var(--ink-2); }
+.compartido__q { font-weight: 800; margin-top: 4px; }
+.compartido__btns { display: flex; flex-wrap: wrap; gap: 8px; }
