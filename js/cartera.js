@@ -1,11 +1,21 @@
 // Cartera: entradas y billetes a pantalla completa, sobre fondo blanco, con la pantalla
 // encendida. Desliza a los lados para cambiar de entrada y hacia abajo para cerrar.
 // Los archivos se leen del móvil (sin conexión) y, si faltan, se descargan una vez.
-import { h, icon, toast, enterOverlay, closeTopOverlay } from './ui.js';
+import { h, icon, toast, enterOverlay, closeTopOverlay, fmtDate } from './ui.js';
 import { getArchivoBlob } from './modules/documentos.js';
 import { openFile, loadPdfJs } from './docviewer.js';
 
 export const nombreEntrada = (d) => (/^entrada/i.test(d.titulo || '') ? d.titulo : (d.tipo === 'Entrada' ? 'Entrada ' : '') + (d.titulo || ''));
+
+const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+export function diaLabel(fecha) {
+  if (!fecha) return '';
+  const hoy = new Date();
+  const man = new Date(hoy.getTime() + 86400000);
+  if (fecha === iso(hoy)) return 'Hoy';
+  if (fecha === iso(man)) return 'Mañana';
+  return fmtDate(fecha);
+}
 
 export function openWallet(docs, start = 0) {
   const items = docs.filter((d) => d.archivo);
@@ -57,7 +67,7 @@ export function openWallet(docs, start = 0) {
     const my = ++token;
     const d = items[i];
     title.textContent = nombreEntrada(d);
-    count.textContent = [d.hora, items.length > 1 ? i + 1 + ' de ' + items.length : ''].filter(Boolean).join(' · ');
+    count.textContent = [diaLabel(d.fecha), d.hora, items.length > 1 ? i + 1 + ' de ' + items.length : ''].filter(Boolean).join(' · ');
     dots.replaceChildren(...items.map((_, k) => h('i', { class: k === i ? 'on' : '' })));
     stage.scrollTop = 0;
     stage.replaceChildren(h('div', { class: 'cartera__msg' }, 'Abriendo…'));
