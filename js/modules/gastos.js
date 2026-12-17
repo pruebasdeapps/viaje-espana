@@ -561,7 +561,7 @@ function summaryCards(items) {
                 'div',
                 { class: 'settle__who' },
                 avatar(t.from, 'sm'),
-                h('div', { class: 'settle__txt' }, h('b', {}, t.from === me() ? 'Tú' : t.from), h('span', {}, t.from === me() ? ' debes a ' : ' debe a '), h('b', {}, t.to === me() ? 'ti' : t.to)),
+                h('div', { class: 'settle__txt' }, ...(t.from === me() ? [h('span', {}, 'Debes a '), h('b', {}, t.to)] : t.to === me() ? [h('b', {}, t.from), h('span', {}, ' te debe')] : [h('b', {}, t.from), h('span', {}, ' debe a '), h('b', {}, t.to)])),
                 h('strong', { class: 'settle__amt' }, money(t.cents))
               ),
               h('button', { class: 'btn btn--small', type: 'button', onClick: () => markPaid(t) }, 'Reembolso hecho')
@@ -728,7 +728,7 @@ function saldosView(items) {
                   'div',
                   { class: 'settle__who' },
                   avatar(t.from, 'sm'),
-                  h('div', { class: 'settle__txt' }, h('b', {}, t.from === me() ? 'Tú' : t.from), h('span', {}, t.from === me() ? ' debes a ' : ' debe a '), h('b', {}, t.to === me() ? 'ti' : t.to)),
+                  h('div', { class: 'settle__txt' }, ...(t.from === me() ? [h('span', {}, 'Debes a '), h('b', {}, t.to)] : t.to === me() ? [h('b', {}, t.from), h('span', {}, ' te debe')] : [h('b', {}, t.from), h('span', {}, ' debe a '), h('b', {}, t.to)])),
                   h('strong', { class: 'settle__amt' }, money(t.cents))
                 ),
                 h('button', { class: 'btn btn--small btn--outline', type: 'button', onClick: () => markPaid(t) }, 'Reembolso hecho')

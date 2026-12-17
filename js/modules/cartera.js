@@ -1,5 +1,5 @@
 // Cartera: todas mis entradas y billetes, para abrirlos a pantalla completa.
-import { h, fmtDate, currentPerson } from '../ui.js';
+import { h, icon, fmtDate, currentPerson } from '../ui.js';
 import { list as storeList } from '../store.js';
 import { section, row, list, empty, badge } from './common.js';
 import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
@@ -61,6 +61,7 @@ export function render() {
   const hoy = hoyISO();
   const prox = todos.filter((d) => !d.fecha || d.fecha >= hoy);
   const pasados = todos.filter((d) => d.fecha && d.fecha < hoy);
+  const color = (d) => (d.tipo === 'Entrada' ? 'navy' : d.tipo === 'Vuelo' || d.tipo === 'Tren' ? 'teal' : d.tipo === 'Hotel' ? 'plum' : 'green');
   const grupos = (docs, lista) => {
     const m = new Map();
     docs.forEach((d) => {
@@ -68,10 +69,23 @@ export function render() {
       if (!m.has(k)) m.set(k, []);
       m.get(k).push(d);
     });
+    // Tarjetas apiladas como en Wallet: de cada una se ve la franja de arriba
     return [...m].map(([fecha, ds]) =>
       section(
         fecha === 'Sin fecha' ? fecha : diaLabel(fecha),
-        list(...ds.map((d) => row({ iconName: d.archivo_tipo === 'pkpass' ? 'candado' : 'documentos', iconColor: 'plum', title: nombreEntrada(d), sub: [d.tipo, d.hora].filter(Boolean).join(' · '), accessory: badge('Pantalla completa', 'sea'), chevron: true, onClick: () => openWallet(lista, d) })))
+        h(
+          'div',
+          { class: 'wstack' },
+          ...ds.map((d) =>
+            h(
+              'button',
+              { class: 'wcard wcard--' + color(d), type: 'button', 'aria-label': nombreEntrada(d) + (d.hora ? ', ' + d.hora : '') + '. Abrir a pantalla completa', onClick: () => openWallet(lista, d) },
+              h('span', { class: 'wcard__top' }, h('b', {}, nombreEntrada(d)), d.hora ? h('span', { class: 'wcard__hora' }, d.hora) : null),
+              h('span', { class: 'wcard__sub' }, [d.tipo, d.archivo_tipo === 'pkpass' ? 'Pase' : null].filter(Boolean).join(' · ')),
+              h('span', { class: 'wcard__open' }, icon('museo', { size: 16, strokeWidth: 2 }), 'Pantalla completa')
+            )
+          )
+        )
       )
     );
   };

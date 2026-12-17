@@ -1,5 +1,5 @@
 import { h, fmtDateLong, fmtDate, todayISO, icon } from '../ui.js';
-import { openExternal, telUrl } from '../platform.js';
+import { openExternal, telUrl, directionsUrl } from '../platform.js';
 import { list as storeList } from '../store.js';
 import { get as getSetting } from '../settings.js';
 import { section, row, list } from './common.js';
@@ -11,7 +11,7 @@ import { current as seguroActual } from './seguro.js';
 import { open as openAsistente } from './asistente.js';
 import { forecast, resolveCoords, cityForMoment, tempAdvice } from '../weather.js';
 import { CITY_COUNTRY } from '../geo.js';
-import { openWallet, nombreEntrada } from '../cartera.js';
+import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
 import * as carteraMod from './cartera.js';
 
 export const meta = { key: 'hoy', label: 'Inicio', icon: 'inicio' };
@@ -164,6 +164,49 @@ function heroCard({ phase, tripStart, tripEnd, hoy }) {
   );
 }
 
+// ---- Lo siguiente: la próxima actividad del plan, con su entrada y cómo llegar
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\bentrada(s)?\b/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+// La entrada de la actividad: mismo día y nombre parecido (por título o lugar)
+function entradaDe(act) {
+  const claves = [norm(act.titulo), norm(act.lugar)].filter((k) => k.length >= 3);
+  return carteraMod.misDocumentos().filter((d) => d.tipo === 'Entrada' && d.fecha === act.fecha).filter((d) => {
+    const n = norm(d.titulo);
+    return n.length >= 3 && claves.some((k) => k.includes(n) || n.includes(k));
+  });
+}
+function faltan(min) {
+  if (min <= 0) return 'Ahora';
+  if (min < 60) return 'En ' + min + ' min';
+  const hh = Math.floor(min / 60);
+  const mm = min % 60;
+  return 'En ' + hh + ' h' + (mm ? ' ' + mm + ' min' : '');
+}
+function nextCard({ act, hoy, nowMin, phase, tripStart, tripEnd }) {
+  const hoyDia = act.fecha === hoy;
+  const diff = hoyDia && act.hora ? timeToMinutes(act.hora) - nowMin : null;
+  const cuando = diff != null && diff <= 180 ? faltan(diff) : null;
+  const lugar = act.lugar || act.direccion || '';
+  const place = { nombre: act.lugar, direccion: act.direccion, lat: act.lat, lng: act.lng };
+  const ents = entradaDe(act);
+  const total = phase === 'during' && tripStart && tripEnd ? daysBetween(tripEnd, tripStart) + 1 : 0;
+  const n = total ? daysBetween(hoy, tripStart) + 1 : 0;
+  return h(
+    'div',
+    { class: 'next-card' },
+    h('span', { class: 'next-card__eyebrow' }, 'Lo siguiente · ' + (hoyDia ? 'hoy' : diaLabel(act.fecha).toLowerCase()) + (total ? ' · día ' + n + ' de ' + total : '')),
+    h('div', { class: 'next-card__title' }, act.titulo),
+    h('div', { class: 'next-card__meta' }, [act.hora, lugar].filter(Boolean).join(' · ')),
+    cuando ? h('div', { class: 'next-card__when' }, icon('reloj', { size: 16, strokeWidth: 2.2 }), cuando) : null,
+    h(
+      'div',
+      { class: 'next-card__btns' },
+      ents.length ? h('button', { class: 'btn btn--primary', type: 'button', onClick: () => openWallet(ents, ents[0]) }, icon('museo', { size: 18, strokeWidth: 2 }), 'Abrir entrada') : null,
+      lugar || act.lat ? h('button', { class: 'btn', type: 'button', onClick: () => openExternal(directionsUrl(place)) }, icon('navegar', { size: 18, strokeWidth: 2 }), 'Cómo llegar') : null,
+      h('button', { class: 'btn', type: 'button', onClick: () => (location.hash = '#/itinerario') }, icon('calendario', { size: 18, strokeWidth: 2 }), 'Plan')
+    )
+  );
+}
+
 // ---- Tiempo: hoy y mañana (Open-Meteo), con mensajes por franjas de temperatura
 function wxCol(label, el) {
   return h('div', { class: 'wx__col' }, h('small', {}, label), el);
@@ -262,7 +305,8 @@ export function render() {
   const fragment = h('div', {});
   fragment.append(askBar());
   fragment.append(weatherCard(ciudad, hoy));
-  if (phase !== 'empty') fragment.append(heroCard({ phase, tripStart, tripEnd, hoy }));
+  if (siguiente && phase !== 'before') fragment.append(nextCard({ act: siguiente, hoy, nowMin, phase, tripStart, tripEnd }));
+  else if (phase !== 'empty') fragment.append(heroCard({ phase, tripStart, tripEnd, hoy }));
   const cfg = configButton();
   if (cfg) fragment.append(cfg);
   fragment.append(nowTiles());
