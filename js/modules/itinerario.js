@@ -270,7 +270,7 @@ function dayStrip(items) {
   if (fechas.length < 2) return null;
   const strip = h(
     'div',
-    { class: 'daystrip', role: 'tablist', 'aria-label': 'Días del viaje' },
+    { class: 'daystrip', role: 'group', 'aria-label': 'Días del viaje' },
     ...fechas.map((f) => {
       const p = dayParts(f);
       const list = byFecha.get(f);

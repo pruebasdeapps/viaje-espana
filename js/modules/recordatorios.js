@@ -325,9 +325,9 @@ export function render() {
     section(
       'Qué me avisa',
       list(
-        row({ iconName: 'calendario', iconColor: 'sea', title: 'Actividades del itinerario', sub: (getSetting('reminderMin') ?? 30) + ' min antes', accessory: switchEl(getSetting('remindActivities') !== false, (v) => setSetting('remindActivities', v)) }),
-        row({ iconName: 'avion', iconColor: 'plum', title: 'Vuelos y trenes', sub: 'Vuelos ' + (getSetting('flightReminderH') ?? 3) + ' h antes · trenes 1 h antes', accessory: switchEl(getSetting('remindFlights') !== false, (v) => setSetting('remindFlights', v)) }),
-        row({ iconName: 'casa', iconColor: 'teal', title: 'Check-in y check-out', sub: 'Check-in 15:00 · check-out 11:00', accessory: switchEl(getSetting('remindHotels') !== false, (v) => setSetting('remindHotels', v)) }),
+        row({ iconName: 'calendario', iconColor: 'sea', title: 'Actividades del itinerario', sub: (getSetting('reminderMin') ?? 30) + ' min antes', accessory: switchEl(getSetting('remindActivities') !== false, (v) => setSetting('remindActivities', v), 'Avisar de actividades del itinerario') }),
+        row({ iconName: 'avion', iconColor: 'plum', title: 'Vuelos y trenes', sub: 'Vuelos ' + (getSetting('flightReminderH') ?? 3) + ' h antes · trenes 1 h antes', accessory: switchEl(getSetting('remindFlights') !== false, (v) => setSetting('remindFlights', v), 'Avisar de vuelos y trenes') }),
+        row({ iconName: 'casa', iconColor: 'teal', title: 'Check-in y check-out', sub: 'Check-in 15:00 · check-out 11:00', accessory: switchEl(getSetting('remindHotels') !== false, (v) => setSetting('remindHotels', v), 'Avisar de check-in y check-out') }),
         row({
           iconName: 'reloj',
           iconColor: 'gray',

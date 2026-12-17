@@ -66,14 +66,18 @@ export function row({
     props.target = '_blank';
     props.rel = 'noopener';
   } else if (onClick) {
-    props.role = 'button';
-    props.tabindex = '0';
+    // Con controles dentro (accessory), el rol de botón va solo en la zona de texto,
+    // para no anidar botones dentro de un botón.
+    if (!accessory) {
+      props.role = 'button';
+      props.tabindex = '0';
+    }
     props.onClick = (e) => {
       if (e.target.closest('button, a, input, label, select') && e.target.closest('button, a, input, label, select') !== e.currentTarget) return;
       onClick(e);
     };
     props.onKeydown = (e) => {
-      if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+      if ((e.key === 'Enter' || e.key === ' ') && (e.target === e.currentTarget || e.target.classList.contains('row__main'))) {
         e.preventDefault();
         onClick(e);
       }
@@ -85,7 +89,7 @@ export function row({
     leading || (iconName ? iconTile(iconName, iconColor) : null),
     h(
       'div',
-      { class: 'row__main' },
+      accessory && onClick && !href ? { class: 'row__main', role: 'button', tabindex: '0' } : { class: 'row__main' },
       title != null ? h('div', { class: 'row__title' + (done ? ' row__title--done' : '') }, title) : null,
       sub != null && sub !== '' ? h('div', { class: 'row__sub' }, sub) : null,
       note != null && note !== '' ? h('div', { class: 'row__note' }, note) : null
@@ -227,11 +231,11 @@ export function mapButton(lugar) {
   );
 }
 
-export function switchEl(checked, onChange) {
+export function switchEl(checked, onChange, label = 'Activar o desactivar') {
   return h(
     'label',
     { class: 'switch', onClick: (e) => e.stopPropagation() },
-    h('input', { type: 'checkbox', checked: !!checked, onChange: (e) => onChange(e.target.checked) }),
+    h('input', { type: 'checkbox', role: 'switch', 'aria-label': label, checked: !!checked, onChange: (e) => onChange(e.target.checked) }),
     h('span', {})
   );
 }
