@@ -71,8 +71,8 @@ export function render() {
     ...items.map((n) => {
       const r = h(
         'article',
-        { class: 'jcard', role: 'button', tabindex: '0', onClick: (e) => { if (!e.target.closest('button')) edit(n); } },
-        h('div', { class: 'jcard__head' }, h('span', { class: 'jcard__mood' }, '📝'), h('div', { class: 'jcard__meta' }, h('strong', {}, n.titulo), n.fecha ? h('small', {}, fmtDate(n.fecha)) : null)),
+        { class: 'jcard', onClick: (e) => { if (!e.target.closest('button')) edit(n); } },
+        h('div', { class: 'jcard__head', role: 'button', tabindex: '0', 'aria-label': 'Editar nota ' + (n.titulo || ''), onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); edit(n); } } }, h('span', { class: 'jcard__mood' }, '📝'), h('div', { class: 'jcard__meta' }, h('strong', {}, n.titulo), n.fecha ? h('small', {}, fmtDate(n.fecha)) : null)),
         n.contenido ? h('p', { class: 'jcard__text' }, n.contenido) : null
       );
       attachContextMenu(r, () => [

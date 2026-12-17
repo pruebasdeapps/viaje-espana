@@ -404,6 +404,15 @@ export function attachContextMenu(el, getItems, { button = true } = {}) {
       },
       icon('masH', { size: 20, strokeWidth: 2.2 })
     );
+    // El botón "Más opciones" va dentro de la fila: el rol de botón pasa a la zona de texto
+    // para no anidar un botón dentro de otro.
+    const main = el.querySelector(':scope > .row__main');
+    if (main && el.getAttribute('role') === 'button') {
+      el.removeAttribute('role');
+      el.removeAttribute('tabindex');
+      main.setAttribute('role', 'button');
+      main.setAttribute('tabindex', '0');
+    }
     const chev = el.querySelector(':scope > .row__chevron');
     if (chev) chev.replaceWith(more);
     else el.append(more);

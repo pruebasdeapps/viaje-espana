@@ -331,3 +331,28 @@ body {
 .entrada-btn__txt { display: flex; flex-direction: column; min-width: 0; }
 .entrada-btn__txt b { font-size: 16px; }
 .entrada-btn__txt small { color: var(--ink-2); font-size: 13px; }
+
+/* ===== Accesibilidad: contraste y tamaño táctil ===== */
+/* Claro: grises y rojo/verde con contraste ≥ 4,5. Los valores del tema oscuro ya cumplen. */
+:root { --ink-2: #566074; --neg: #c8261b; --pos: #0b7a4b; }
+:root[data-theme="dark"] { --ink-2: #9aa1ae; --neg: #f97066; --pos: #32d583; }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] { --ink-2: #9aa1ae; --neg: #f97066; --pos: #32d583; } }
+/* Botón principal en oscuro: texto blanco sobre un azul con contraste ≥ 4,5 */
+:root[data-theme="dark"] .btn--primary, :root[data-theme="dark"] .nav-btn--primary, :root[data-theme="dark"] .chip--active { background: #3257f0; color: #fff; }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] .btn--primary, :root[data-theme="system"] .nav-btn--primary, :root[data-theme="system"] .chip--active { background: #3257f0; color: #fff; } }
+/* Tarjeta de ruta: texto pequeño más opaco */
+.route-card small, .route-card p { opacity: 1; color: rgba(255, 255, 255, 0.92); }
+.money-hero__row small { opacity: 1; }
+/* Objetivos táctiles de al menos 44 px */
+.chip { min-height: 44px; }
+.row__more, .icon-btn { width: 44px; height: 44px; }
+.row__more { margin-right: -10px; }
+.nav-btn { min-height: 44px; }
+.segmented--inline > button, .segmented button { min-height: 40px; }
+.btn--small { min-height: 44px; }
+/* Texto mínimo legible */
+.ring b, .chart__val, .donut__hole small, .daystrip__day small, .day-head__num small { font-size: 12px; }
+.avatar--xs { font-size: 10.5px; }
+/* Foco visible para teclado */
+:focus-visible { outline: 3px solid rgba(47, 91, 255, 0.55); outline-offset: 2px; }
+.row__main[role="button"]:focus-visible { outline-offset: -2px; border-radius: 12px; }

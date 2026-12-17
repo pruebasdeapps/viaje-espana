@@ -24,17 +24,17 @@ function download(filename, text, type = 'application/json') {
   URL.revokeObjectURL(url);
 }
 
-function switchEl(checked, onChange) {
+function switchEl(checked, onChange, label = 'Activar o desactivar') {
   return h(
     'label',
     { class: 'switch', onClick: (e) => e.stopPropagation() },
-    h('input', { type: 'checkbox', checked: !!checked, onChange: (e) => onChange(e.target.checked) }),
+    h('input', { type: 'checkbox', role: 'switch', 'aria-label': label, checked: !!checked, onChange: (e) => onChange(e.target.checked) }),
     h('span', {})
   );
 }
 
 function switchRow({ iconName, iconColor, title, sub, checked, onChange }) {
-  return row({ iconName, iconColor, title, sub, accessory: switchEl(checked, onChange) });
+  return row({ iconName, iconColor, title, sub, accessory: switchEl(checked, onChange, title) });
 }
 
 function pickerRow({ iconName, iconColor, title, value, options, onChange }) {
