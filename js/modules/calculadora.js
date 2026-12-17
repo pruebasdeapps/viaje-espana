@@ -143,7 +143,7 @@ export function openCalc() {
     'Apuntar como gasto'
   );
 
-  const body = h('div', { class: 'calc' }, curBox, h('div', { class: 'calc__screen' }, display, total), results, fxInfo, pad, apuntar);
+  const body = h('div', { class: 'calc' }, h('div', { class: 'calc__screen' }, display, total), h('div', { class: 'calc__row' }, curBox, results), fxInfo, pad, apuntar);
   const sheet = openSheet({ title: 'Calculadora', body, leading: h('button', { class: 'nav-btn', type: 'button', onClick: () => exitOverlay(sheet._overlay) }, 'Cerrar') });
   const obs = new MutationObserver(() => {
     if (!sheet.isConnected) {
