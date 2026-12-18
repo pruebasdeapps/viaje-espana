@@ -1,5 +1,5 @@
 // Gastos compartidos con reparto por persona: Gastos · Saldos · Resumen
-import { grupoPlegable } from '../plegable.js';
+import { grupoPlegable, abrirGrupo } from '../plegable.js';
 import { h, icon, toast, fmtMoney, fmtDate, todayISO, addDaysISO, localISO, attachContextMenu, openSheet, exitOverlay, confirmDialog, actionSheet, avatar, avatarColor } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { all as settingsAll, get as getSetting } from '../settings.js';
@@ -11,6 +11,7 @@ import { elegirJustificante, subirJustificante, quitarArchivoJustificante, abrir
 import { uid } from '../ui.js';
 import { budgetCard } from './presupuesto.js';
 import { downloadExpenseReport } from './informe.js';
+import { isAdmin } from '../profiles.js';
 import { amountInBase, balancesCents, settleCents, settleProporcionalCents, sharesOf, myShareCents, groupTotalCents, validateSplit, participantsOf as splitParticipants, TIPOS } from '../split.js';
 
 export const meta = { key: 'gastos', label: 'Gastos', icon: 'euro' };
@@ -49,6 +50,18 @@ const metodos = () => getSetting('metodos') || METODOS_DEFAULT;
 const me = () => getSetting('currentPerson') || '';
 const money = (cents) => fmtMoney(cents / 100, baseCurrency());
 const opts = () => ({ everyone: everyone(storeList('gastos')), base: baseCurrency(), rates: rates() });
+
+// Solo el administrador y Claudia (quien lleva las cuentas) ven todos los gastos; el resto, solo los suyos.
+export function veTodosLosGastos() {
+  return isAdmin() || me() === 'Claudia';
+}
+export function gastosVisibles(items) {
+  if (veTodosLosGastos()) return items;
+  const m = me();
+  if (!m) return [];
+  const all = everyone(items);
+  return items.filter((g) => g.pagado_por === m || (g.participantes || []).includes(m) || splitParticipants(g, all).includes(m));
+}
 
 function everyone(items) {
   const set = new Set(people());
@@ -598,9 +611,11 @@ function dayLabel(fecha) {
 
 function summaryCards(items) {
   const o = opts();
+  const todos = storeList('gastos');
+  const todo = veTodosLosGastos();
   const mine = me() ? myShareCents(items, me(), o) : null;
   const total = groupTotalCents(items, o);
-  const bal = balancesCents(items, o);
+  const bal = balancesCents(todos, o);
   const myBal = me() ? bal.get(me()) || 0 : null;
   // Al tocar «Debes / Te deben» se despliegan los reembolsos pendientes de esta persona.
   const mios = me() ? settleProporcionalCents(bal).filter((t) => t.from === me() || t.to === me()) : [];
@@ -636,7 +651,7 @@ function summaryCards(items) {
     'div',
     { class: 'tc-summary' },
     h('div', { class: 'tc-summary__card' }, h('small', {}, mine != null ? 'Mis gastos' : 'Gastos'), h('b', {}, mine != null ? money(mine) : String(items.length))),
-    h('div', { class: 'tc-summary__card' }, h('small', {}, 'Gastos totales'), h('b', {}, money(total))),
+    todo ? h('div', { class: 'tc-summary__card' }, h('small', {}, 'Gastos totales'), h('b', {}, money(total))) : null,
     myBal != null
       ? h(
           'button',
@@ -647,7 +662,7 @@ function summaryCards(items) {
       : null
     ),
     panel,
-    penNote(total / 100)
+    todo ? penNote(total / 100) : penNote((mine || 0) / 100)
   );
 }
 
@@ -765,12 +780,22 @@ function secPleg(titulo, contenido) {
   return grupoPlegable({ clave: 'gsec:' + titulo, titulo, iconName: ICONO_SEC[titulo] || 'euro', hijos: [contenido] });
 }
 
+let saldoMarcado = false;
 function saldosView(items) {
   const frag = h('div', {});
   const o = opts();
-  const bal = balancesCents(items, o);
+  const bal = balancesCents(storeList('gastos'), o); // el saldo se calcula con todos los gastos
+  const todo = veTodosLosGastos();
   const max = Math.max(1, ...[...bal.values()].map((v) => Math.abs(v)));
-  const sorted = [...bal.entries()].sort((a, b) => b[1] - a[1]);
+  let sorted = [...bal.entries()].sort((a, b) => b[1] - a[1]);
+  if (!todo) sorted = [[me(), bal.get(me()) || 0]];
+  else sorted.sort((a, b) => (b[0] === me()) - (a[0] === me()));
+  // Al entrar, el saldo de cada persona se abre y se marca con un destello (una sola vez por visita).
+  const destello = !saldoMarcado;
+  if (destello) {
+    saldoMarcado = true;
+    abrirGrupo('gsec:Saldos de cada persona');
+  }
   frag.append(
     secPleg(
       'Saldos de cada persona',
@@ -782,7 +807,7 @@ function saldosView(items) {
           const side = v > 0 ? 'pos' : v < 0 ? 'neg' : 'zero';
           return h(
             'div',
-            { class: 'bal2 bal2--' + side + (name === me() ? ' bal2--me' : '') },
+            { class: 'bal2 bal2--' + side + (name === me() ? ' bal2--me' : '') + (destello && name === me() ? ' bal2--pulse' : '') },
             h(
               'div',
               { class: 'bal2__top' },
@@ -801,7 +826,8 @@ function saldosView(items) {
       )
     )
   );
-  const transfers = settleProporcionalCents(bal);
+  // Solo las deudas en las que participa cada persona (el administrador y Claudia ven todas).
+  const transfers = settleProporcionalCents(bal).filter((t) => todo || t.from === me() || t.to === me());
   frag.append(
     secPleg(
       '¿Cómo saldar cuentas?',
@@ -859,6 +885,9 @@ function saldosView(items) {
 
 function resumenView(items) {
   const frag = h('div', {});
+  const todo = veTodosLosGastos();
+  const todos = storeList('gastos');
+  if (todo)
   frag.append(
     h(
       'button',
@@ -918,11 +947,21 @@ function resumenView(items) {
       )
     )
   );
-  // Gasto total de cada persona: lo que le toca de todos los gastos (según el reparto)
-  const opts = { everyone: everyone(items), base: baseCurrency(), rates: rates() };
-  const suyo = everyone(items)
-    .map((p) => ({ label: p, saldo: computeBalances(items).get(p) || 0, value: myShareCents(items, p, opts) / 100, pagado: (paid.find((x) => x.label === p) || { value: 0 }).value }))
-    .filter((p) => p.value > 0 || p.pagado > 0)
+  // Gasto total de cada persona frente a su presupuesto: lo gastado, lo que queda y el % por usar.
+  const opts2 = { everyone: everyone(todos), base: baseCurrency(), rates: rates() };
+  const presupuestos = storeList('presupuestos');
+  const balTodos = computeBalances(todos);
+  const pagadoTodos = paidByPerson(todos);
+  const quienes = todo ? everyone(todos) : [me()].filter(Boolean);
+  const suyo = quienes
+    .map((p) => ({
+      label: p,
+      saldo: balTodos.get(p) || 0,
+      value: myShareCents(todos, p, opts2) / 100,
+      pagado: (pagadoTodos.find((x) => x.label === p) || { value: 0 }).value,
+      total: Number((presupuestos.find((b) => b.persona === p) || {}).total) || 0,
+    }))
+    .filter((p) => p.value > 0 || p.pagado > 0 || p.total > 0 || p.label === me())
     .sort((a, b) => b.value - a.value);
   if (suyo.length) {
     const maxS = Math.max(0.01, ...suyo.map((p) => p.value));
@@ -932,17 +971,27 @@ function resumenView(items) {
         h(
           'div',
           { class: 'list' },
-          ...suyo.map((p, i) =>
-            h(
+          ...suyo.map((p, i) => {
+            const queda = p.total - p.value;
+            const usado = p.total ? Math.round((p.value / p.total) * 100) : 0;
+            const ancho = p.total ? Math.min(100, usado) : Math.round((p.value / maxS) * 100);
+            const color = p.total && p.value > p.total ? 'var(--c-red)' : 'var(--c-' + avatarColor(p.label) + ')';
+            return h(
               'div',
               { class: 'bar-item' + (i ? ' bar-item--sep' : '') },
-              h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, avatar(p.label, 'xs'), p.label), h('span', { class: 'bar-item__val' }, fmtMoney(p.value, baseCurrency()))),
-              h('div', { class: 'bar' }, h('span', { style: { width: Math.round((p.value / maxS) * 100) + '%', background: 'var(--c-' + avatarColor(p.label) + ')' } })),
-              h('small', { class: 'bar-item__sub' }, 'Ha pagado ' + fmtMoney(p.pagado, baseCurrency()) + (Math.abs(p.saldo) >= 0.005 ? ' · ' + (p.saldo > 0 ? 'Le devuelven ' : 'Debe ') + fmtMoney(Math.abs(p.saldo), baseCurrency()) : ' · En paz'))
-            )
-          )
+              h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, avatar(p.label, 'xs'), p.label), h('span', { class: 'bar-item__val' }, fmtMoney(p.value, baseCurrency()) + (p.total ? ' de ' + fmtMoney(p.total, baseCurrency()) : ''))),
+              h('div', { class: 'bar' }, h('span', { style: { width: ancho + '%', background: color } })),
+              h(
+                'small',
+                { class: 'bar-item__sub' },
+                p.total
+                  ? (queda >= 0 ? 'Queda ' + fmtMoney(queda, baseCurrency()) + ' · ' + Math.max(0, 100 - usado) + ' % por usar' : 'Te pasas ' + fmtMoney(-queda, baseCurrency()) + ' del presupuesto') + ' · ' + usado + ' % gastado'
+                  : 'Sin presupuesto total · ' + (p.label === me() ? 'ponlo en «Mi presupuesto»' : 'aún no lo ha puesto')
+              )
+            );
+          })
         ),
-        'Lo que le toca a cada persona según el reparto de cada gasto.'
+        'Lo que le toca según el reparto de cada gasto, frente al presupuesto total que puso cada persona.'
       )
     );
   }
@@ -1200,7 +1249,7 @@ export function subtitle() {
 }
 
 export function render() {
-  const items = storeList('gastos');
+  const items = gastosVisibles(storeList('gastos'));
   const frag = h('div', {});
   frag.append(summaryCards(items));
   const bc = budgetCard();
