@@ -70,7 +70,7 @@ export function loadPdfJs() {
   return pdfjsPromise;
 }
 
-export async function openPdf(blob, { nombre = 'Documento.pdf' } = {}) {
+export async function openPdf(blob, { nombre = 'Documento.pdf', pagina = 0 } = {}) {
   let zoom = 1;
   const zoomLabel = h('span', { class: 'docview__zoom' }, '100%');
   const v = shell(nombre, {
@@ -99,7 +99,7 @@ export async function openPdf(blob, { nombre = 'Documento.pdf' } = {}) {
     status.append(h('button', { class: 'btn btn--small', type: 'button', onClick: () => shareBlob(blob, nombre, 'application/pdf') }, 'Abrir en otra app'));
     return;
   }
-  status.textContent = doc.numPages + (doc.numPages === 1 ? ' página' : ' páginas');
+  status.textContent = pagina ? 'Página ' + pagina + ' de ' + doc.numPages : doc.numPages + (doc.numPages === 1 ? ' página' : ' páginas');
 
   const pages = [];
   const renderPage = async (p) => {
@@ -132,6 +132,7 @@ export async function openPdf(blob, { nombre = 'Documento.pdf' } = {}) {
     const vp1 = first.getViewport({ scale: 1 });
     const cssW = Math.min(v.body.clientWidth - 24, 900) * zoom;
     for (let n = 1; n <= doc.numPages; n++) {
+      if (pagina && n !== pagina) continue;
       const el = h('div', { class: 'pdfpage' });
       el.style.minHeight = Math.round((cssW / vp1.width) * vp1.height) + 'px';
       el.style.width = Math.round(cssW) + 'px';
@@ -352,10 +353,10 @@ export async function openPkpass(blob, { nombre = 'Pase', onWallet } = {}) {
 }
 
 // Abre cualquier archivo según su tipo
-export function openFile(blob, { tipo, nombre, onWallet } = {}) {
+export function openFile(blob, { tipo, nombre, onWallet, pagina } = {}) {
   const t = tipo || (blob.type === 'application/pdf' ? 'pdf' : /^image\//.test(blob.type) ? 'imagen' : 'otro');
   if (t === 'pkpass') return openPkpass(blob, { nombre, onWallet });
-  if (t === 'pdf') return openPdf(blob, { nombre });
+  if (t === 'pdf') return openPdf(blob, { nombre, pagina });
   if (t === 'imagen') return openImage(blob, { nombre });
   toast('Este tipo de archivo se abre con otra app', 'info');
   return shareBlob(blob, nombre || 'archivo', blob.type);
