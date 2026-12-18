@@ -1,3 +1,4 @@
+import { grupoPlegable } from '../plegable.js';
 import { h, openForm, confirmDialog, fmtDate, fmtMoney, todayISO, toast, attachContextMenu } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting, set as setSetting } from '../settings.js';
@@ -297,6 +298,7 @@ function dayStrip(items) {
 
 function renderPaises(items) {
   const byPais = groupByPais(items);
+  const byPaisAll = byPais;
   const fragment = h('div', {});
   for (const pais of paisOrder(byPais)) {
     const byFecha = byPais.get(pais);
@@ -308,8 +310,12 @@ function renderPaises(items) {
       paisDone += listItems.filter((i) => i.hecho).length;
     }
     const blocks = days.map(([fecha, listItems]) => dayBlock(fecha, listItems));
+    const hoy = todayISO();
+    const fechas = days.map(([f]) => f).filter((f) => f !== 'Sin fecha');
+    const proximo = fechas.find((f) => f >= hoy);
+    const esActual = !!proximo && days.length > 0 && proximo === [...byPaisAll.values()].flatMap((m) => [...m.keys()]).filter((f) => f >= hoy && f !== 'Sin fecha').sort()[0];
     fragment.append(
-      section(pais, h('div', { class: 'stack' }, ...blocks))
+      grupoPlegable({ clave: 'it:' + pais, titulo: pais, iconName: 'calendario', extra: paisTotal ? paisDone + '/' + paisTotal + ' hechas' : '', cuenta: days.length + (days.length === 1 ? ' día' : ' días'), abierto: esActual, hijos: [h('div', { class: 'stack stack--compact' }, ...blocks)] })
     );
   }
   return fragment;

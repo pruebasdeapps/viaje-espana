@@ -32,6 +32,8 @@ const TYPE_STYLE = {
 const FILE_LABEL = { pdf: 'PDF', pkpass: 'Pass', imagen: 'Imagen', otro: 'Archivo' };
 
 let tipoFilter = '';
+const gruposAbiertos = new Set(); // por defecto todos los grupos van plegados
+const tarjetasAbiertas = new Set();
 let vistaMios = null; // null = según el perfil (miembros ven primero lo suyo)
 const refresh = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 
@@ -84,6 +86,7 @@ function FIELDS() {
 }
 
 export function create() {
+  if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   openForm({
     title: 'Nueva reserva',
     values: { tipo: tipoFilter || '' },
@@ -110,6 +113,7 @@ function canUpload() {
 }
 
 function edit(item) {
+  if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   openForm({
     title: 'Editar reserva',
     values: item,
@@ -126,6 +130,7 @@ function edit(item) {
 const archivoCompartido = (d) => !!d.archivo && storeList('documentos').some((x) => x.id !== d.id && x.archivo === d.archivo);
 
 async function removeItem(d) {
+  if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   if (await confirmDialog('¿Eliminar «' + d.titulo + '»?', { title: 'Eliminar reserva' })) {
     if (d.archivo && !archivoCompartido(d)) {
       await removeStorageFile('entradas', d.archivo).catch(() => {});
@@ -246,6 +251,7 @@ function pickFile(accept, onFile) {
 }
 
 function attachFile(d) {
+  if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   if (!canUpload()) {
     toast('Inicia sesión para subir archivos', 'error');
     return;
@@ -269,6 +275,7 @@ function attachFile(d) {
 }
 
 async function removeArchivo(d) {
+  if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   if (!(await confirmDialog('¿Quitar el archivo adjunto?', { title: 'Quitar archivo', okText: 'Quitar' }))) return;
   try {
     if (!archivoCompartido(d)) {
@@ -500,7 +507,7 @@ export function bulkUpload() {
 export function primaryAction() {
   if (grupo === 'hoteles') return hospedajes.primaryAction();
   if (grupo === 'seguro') return seguro.primaryAction();
-  return { icon: 'plus', label: 'Añadir reserva', onClick: create };
+  return isAdmin() ? { icon: 'plus', label: 'Añadir reserva', onClick: create } : null;
 }
 
 let grupo = 'reservas';
@@ -629,6 +636,9 @@ function renderReservas() {
       const accessories = [];
       if (d.archivo) accessories.push(badge((offline.has(d.archivo) ? '✓ ' : '') + archivoLabel(d.archivo_tipo), offline.has(d.archivo) ? 'green' : 'sea'));
       if (d.asignado) accessories.push(badge(d.asignado, 'soft'));
+      const cuerpo = h('div', { class: 'doc-card__body' });
+      cuerpo.hidden = !tarjetasAbiertas.has(d.id || d.titulo);
+      const card = h('div', { class: 'doc-card' + (tarjetasAbiertas.has(d.id || d.titulo) ? ' doc-card--open' : '') });
       const r = row({
         iconName: st.iconName,
         iconColor: st.iconColor,
@@ -638,7 +648,13 @@ function renderReservas() {
         accessory: accessories.length ? h('span', { class: 'row__accessory' }, ...accessories) : null,
         chevron: true,
         wrap: true,
-        onClick: () => (d.archivo ? openArchivo(d) : edit(d)),
+        onClick: () => {
+          const k = d.id || d.titulo;
+          if (tarjetasAbiertas.has(k)) tarjetasAbiertas.delete(k);
+          else tarjetasAbiertas.add(k);
+          card.classList.toggle('doc-card--open', tarjetasAbiertas.has(k));
+          cuerpo.hidden = !tarjetasAbiertas.has(k);
+        },
       });
       attachContextMenu(r, () => {
         const items2 = [];
@@ -646,24 +662,34 @@ function renderReservas() {
         if (d.archivo && d.pagina) items2.push({ icon: 'documentos', label: 'Abrir el archivo original completo', onClick: () => openArchivo({ ...d, pagina: 0 }) });
         if (d.tipo === 'Vuelo' && checkinUrl(d)) items2.push({ icon: 'avion', label: 'Hacer el check-in (' + (aerolineaDe(d) || 'aerolínea') + ')', onClick: () => openExternal(checkinUrl(d)) });
         if (d.tipo === 'Vuelo') items2.push({ icon: 'avion', label: 'Boarding pass', onClick: () => boardingPass(d) });
-        items2.push({ icon: 'clip', label: d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', onClick: () => attachFile(d) });
-        if (d.archivo) items2.push({ icon: 'tache', label: 'Quitar archivo', danger: true, onClick: () => removeArchivo(d) });
+        if (isAdmin()) items2.push({ icon: 'clip', label: d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', onClick: () => attachFile(d) });
+        if (isAdmin() && d.archivo) items2.push({ icon: 'tache', label: 'Quitar archivo', danger: true, onClick: () => removeArchivo(d) });
         if (d.url) items2.push({ icon: 'enlaces', label: 'Abrir enlace', onClick: () => openExternal(d.url) });
         if (d.ubicacion) items2.push({ icon: 'mapa', label: 'Ver en el mapa', onClick: () => openExternal(mapUrl({ nombre: d.ubicacion, direccion: d.ubicacion })) });
-        items2.push({ icon: 'lapiz', label: 'Editar', onClick: () => edit(d) });
-        items2.push({ icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(d) });
+        if (isAdmin()) items2.push({ icon: 'lapiz', label: 'Editar', onClick: () => edit(d) });
+        if (isAdmin()) items2.push({ icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(d) });
         return items2;
       });
-      if (d.tipo === 'Bus' && d.url) {
-        return h('div', { class: 'vuelo-box' }, r, h('button', { class: 'btn btn--block vuelo-box__checkin', type: 'button', onClick: () => openExternal(d.url) }, icon('tren', { size: 18, strokeWidth: 2 }), 'Comprar billetes de bus'));
-      }
-      if (d.tipo === 'Vuelo' && checkinUrl(d)) {
-        const box = h('div', { class: 'vuelo-box' }, r, fichaVuelo(d), h('button', { class: 'btn btn--block vuelo-box__checkin', type: 'button', onClick: () => openExternal(checkinUrl(d)) }, icon('avion', { size: 18, strokeWidth: 2 }), 'Hacer el check-in · ' + (aerolineaDe(d) || '')));
-        return box;
-      }
-      return r;
+      // Contenido de la tarjeta al abrirla: ficha, acciones y archivo
+      const btn = (iconName, label, onClick, cls = '') => h('button', { class: 'btn btn--small ' + cls, type: 'button', onClick }, icon(iconName, { size: 16, strokeWidth: 2 }), label);
+      if (d.tipo === 'Vuelo') cuerpo.append(fichaVuelo(d));
+      const acciones = h('div', { class: 'doc-card__acts' });
+      if (d.archivo) acciones.append(btn('documentos', d.pagina ? 'Abrir mi página' : 'Abrir archivo', () => openArchivo(d), 'btn--primary'));
+      if (d.tipo === 'Vuelo' && checkinUrl(d)) acciones.append(btn('avion', 'Check-in · ' + (aerolineaDe(d) || ''), () => openExternal(checkinUrl(d)), d.archivo ? '' : 'btn--primary'));
+      if (d.tipo === 'Bus' && d.url) acciones.append(btn('tren', 'Comprar billetes de bus', () => openExternal(d.url), 'btn--primary'));
+      if (d.ubicacion) acciones.append(btn('mapa', 'Mapa', () => openExternal(mapUrl({ nombre: d.ubicacion, direccion: d.ubicacion }))));
+      if (isAdmin()) acciones.append(btn('clip', d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', () => attachFile(d)));
+      if (isAdmin()) acciones.append(btn('lapiz', 'Editar', () => edit(d)));
+      cuerpo.append(acciones);
+      card.append(r, cuerpo);
+      return card;
     });
-    fragment.append(section(tipo, list(...rows)));
+    const k = 'g:' + tipo;
+    const det = h('details', { class: 'grupo-res' }, h('summary', { class: 'grupo-res__head' }, h('span', { class: 'grupo-res__ic' }, icon(styleFor(tipo).iconName, { size: 20, strokeWidth: 2 })), h('b', {}, tipo), h('span', { class: 'grupo-res__n' }, String(rows.length)), icon('chevron', { size: 16, strokeWidth: 2.4 })), h('div', { class: 'grupo-res__body' }, ...rows));
+    if (gruposAbiertos.has(k)) det.open = true;
+    det.addEventListener('toggle', () => (det.open ? gruposAbiertos.add(k) : gruposAbiertos.delete(k)));
+    fragment.append(det);
   }
   return fragment;
 }
+
