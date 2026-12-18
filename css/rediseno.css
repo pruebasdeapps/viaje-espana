@@ -639,3 +639,6 @@ button.wx--tap:active { transform: scale(0.99); }
 .grupo-res__body .wline, .grupo-res__body .wline__box { min-width: 0; max-width: 100%; }
 .grupo-res__body .segmented, .grupo-res__body .chips--scroll { max-width: 100%; }
 .wline__val { paint-order: stroke; stroke: var(--card-bg, #fff); stroke-width: 3px; stroke-linejoin: round; }
+.donut__hole { width: 108px; height: 108px; padding: 0 4px; box-sizing: border-box; overflow: hidden; }
+.donut__hole b { white-space: nowrap; max-width: 100%; }
+.donut-card { min-width: 0; }
