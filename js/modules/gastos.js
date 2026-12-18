@@ -843,28 +843,93 @@ function resumenView(items) {
   );
   const porDia = new Map();
   for (const g of gastos) porDia.set(g.fecha || 'Sin fecha', (porDia.get(g.fecha || 'Sin fecha') || 0) + (g.tipo === 'ingreso' ? -1 : 1) * baseOf(g));
-  const dias = [...porDia.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  if (dias.length) {
-    const maxD = Math.max(0.01, ...dias.map(([, v]) => v));
-    frag.append(
-      section(
-        'Por día',
-        h(
-          'div',
-          { class: 'card' },
-          h(
+  const dias = [...porDia.entries()].filter(([f]) => f !== 'Sin fecha').sort((a, b) => a[0].localeCompare(b[0]));
+  if (dias.length) frag.append(section('Por día', weekDots(dias, total)));
+  return frag;
+}
+
+// Diagrama de puntos por día, un carrusel con una semana (lunes a domingo) por página
+function weekDots(dias, total) {
+  const mapa = new Map(dias);
+  const monday = (iso) => {
+    const d = new Date(iso + 'T12:00:00');
+    return addDaysISO(iso, -((d.getDay() + 6) % 7));
+  };
+  const first = monday(dias[0][0]);
+  const last = monday(dias[dias.length - 1][0]);
+  const semanas = [];
+  for (let m = first; m <= last; m = addDaysISO(m, 7)) semanas.push(m);
+  const maxD = Math.max(0.01, ...dias.map(([, v]) => v));
+  const base = baseCurrency();
+  const nom = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  const corto = (v) => (v >= 1000 ? (v / 1000).toFixed(1).replace('.0', '') + 'k' : String(Math.round(v)));
+  const media = total / dias.length;
+  const hoy = todayISO();
+
+  const slide = (m) => {
+    const dd = Array.from({ length: 7 }, (_, k) => addDaysISO(m, k));
+    const suma = dd.reduce((a, f) => a + Math.max(0, mapa.get(f) || 0), 0);
+    return h(
+      'div',
+      { class: 'wdots__slide' },
+      h('div', { class: 'wdots__head' }, h('b', {}, fmtDate(dd[0]) + ' – ' + fmtDate(dd[6])), h('span', {}, fmtMoney(suma, base))),
+      h(
+        'div',
+        { class: 'wdots__plot' },
+        h('div', { class: 'wdots__avgbox' }, h('span', { class: 'wdots__avg', style: { bottom: Math.round((Math.min(media, maxD) / maxD) * 100) + '%' } }, h('i', {}, 'media'))),
+        ...dd.map((f, k) => {
+          const v = mapa.get(f);
+          const has = v != null;
+          return h(
             'div',
-            { class: 'daybars' },
-            ...dias.map(([f, v]) =>
-              h('div', { class: 'daybars__col', title: fmtDate(f) + ': ' + fmtMoney(v, baseCurrency()) }, h('span', { class: 'daybars__bar', style: { height: Math.max(4, Math.round((v / maxD) * 100)) + '%' } }), h('small', {}, f === 'Sin fecha' ? '—' : String(Number(f.slice(8, 10)))))
-            )
-          ),
-          h('div', { class: 'muted small', style: { marginTop: '10px' } }, 'Media: ' + fmtMoney(total / dias.length, baseCurrency()) + ' por día')
-        )
+            { class: 'wdots__col' + (f === hoy ? ' wdots__col--hoy' : ''), title: fmtDate(f) + (has ? ': ' + fmtMoney(v, base) : ': sin gastos') },
+            h(
+              'div',
+              { class: 'wdots__track' },
+              has
+                ? h('span', { class: 'wdots__pt', style: { bottom: 'calc(' + Math.round((Math.max(0, v) / maxD) * 100) + '% - 7px)' } }, h('em', {}, corto(v)))
+                : h('span', { class: 'wdots__none' })
+            ),
+            h('small', {}, nom[k]),
+            h('small', { class: 'wdots__n' }, String(Number(f.slice(8, 10))))
+          );
+        })
       )
     );
+  };
+
+  const track = h('div', { class: 'wdots__track-wrap' }, ...semanas.map(slide));
+  const dots = h('div', { class: 'wdots__pager' });
+  const prev = h('button', { class: 'icon-btn wdots__nav', type: 'button', 'aria-label': 'Semana anterior', onClick: () => go(cur - 1) }, icon('chevronL', { size: 18, strokeWidth: 2.2 }));
+  const next = h('button', { class: 'icon-btn wdots__nav wdots__nav--next', type: 'button', 'aria-label': 'Semana siguiente', onClick: () => go(cur + 1) }, icon('chevron', { size: 18, strokeWidth: 2.2 }));
+  let cur = Math.max(0, semanas.indexOf(monday(hoy)));
+  if (cur < 0 || (hoy < first || hoy > addDaysISO(last, 6))) cur = semanas.length - 1;
+  const paintPager = () => {
+    dots.replaceChildren(...semanas.map((_, i) => h('span', { class: 'wdots__dot' + (i === cur ? ' wdots__dot--on' : '') })));
+    prev.disabled = cur === 0;
+    next.disabled = cur === semanas.length - 1;
+  };
+  function go(i) {
+    cur = Math.max(0, Math.min(semanas.length - 1, i));
+    track.scrollTo({ left: cur * track.clientWidth, behavior: 'smooth' });
+    paintPager();
   }
-  return frag;
+  track.addEventListener('scroll', () => {
+    const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    if (i !== cur) {
+      cur = i;
+      paintPager();
+    }
+  }, { passive: true });
+  paintPager();
+  requestAnimationFrame(() => { track.scrollLeft = cur * track.clientWidth; });
+  return h(
+    'div',
+    { class: 'card wdots' },
+    h('div', { class: 'wdots__bar' }, prev, dots, next),
+    track,
+    h('div', { class: 'muted small', style: { marginTop: '8px' } }, 'Media: ' + fmtMoney(media, base) + ' por día · desliza para cambiar de semana')
+  );
 }
 
 export function subtitle() {

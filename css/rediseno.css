@@ -454,3 +454,28 @@ body {
 button.wx--tap { width: 100%; text-align: left; font: inherit; color: inherit; border: 0; cursor: pointer; display: block; }
 button.wx--tap:active { transform: scale(0.99); }
 .undo-btn { margin-left: 10px; min-height: 44px; }
+
+/* Diagrama de puntos por día con carrusel semanal */
+.wdots__bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.wdots__pager { display: flex; gap: 6px; align-items: center; max-width: 60%; overflow: hidden; }
+.wdots__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line, #cfd5e2); flex: none; }
+.wdots__dot--on { background: var(--accent); width: 18px; border-radius: 6px; }
+.wdots__nav:disabled { opacity: 0.3; }
+.wdots__track-wrap { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.wdots__track-wrap::-webkit-scrollbar { display: none; }
+.wdots__slide { flex: 0 0 100%; scroll-snap-align: start; min-width: 0; }
+.wdots__head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; font-size: 14px; }
+.wdots__head span { font-weight: 700; }
+.wdots__plot { position: relative; display: flex; gap: 2px; padding-top: 18px; }
+.wdots__avgbox { position: absolute; left: 0; right: 0; top: 18px; height: 130px; pointer-events: none; }
+.wdots__avg { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--ink-2); opacity: 0.5; pointer-events: none; margin-bottom: 0; transform: translateY(0); }
+.wdots__avg i { position: absolute; right: 0; top: -15px; font-size: 11px; font-style: normal; color: var(--ink-2); }
+.wdots__col { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.wdots__col small { font-size: 12px; color: var(--ink-2); font-weight: 600; line-height: 1.3; }
+.wdots__n { font-weight: 500 !important; }
+.wdots__col--hoy small { color: var(--accent); font-weight: 800; }
+.wdots__track { position: relative; height: 130px; width: 100%; }
+.wdots__track::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line, rgba(120,130,150,.25)); }
+.wdots__pt { position: absolute; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.wdots__pt em { position: absolute; bottom: 17px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.wdots__none { position: absolute; left: 50%; bottom: -2px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--line, #cfd5e2); }
