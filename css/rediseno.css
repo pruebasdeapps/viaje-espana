@@ -754,3 +754,18 @@ button.wx--tap:active { transform: scale(0.99); }
 html, body { overscroll-behavior-y: none; }
 .tabbar, .appbar { transform: translate3d(0, 0, 0); -webkit-transform: translate3d(0, 0, 0); will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .tabbar { bottom: 0 !important; }
+
+/* Cuenta atrás con calendario */
+.hm-count--cal { display: block; padding: 12px 14px 14px; cursor: default; }
+.hm-count__top { display: flex; align-items: center; gap: 16px; width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; padding: 2px 4px; cursor: pointer; }
+.hm-count__top > svg { color: var(--accent); flex: none; }
+.cal2 { margin-top: 10px; }
+.cal2__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.cal2__mes { font-size: 15px; font-weight: 800; }
+.cal2__nav { width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--fill-2, rgba(0,0,0,.05)); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.cal2__nav:disabled { opacity: .3; cursor: default; }
+.cal2__svg { touch-action: pan-y; }
+.cal2__legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.cal2__leg { display: inline-flex; align-items: center; gap: 5px; }
+.cal2__leg i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.hm-chk { margin-top: 12px; }
