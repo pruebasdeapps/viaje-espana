@@ -101,6 +101,46 @@ export function settleCents(bal) {
   return out;
 }
 
+// Liquidación proporcional: cada deudor paga a cada acreedor en proporción a lo que a este se le debe,
+// así cada deuda (p. ej. las entradas de uno) se reparte entre todos los que deben. Deja todo a cero.
+export function settleProporcionalCents(bal) {
+  const debtors = [];
+  const creditors = [];
+  for (const [name, v] of bal) {
+    if (v < 0) debtors.push({ name, v: -v });
+    else if (v > 0) creditors.push({ name, v });
+  }
+  debtors.sort((a, b) => b.v - a.v || a.name.localeCompare(b.name));
+  creditors.sort((a, b) => b.v - a.v || a.name.localeCompare(b.name));
+  const falta = new Map(creditors.map((c) => [c.name, c.v]));
+  const out = [];
+  debtors.forEach((d, i) => {
+    let parts;
+    if (i === debtors.length - 1) {
+      // el último ajusta los céntimos: paga exactamente lo que falta por cobrar
+      parts = new Map(creditors.map((c) => [c.name, Math.min(falta.get(c.name), d.v)]));
+      let rest = d.v - [...parts.values()].reduce((x, y) => x + y, 0);
+      for (const c of creditors) {
+        if (rest <= 0) break;
+        const room = falta.get(c.name) - parts.get(c.name);
+        const add = Math.min(room, rest);
+        parts.set(c.name, parts.get(c.name) + add);
+        rest -= add;
+      }
+    } else {
+      parts = distribute(d.v, creditors.map((c) => ({ name: c.name, w: falta.get(c.name) })));
+    }
+    for (const c of creditors) {
+      const cents = Math.min(parts.get(c.name) || 0, falta.get(c.name));
+      if (cents > 0) {
+        out.push({ from: d.name, to: c.name, cents });
+        falta.set(c.name, falta.get(c.name) - cents);
+      }
+    }
+  });
+  return out;
+}
+
 // Lo que le corresponde pagar a una persona (sin reembolsos), en céntimos.
 export function myShareCents(items, person, opts = {}) {
   const everyone = opts.everyone || [];

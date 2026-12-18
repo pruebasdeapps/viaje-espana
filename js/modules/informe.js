@@ -2,7 +2,7 @@
 import { h, toast, fmtDate, todayISO } from '../ui.js';
 import { list as storeList } from '../store.js';
 import { get as getSetting, all as settingsAll } from '../settings.js';
-import { amountInBase, balancesCents, settleCents, sharesOf, groupTotalCents, TIPOS } from '../split.js';
+import { amountInBase, balancesCents, settleCents, settleProporcionalCents, sharesOf, groupTotalCents, TIPOS } from '../split.js';
 import { penRate } from '../fx.js';
 
 const VENDOR = new URL('../../vendor/', import.meta.url).href;
@@ -142,7 +142,7 @@ export async function downloadExpenseReport() {
   );
 
   // Liquidación
-  const transfers = settleCents(bal);
+  const transfers = settleProporcionalCents(bal);
   table(
     'Cómo saldar cuentas',
     ['Quién paga', 'A quién', 'Importe', 'En soles'],

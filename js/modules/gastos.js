@@ -10,7 +10,7 @@ import { elegirJustificante, subirJustificante, quitarArchivoJustificante, abrir
 import { uid } from '../ui.js';
 import { budgetCard } from './presupuesto.js';
 import { downloadExpenseReport } from './informe.js';
-import { amountInBase, balancesCents, settleCents, sharesOf, myShareCents, groupTotalCents, validateSplit, participantsOf as splitParticipants, TIPOS } from '../split.js';
+import { amountInBase, balancesCents, settleCents, settleProporcionalCents, sharesOf, myShareCents, groupTotalCents, validateSplit, participantsOf as splitParticipants, TIPOS } from '../split.js';
 
 export const meta = { key: 'gastos', label: 'Gastos', icon: 'euro' };
 
@@ -80,7 +80,7 @@ export function computeBalances(items) {
 }
 export function settle(balances) {
   const cents = new Map([...balances].map(([k, v]) => [k, Math.round(v * 100)]));
-  return settleCents(cents).map((t) => ({ from: t.from, to: t.to, amount: t.cents / 100 }));
+  return settleProporcionalCents(cents).map((t) => ({ from: t.from, to: t.to, amount: t.cents / 100 }));
 }
 export function groupTotal(items) {
   return groupTotalCents(items, { base: baseCurrency(), rates: rates() }) / 100;
@@ -602,7 +602,7 @@ function summaryCards(items) {
   const bal = balancesCents(items, o);
   const myBal = me() ? bal.get(me()) || 0 : null;
   // Al tocar «Debes / Te deben» se despliegan los reembolsos pendientes de esta persona.
-  const mios = me() ? settleCents(bal).filter((t) => t.from === me() || t.to === me()) : [];
+  const mios = me() ? settleProporcionalCents(bal).filter((t) => t.from === me() || t.to === me()) : [];
   const panel = h(
     'div',
     { class: 'bal-panel', hidden: true },
@@ -801,7 +801,7 @@ function saldosView(items) {
       )
     )
   );
-  const transfers = settleCents(bal);
+  const transfers = settleProporcionalCents(bal);
   frag.append(
     section(
       '¿Cómo saldar cuentas?',
