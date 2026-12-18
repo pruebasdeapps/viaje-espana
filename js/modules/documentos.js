@@ -86,6 +86,7 @@ function FIELDS() {
 }
 
 export function create() {
+  if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   openForm({
     title: 'Nueva reserva',
     values: { tipo: tipoFilter || '' },
@@ -112,6 +113,7 @@ function canUpload() {
 }
 
 function edit(item) {
+  if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   openForm({
     title: 'Editar reserva',
     values: item,
@@ -128,6 +130,7 @@ function edit(item) {
 const archivoCompartido = (d) => !!d.archivo && storeList('documentos').some((x) => x.id !== d.id && x.archivo === d.archivo);
 
 async function removeItem(d) {
+  if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   if (await confirmDialog('¿Eliminar «' + d.titulo + '»?', { title: 'Eliminar reserva' })) {
     if (d.archivo && !archivoCompartido(d)) {
       await removeStorageFile('entradas', d.archivo).catch(() => {});
@@ -248,6 +251,7 @@ function pickFile(accept, onFile) {
 }
 
 function attachFile(d) {
+  if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   if (!canUpload()) {
     toast('Inicia sesión para subir archivos', 'error');
     return;
@@ -271,6 +275,7 @@ function attachFile(d) {
 }
 
 async function removeArchivo(d) {
+  if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   if (!(await confirmDialog('¿Quitar el archivo adjunto?', { title: 'Quitar archivo', okText: 'Quitar' }))) return;
   try {
     if (!archivoCompartido(d)) {
@@ -502,7 +507,7 @@ export function bulkUpload() {
 export function primaryAction() {
   if (grupo === 'hoteles') return hospedajes.primaryAction();
   if (grupo === 'seguro') return seguro.primaryAction();
-  return { icon: 'plus', label: 'Añadir reserva', onClick: create };
+  return isAdmin() ? { icon: 'plus', label: 'Añadir reserva', onClick: create } : null;
 }
 
 let grupo = 'reservas';
@@ -657,12 +662,12 @@ function renderReservas() {
         if (d.archivo && d.pagina) items2.push({ icon: 'documentos', label: 'Abrir el archivo original completo', onClick: () => openArchivo({ ...d, pagina: 0 }) });
         if (d.tipo === 'Vuelo' && checkinUrl(d)) items2.push({ icon: 'avion', label: 'Hacer el check-in (' + (aerolineaDe(d) || 'aerolínea') + ')', onClick: () => openExternal(checkinUrl(d)) });
         if (d.tipo === 'Vuelo') items2.push({ icon: 'avion', label: 'Boarding pass', onClick: () => boardingPass(d) });
-        items2.push({ icon: 'clip', label: d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', onClick: () => attachFile(d) });
-        if (d.archivo) items2.push({ icon: 'tache', label: 'Quitar archivo', danger: true, onClick: () => removeArchivo(d) });
+        if (isAdmin()) items2.push({ icon: 'clip', label: d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', onClick: () => attachFile(d) });
+        if (isAdmin() && d.archivo) items2.push({ icon: 'tache', label: 'Quitar archivo', danger: true, onClick: () => removeArchivo(d) });
         if (d.url) items2.push({ icon: 'enlaces', label: 'Abrir enlace', onClick: () => openExternal(d.url) });
         if (d.ubicacion) items2.push({ icon: 'mapa', label: 'Ver en el mapa', onClick: () => openExternal(mapUrl({ nombre: d.ubicacion, direccion: d.ubicacion })) });
-        items2.push({ icon: 'lapiz', label: 'Editar', onClick: () => edit(d) });
-        items2.push({ icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(d) });
+        if (isAdmin()) items2.push({ icon: 'lapiz', label: 'Editar', onClick: () => edit(d) });
+        if (isAdmin()) items2.push({ icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(d) });
         return items2;
       });
       // Contenido de la tarjeta al abrirla: ficha, acciones y archivo
@@ -673,8 +678,8 @@ function renderReservas() {
       if (d.tipo === 'Vuelo' && checkinUrl(d)) acciones.append(btn('avion', 'Check-in · ' + (aerolineaDe(d) || ''), () => openExternal(checkinUrl(d)), d.archivo ? '' : 'btn--primary'));
       if (d.tipo === 'Bus' && d.url) acciones.append(btn('tren', 'Comprar billetes de bus', () => openExternal(d.url), 'btn--primary'));
       if (d.ubicacion) acciones.append(btn('mapa', 'Mapa', () => openExternal(mapUrl({ nombre: d.ubicacion, direccion: d.ubicacion }))));
-      acciones.append(btn('clip', d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', () => attachFile(d)));
-      acciones.append(btn('lapiz', 'Editar', () => edit(d)));
+      if (isAdmin()) acciones.append(btn('clip', d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', () => attachFile(d)));
+      if (isAdmin()) acciones.append(btn('lapiz', 'Editar', () => edit(d)));
       cuerpo.append(acciones);
       card.append(r, cuerpo);
       return card;

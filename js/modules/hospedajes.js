@@ -1,3 +1,5 @@
+import { isAdmin } from '../profiles.js';
+import { grupoPlegable } from '../plegable.js';
 import { h, openForm, confirmDialog, fmtDate, fmtMoney, toast, attachContextMenu, todayISO } from '../ui.js';
 import { openExternal } from '../platform.js';
 import { list as storeList, save, remove } from '../store.js';
@@ -22,6 +24,7 @@ const FIELDS = [
 ];
 
 export function create() {
+  if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   openForm({
     title: 'Nuevo hospedaje',
     fields: FIELDS,
@@ -33,6 +36,7 @@ export function create() {
 }
 
 function edit(item) {
+  if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   openForm({
     title: 'Editar hospedaje',
     values: item,
@@ -46,6 +50,7 @@ function edit(item) {
 }
 
 async function removeItem(item) {
+  if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   if (await confirmDialog('¿Eliminar «' + item.nombre + '»?', { title: 'Eliminar hospedaje' })) {
     await remove(item.id);
     toast('Eliminado', 'success');
@@ -68,7 +73,7 @@ function nightsOf(x) {
 }
 
 export function primaryAction() {
-  return { icon: 'plus', label: 'Añadir hospedaje', onClick: create };
+  return isAdmin() ? { icon: 'plus', label: 'Añadir hospedaje', onClick: create } : null;
 }
 
 export function subtitle() {
@@ -109,7 +114,7 @@ export function render() {
         detailStrong: true,
         wrap: true,
         className: now ? 'row--highlight' : '',
-        onClick: () => edit(h),
+        onClick: () => (isAdmin() ? edit(h) : null),
       });
       attachContextMenu(r, () =>
         placeActions(
@@ -117,15 +122,15 @@ export function render() {
           {
             extra: [
               h.url ? { icon: 'enlaces', label: 'Abrir enlace', onClick: () => openExternal(h.url) } : null,
-              { icon: 'lapiz', label: 'Editar', onClick: () => edit(h) },
-              { icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(h) },
+              isAdmin() ? { icon: 'lapiz', label: 'Editar', onClick: () => edit(h) } : null,
+              isAdmin() ? { icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(h) } : null,
             ].filter(Boolean),
           }
         )
       );
       return r;
     });
-    fragment.append(section(ciudad, list(...rows)));
+    fragment.append(grupoPlegable({ clave: 'hosp:' + ciudad, titulo: ciudad, iconName: 'casa', cuenta: rows.length, hijos: [list(...rows)] }));
   }
   return fragment;
 }

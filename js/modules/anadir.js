@@ -1,5 +1,6 @@
 // Botón + de la barra inferior: añadir lo más habitual en un par de toques.
 import { h, icon, openSheet, closeSheet } from '../ui.js';
+import { isAdmin } from '../profiles.js';
 import { create as addGasto } from './gastos.js';
 import { create as addActividad } from './itinerario.js';
 import { create as addLugar } from './lugares.js';
@@ -14,7 +15,7 @@ const ITEMS = [
   { ic: 'euro', lb: 'Gasto', color: 'sea', fn: () => addGasto() },
   { ic: 'calendario', lb: 'Actividad', color: 'sun', fn: () => addActividad() },
   { ic: 'lugares', lb: 'Lugar', color: 'coral', fn: () => addLugar() },
-  { ic: 'documentos', lb: 'Reserva', color: 'plum', fn: () => addReserva() },
+  { ic: 'documentos', lb: 'Reserva', color: 'plum', fn: () => addReserva(), soloAdmin: true },
   { ic: 'reloj', lb: 'Recordatorio', color: 'rose', fn: () => addRecordatorio() },
   { ic: 'notas', lb: 'Nota privada', color: 'teal', fn: () => addNota() },
   { ic: 'maleta', lb: 'Equipaje', color: 'olive', fn: () => addEquipaje() },
@@ -29,7 +30,7 @@ export function openAdd() {
   const grid = h(
     'div',
     { class: 'add-grid' },
-    ...ITEMS.map((it) =>
+    ...ITEMS.filter((it) => !it.soloAdmin || isAdmin()).map((it) =>
       h('button', { class: 'add-item', type: 'button', onClick: go(it.fn) }, h('span', { class: 'add-item__ic qa__ic--' + it.color }, icon(it.ic, { size: 22, strokeWidth: 2 })), h('span', { class: 'add-item__lb' }, it.lb))
     )
   );
