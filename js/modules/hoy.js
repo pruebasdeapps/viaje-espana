@@ -257,7 +257,6 @@ function weatherCard(ciudad, hoy) {
   const cargar = () =>
     resolveCoords(ciudad)
       .then((c) => {
-        coords = c;
         if (!c) return [null, null];
         return Promise.all([forecast(c.lat, c.lng, hoy, { ahora: true }), forecast(c.lat, c.lng, addDays(hoy, 1))]);
       })
