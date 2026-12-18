@@ -1255,7 +1255,9 @@ export function render() {
       )
     );
   frag.append(summaryCards(items));
-  const bc = budgetCard();
+  const bc0 = budgetCard();
+  // Con presupuesto puesto, va en un desplegable cerrado (dentro conserva el botón «Editar»).
+  const bc = bc0 && !bc0.classList.contains('budget--empty') ? grupoPlegable({ clave: 'mi-presupuesto', titulo: 'Mi presupuesto', iconName: 'grafica', hijos: [bc0] }) : bc0;
   if (bc) frag.append(bc);
   frag.append(
     h(

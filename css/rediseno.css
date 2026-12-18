@@ -734,3 +734,9 @@ button.wx--tap:active { transform: scale(0.99); }
 .tc-prog--over b { color: var(--c-red, #ef4444); }
 .tc-prog__foot { font-weight: 500; }
 .vista-claudia { margin-bottom: 12px; }
+
+/* Mi presupuesto desplegable dentro de Gastos */
+.grupo-res__body .budget { background: none; border: 0; box-shadow: none; padding: 4px 2px 2px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.grupo-res__body .budget { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding: 0 !important; margin: 0 !important; }
+.grupo-res__body .budget__head { justify-content: flex-end; }
+.grupo-res__body .budget__head b { display: none; }
