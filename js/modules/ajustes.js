@@ -6,7 +6,7 @@ import { exportJSON, importJSON, resetAll, list as storeList, dedupeLocal } from
 import { login, signup, logout, currentUser, onStatus, syncNow } from '../sync.js';
 import { icsExport } from '../platform.js';
 import { section, row, list } from './common.js';
-import { myProfile, isAdmin, profilesMode, adminCall, changeMyPassword, loadMyProfile, FAMILIA_PREDETERMINADA } from '../profiles.js';
+import { verComo, setVerComo, myProfile, isAdmin, profilesMode, adminCall, changeMyPassword, loadMyProfile, FAMILIA_PREDETERMINADA } from '../profiles.js';
 import { avatar } from '../ui.js';
 import { renderHistory } from './itinerario.js';
 
@@ -456,6 +456,30 @@ function familiaSection() {
   return section('Familia y accesos', body, 'Cada persona entra con su nombre, su contraseña y, la primera vez en cada móvil, su código de acceso personal (solo tú lo ves). Todos ven y editan el mismo viaje.');
 }
 
+// Solo para el administrador: ver la app con los ojos de un miembro (no cambia permisos reales).
+function probarComoSection() {
+  const nombres = (get('people') || []).filter((p) => p && p !== (myProfile() || {}).nombre);
+  return section(
+    'Probar como usuario',
+    list(
+      ...nombres.map((n) =>
+        row({
+          leading: avatar(n),
+          title: 'Ver como ' + n,
+          sub: 'Mira la app como la ve ' + n,
+          chevron: true,
+          onClick: () => {
+            setVerComo(n);
+            location.hash = '#/hoy';
+            location.reload();
+          },
+        })
+      )
+    ),
+    'Solo cambia lo que ves en este navegador, hasta que pulses «Salir» en la barra de arriba. Lo que añadas mientras pruebas se guarda de verdad.'
+  );
+}
+
 function miPerfilSection() {
   const me = myProfile();
   if (!me) return null;
@@ -570,8 +594,10 @@ export function render() {
 
   if (profilesOn) {
     fragment.append(miPerfilSection());
-    if (me.rol === 'admin') fragment.append(familiaSection());
-    else {
+    if (me.rol === 'admin') {
+      fragment.append(familiaSection());
+      fragment.append(probarComoSection());
+    } else {
       // Los demás miembros solo ven su perfil y el tema; la operativa es del administrador.
       fragment.append(
         section(

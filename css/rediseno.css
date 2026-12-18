@@ -644,3 +644,8 @@ button.wx--tap:active { transform: scale(0.99); }
 .donut-card { min-width: 0; }
 .bar-item__total { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 16px 4px; font-size: 14px; color: var(--ink-2); }
 .bar-item__total b { font-size: 20px; color: var(--ink); }
+
+/* Probar como usuario */
+.vercomo { position: fixed; left: 0; right: 0; top: 0; z-index: 9999; display: flex; justify-content: center; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top) + 4px) 12px 5px; background: #FF7A59; color: #fff; font-size: 13px; font-weight: 700; }
+.vercomo button { background: #fff; color: #FF7A59; border: 0; border-radius: 999px; padding: 3px 12px; font-weight: 800; font-size: 12.5px; }
+.con-vercomo #appbar { margin-top: calc(env(safe-area-inset-top) + 28px); }

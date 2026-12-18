@@ -117,6 +117,9 @@ export function startTour() {
 
 // Arranca sola la primera vez de cada persona
 export function maybeStartTour() {
+  try {
+    if (sessionStorage.getItem('viaje.verComo')) return; // probando como otro usuario: sin guía
+  } catch {}
   if (tourDone()) return;
   setTimeout(() => {
     if (document.querySelector('.sheet-overlay, .chat-overlay, .docview, .gate')) {
