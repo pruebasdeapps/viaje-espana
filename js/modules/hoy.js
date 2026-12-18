@@ -1,4 +1,4 @@
-import { h, fmtDateLong, fmtDate, todayISO, icon, actionSheet } from '../ui.js';
+import { h, fmtDateLong, fmtDate, todayISO, icon, actionSheet, onViewCleanup } from '../ui.js';
 import { openExternal, telUrl, directionsUrl, isIOS } from '../platform.js';
 import { list as storeList } from '../store.js';
 import { get as getSetting } from '../settings.js';
@@ -8,7 +8,7 @@ import { allReminders, reminderRow } from './recordatorios.js';
 import { openDay } from './itinerario.js';
 import { openArchivo, archivoLabel } from './documentos.js';
 import { current as seguroActual } from './seguro.js';
-import { openSearch } from './buscar.js';
+import { abrirCheckins, checkinsPendientes } from '../checkin.js';
 import { forecast, resolveCoords, cityForMoment, tempAdvice } from '../weather.js';
 import { CITY_COUNTRY } from '../geo.js';
 import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
@@ -119,17 +119,6 @@ const addDays = (iso, n) => {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 };
 
-// ---- Barra de búsqueda
-function askBar() {
-  return h(
-    'button',
-    { class: 'askbar', type: 'button', onClick: openSearch },
-    h('span', { class: 'askbar__ic' }, icon('buscar', { size: 20, strokeWidth: 2 })),
-    h('span', { class: 'askbar__txt' }, 'Buscar en el viaje…'),
-    icon('buscar', { size: 18, strokeWidth: 2 })
-  );
-}
-
 // ---- Tarjeta del día
 function heroCard({ phase, tripStart, tripEnd, hoy }) {
   const name = getSetting('tripName') || 'Nuestro viaje';
@@ -214,8 +203,11 @@ function wxCol(label, el) {
   return h('div', { class: 'wx__col' }, h('small', {}, label), el);
 }
 function weatherCard(ciudad, hoy) {
-  const hoyBox = h('div', { class: 'wx__body' }, h('span', { class: 'wx__t' }, '—'));
-  const manBox = h('div', { class: 'wx__body' }, h('span', { class: 'wx__t' }, '—'));
+  const tEl = h('span', { class: 'wx2__t' }, '—');
+  const mmEl = h('span', { class: 'wx2__mm' });
+  const msgEl = h('div', { class: 'wx2__msg' }, navigator.onLine ? 'Cargando el tiempo…' : 'Se actualiza al tener conexión');
+  const icoEl = h('span', { class: 'wx2__ico' });
+  const manEl = h('span', { class: 'wx2__man' }, '—');
   let coords = null;
   // Al tocarlo: previsión completa en la app del tiempo del móvil (iPhone) o en Google (todos)
   const abrirTiempo = () => {
@@ -230,60 +222,124 @@ function weatherCard(ciudad, hoy) {
   };
   const card = h(
     'button',
-    { class: 'wx wx--tap', type: 'button', 'aria-label': 'Tiempo en ' + (ciudad || 'tu destino') + '. Ver previsión completa', onClick: abrirTiempo },
-    h('div', { class: 'wx__head' }, h('b', {}, ciudad || 'Tu destino'), h('small', {}, 'Tiempo · ver previsión')),
-    h('div', { class: 'wx__cols' }, wxCol('Hoy', hoyBox), wxCol('Mañana', manBox))
+    { class: 'wx2 wx2--warm', type: 'button', 'aria-label': 'Tiempo en ' + (ciudad || 'tu destino') + '. Ver previsión completa', onClick: abrirTiempo },
+    h(
+      'div',
+      { class: 'wx2__main' },
+      h(
+        'div',
+        { class: 'wx2__body' },
+        h('div', { class: 'wx2__city' }, icon('lugares', { size: 17, strokeWidth: 2.2 }), h('b', {}, ciudad || 'Tu destino'), icon('chevron', { size: 15, strokeWidth: 2.4 })),
+        h('div', { class: 'wx2__row' }, tEl, mmEl),
+        msgEl
+      ),
+      icoEl
+    ),
+    h('div', { class: 'wx2__strip' }, h('span', {}, 'Mañana'), manEl)
   );
-  const paint = (box, w) => {
-    if (!w) {
-      box.replaceChildren(h('span', { class: 'wx__msg' }, navigator.onLine ? 'Sin previsión aún' : 'Se actualiza al tener conexión'));
-      return;
+  const paint = (a, b) => {
+    card.classList.toggle('wx2--empty', !a);
+    if (!a) {
+      tEl.textContent = '—';
+      mmEl.textContent = '';
+      icoEl.replaceChildren();
+      msgEl.textContent = navigator.onLine ? 'Sin previsión aún' : 'Se actualiza al tener conexión';
+    } else {
+      tEl.textContent = Math.round(a.tmax) + '°';
+      mmEl.textContent = 'Máx ' + Math.round(a.tmax) + '° · Mín ' + Math.round(a.tmin) + '°';
+      icoEl.replaceChildren(icon(a.ico, { size: 66, strokeWidth: 1.6 }));
+      msgEl.textContent = tempAdvice(a.tmin).text;
+      card.classList.toggle('wx2--cool', a.tmax < 18);
+      card.classList.toggle('wx2--warm', a.tmax >= 18);
     }
-    const adv = tempAdvice(w.tmin);
-    box.replaceChildren(
-      h('div', { class: 'wx__line' }, icon(w.ico, { size: 22, strokeWidth: 1.8 }), h('span', { class: 'wx__t' }, Math.round(w.tmax) + '°'), h('span', { class: 'wx__min' }, '/ ' + Math.round(w.tmin) + '°')),
-      h('span', { class: 'wx__msg wx__msg--' + adv.level }, adv.text)
-    );
+    manEl.replaceChildren(...(b ? [icon(b.ico, { size: 17, strokeWidth: 2 }), document.createTextNode(Math.round(b.tmax) + '°')] : [document.createTextNode('—')]));
   };
-  resolveCoords(ciudad)
-    .then((c) => {
-      coords = c;
-      if (!c) return Promise.all([null, null]);
-      return Promise.all([forecast(c.lat, c.lng, hoy), forecast(c.lat, c.lng, addDays(hoy, 1))]);
-    })
-    .then(([a, b]) => {
-      paint(hoyBox, a);
-      paint(manBox, b);
-    })
-    .catch(() => {
-      paint(hoyBox, null);
-      paint(manBox, null);
-    });
+  // Se actualiza sola: al abrir, al recuperar wifi o datos, y cada media hora mientras está a la vista.
+  let vivo = true;
+  const cargar = () =>
+    resolveCoords(ciudad)
+      .then((c) => {
+        coords = c;
+        if (!c) return [null, null];
+        return Promise.all([forecast(c.lat, c.lng, hoy), forecast(c.lat, c.lng, addDays(hoy, 1))]);
+      })
+      .then(([a, b]) => vivo && paint(a, b))
+      .catch(() => vivo && paint(null, null));
+  cargar();
+  const reintentar = () => cargar();
+  window.addEventListener('online', reintentar);
+  const t = setInterval(cargar, 30 * 60 * 1000);
+  onViewCleanup(() => {
+    vivo = false;
+    clearInterval(t);
+    window.removeEventListener('online', reintentar);
+  });
   return card;
 }
 
-// ---- Lo que necesito ahora (aeropuerto, estación, emergencias)
-function nowTiles() {
-  const hoy = todayISO();
-  const docs = storeList('documentos').filter((d) => d.tipo === 'Vuelo' || d.tipo === 'Tren' || d.tipo === 'Bus');
-  const yo = getSetting('currentPerson');
-  // Mi próximo vuelo, tren o bus (solo los míos; los de otros no cuentan).
-  const mios = docs.filter((d) => !yo || esDe(d, yo));
-  const proximo = mios.filter((d) => d.fecha && d.fecha >= hoy).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')))[0] || null;
-  const s = seguroActual();
-  const tile = (ic, color, titulo, sub, fn) =>
-    h('button', { class: 'now__tile', type: 'button', onClick: fn }, h('span', { class: 'now__ic qa__ic--' + color }, icon(ic, { size: 22, strokeWidth: 2 })), h('b', {}, titulo), h('small', {}, sub));
-  return section(
-    'Lo que necesito ahora',
-    h(
-      'div',
-      { class: 'now' },
-      tile('museo', 'olive', 'Cartera', carteraMod.resumen(), carteraMod.abrir),
-      tile('documentos', 'plum', 'Billete', proximo ? [diaLabel(proximo.fecha), proximo.hora].filter(Boolean).join(' · ') : 'Sin billetes', () => (proximo ? (proximo.archivo ? openArchivo(proximo) : detalleBillete(proximo)) : (location.hash = '#/cartera'))),
-      tile('candado', 'coral', 'Seguro', s ? 'Ficha' : 'Rellénalo', () => (location.hash = '#/seguro')),
-      tile('telefono', 'sea', 'Asistencia', s && s.telefono ? 'Llamar 24 h' : 'Añade el teléfono', () => (s && s.telefono ? openExternal(telUrl(s.telefono)) : (location.hash = '#/seguro')))
-    )
+// ---- Cuenta atrás compacta (antes del viaje)
+function countdownCard({ tripStart, tripEnd, hoy }) {
+  const days = daysBetween(tripStart, hoy);
+  const frac = Math.max(0.04, 1 - Math.min(days, 120) / 120);
+  const R = 40;
+  const C = 2 * Math.PI * R;
+  const ring = `<svg width="76" height="76" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="${R}" fill="none" stroke="currentColor" stroke-opacity=".16" stroke-width="9"/><circle cx="46" cy="46" r="${R}" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - frac)).toFixed(1)}" transform="rotate(-90 46 46)"/></svg>`;
+  const ringBox = h('div', { class: 'hm-count__ring' });
+  ringBox.innerHTML = ring;
+  ringBox.append(h('b', {}, String(days)));
+  return h(
+    'button',
+    { class: 'hm-count', type: 'button', onClick: () => (location.hash = '#/itinerario') },
+    ringBox,
+    h('div', { class: 'hm-count__txt' }, h('b', {}, days === 1 ? 'día para el viaje' : 'días para el viaje'), tripEnd ? h('small', {}, icon('calendario', { size: 15, strokeWidth: 2 }), fmtDate(tripStart) + ' → ' + fmtDate(tripEnd)) : null),
+    icon('chevron', { size: 20, strokeWidth: 2.4 })
   );
+}
+
+// ---- Lo que necesito ahora (billete, cartera, check-in / seguro)
+function proximoBillete() {
+  const hoy = todayISO();
+  const yo = getSetting('currentPerson');
+  const docs = storeList('documentos').filter((d) => d.tipo === 'Vuelo' || d.tipo === 'Tren' || d.tipo === 'Bus');
+  // Solo mis billetes; los de otros no cuentan.
+  return docs.filter((d) => (!yo || esDe(d, yo)) && d.fecha && d.fecha >= hoy).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')))[0] || null;
+}
+function abrirBillete(d) {
+  if (!d) return void (location.hash = '#/cartera');
+  return d.archivo ? openArchivo(d) : detalleBillete(d);
+}
+function billeteCard(d) {
+  return h(
+    'button',
+    { class: 'hm-bill', type: 'button', onClick: () => abrirBillete(d) },
+    h('span', { class: 'hm-bill__ic' }, icon(d.tipo === 'Vuelo' ? 'avion' : 'documentos', { size: 22, strokeWidth: 1.9 })),
+    h('span', { class: 'hm-bill__txt' }, h('small', {}, 'TU PRÓXIMO BILLETE'), h('b', {}, d.titulo || d.tipo), h('span', {}, [diaLabel(d.fecha), d.hora, d.aerolinea].filter(Boolean).join(' · '))),
+    icon('chevron', { size: 20, strokeWidth: 2.4 })
+  );
+}
+function hmTile(ic, color, titulo, sub, fn) {
+  return h('button', { class: 'hm-tile', type: 'button', onClick: fn }, h('span', { class: 'hm-tile__ic qa__ic--' + color }, icon(ic, { size: 20, strokeWidth: 2 })), h('span', { class: 'hm-tile__txt' }, h('b', {}, titulo), h('small', {}, sub)));
+}
+function nowSection(phase) {
+  const hoy = todayISO();
+  const prox = proximoBillete();
+  // Antes del viaje el billete va siempre; durante el viaje, solo si es hoy o mañana.
+  const verBillete = prox && (phase !== 'during' || daysBetween(prox.fecha, hoy) <= 1);
+  const s = seguroActual();
+  const pend = checkinsPendientes().length;
+  const tiles =
+    phase === 'during'
+      ? [hmTile('museo', 'olive', 'Cartera', carteraMod.resumen(), carteraMod.abrir), hmTile('candado', 'coral', 'Seguro', s && s.telefono ? 'Llamar 24 h' : s ? 'Ficha' : 'Rellénalo', () => (s && s.telefono ? openExternal(telUrl(s.telefono)) : (location.hash = '#/seguro')))]
+      : [hmTile('museo', 'olive', 'Cartera', carteraMod.resumen(), carteraMod.abrir), hmTile('check', 'sea', 'Check-in', pend ? pend + (pend === 1 ? ' pendiente' : ' pendientes') : 'Vuelos', abrirCheckins)];
+  return section(phase === 'during' ? 'Por si lo necesitas' : 'Lo que necesito ahora', h('div', { class: 'hm-now' }, verBillete ? billeteCard(prox) : null, h('div', { class: 'hm-tiles' }, ...tiles)));
+}
+
+// ---- Después: las dos siguientes actividades de hoy
+function despuesCard(deHoy, siguiente, nowMin) {
+  const idx = deHoy.findIndex((i) => siguiente && i.id === siguiente.id);
+  const resto = (idx >= 0 ? deHoy.slice(idx + 1) : deHoy.filter((i) => timeToMinutes(i.hora) >= nowMin)).filter((i) => !i.hecho).slice(0, 2);
+  if (!resto.length) return null;
+  return section('Después', h('div', { class: 'hm-after' }, ...resto.map((it) => h('button', { class: 'hm-after__row', type: 'button', onClick: () => openDay(it.fecha) }, h('span', { class: 'hm-after__h' }, it.hora || '—'), h('span', { class: 'hm-after__t' }, it.titulo), icon('chevron', { size: 16, strokeWidth: 2.4 })))));
 }
 
 // ---- Botón pequeño hacia la configuración básica del viaje (parpadea hasta que está configurado)
@@ -323,16 +379,19 @@ export function render() {
   const ciudad = phase === 'during' ? cityForMoment(hoy, nowMin) : getSetting('homeCity') || 'Lima';
 
   const fragment = h('div', {});
-  fragment.append(askBar());
-  fragment.append(weatherCard(ciudad, hoy));
-  if (siguiente && phase !== 'before') fragment.append(nextCard({ act: siguiente, hoy, nowMin, phase, tripStart, tripEnd }));
+  // Orden: lo más importante primero, según la fase del viaje.
+  if (phase === 'before') fragment.append(countdownCard({ tripStart, tripEnd, hoy }));
+  else if (siguiente && phase === 'during') fragment.append(nextCard({ act: siguiente, hoy, nowMin, phase, tripStart, tripEnd }));
   else if (phase !== 'empty') fragment.append(heroCard({ phase, tripStart, tripEnd, hoy }));
+  if (phase === 'during' && deHoy.length) {
+    const d = despuesCard(deHoy, siguiente, nowMin);
+    if (d) fragment.append(d);
+  }
+  fragment.append(nowSection(phase));
+  if (entradasHoy.length) fragment.append(entradasSection(entradasHoy));
+  fragment.append(weatherCard(ciudad, hoy));
   const cfg = configButton();
   if (cfg) fragment.append(cfg);
-  fragment.append(nowTiles());
-  if (entradasHoy.length) fragment.append(entradasSection(entradasHoy));
-
-  if (phase === 'during' && deHoy.length) fragment.append(agendaSection(deHoy, siguiente, nowMin));
 
   const prox = allReminders().filter((r) => r.alert.getTime() - Date.now() < 48 * 3600000).slice(0, 3);
   if (prox.length) fragment.append(section('Próximos avisos', list(...prox.map((r) => reminderRow(r, { compact: true }))), null, { label: 'Ver todos', onClick: () => (location.hash = '#/recordatorios') }));

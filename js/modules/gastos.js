@@ -669,7 +669,13 @@ function summaryCards(items) {
 function expenseRow(g) {
   const isT = g.tipo === 'reembolso';
   const foreign = g.moneda && g.moneda !== baseCurrency();
-  const meShare = me() && !isT ? sharesOf(g, baseOf(g), everyone(storeList('gastos'))).get(me()) || 0 : 0;
+  const todos = everyone(storeList('gastos'));
+  const meShare = me() && !isT ? sharesOf(g, baseOf(g), todos).get(me()) || 0 : 0;
+  // Gasto compartido: lo importante es la parte de cada uno; el total queda como contexto.
+  const part = isT || g.tipo === 'ingreso' ? [] : splitParticipants(g, todos);
+  const compartido = part.length > 1;
+  const miParte = compartido && meShare > 0 ? meShare : 0;
+  const entre = compartido && !miParte ? 'Entre ' + (part.length > 3 ? part.length + ' personas' : part.join(', ')) : '';
   const sub = isT
     ? g.pagado_por + ' → ' + (g.participantes || []).join(', ')
     : (g.tipo === 'ingreso' ? 'Recibido por ' : 'Pagado por ') + (g.pagado_por === me() ? 'mí' : g.pagado_por || '—');
@@ -680,8 +686,8 @@ function expenseRow(g) {
     accessory: h(
       'span',
       { class: 'amount' + (isT ? ' amount--muted' : '') },
-      h('b', {}, fmtMoney(g.monto, g.moneda || baseCurrency())),
-      foreign ? h('small', {}, '≈ ' + fmtMoney(baseOf(g), baseCurrency())) : meShare ? h('small', {}, 'mi parte ' + money(meShare)) : null
+      h('b', {}, miParte ? money(miParte) : fmtMoney(g.monto, g.moneda || baseCurrency())),
+      miParte ? h('small', {}, 'Es parte del gasto de ' + fmtMoney(g.monto, g.moneda || baseCurrency())) : entre ? h('small', {}, entre) : foreign ? h('small', {}, '≈ ' + fmtMoney(baseOf(g), baseCurrency())) : null
     ),
     onClick: () => edit(g),
   });
