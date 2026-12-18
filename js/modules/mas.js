@@ -5,6 +5,7 @@ import { SYNC_ENABLED } from '../config.js';
 import { section, row, list } from './common.js';
 import { open as openAsistente } from './asistente.js';
 import { startTour } from '../tour.js';
+import { isAdmin } from '../profiles.js';
 import { misDocumentos } from './cartera.js';
 import { abrirCheckins, checkinsPendientes } from '../checkin.js';
 
@@ -46,7 +47,8 @@ export function render() {
         fila('avion', 'teal', 'Mis billetes', bil ? plural(bil, 'billete o reserva', 'billetes y reservas') : 'Sin billetes', go('cartera')),
         fila('avion', 'orange', 'Hacer el check-in', pend ? pend + (pend === 1 ? ' vuelo pendiente' : ' vuelos pendientes') : 'Todo hecho', abrirCheckins),
         fila('candado', 'tint', 'Seguro', 'Póliza y asistencia 24 h', go('seguro')),
-        fila('documentos', 'plum', 'Alojamientos y reservas', plural(n('hospedajes'), 'alojamiento', 'alojamientos'), go('documentos'))
+        fila('documentos', 'plum', 'Alojamientos y reservas', plural(n('hospedajes'), 'alojamiento', 'alojamientos'), go('documentos')),
+        isAdmin() ? fila('documentos', 'red', 'Todos los documentos', plural(n('documentos'), 'documento', 'documentos') + ' · gestionar (administrador)', go('documentos')) : null
       )
     )
   );
