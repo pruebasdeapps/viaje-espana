@@ -6,6 +6,7 @@ import { section, row, list, empty, placeActions, checkEl, mapButton, chips, pro
 import { planSeg } from './common.js';
 import { icon } from '../ui.js';
 import { forecast, coordsForCity, cityForDay } from '../weather.js';
+import { wxIcon } from '../wxicons.js';
 
 export const meta = { key: 'itinerario', label: 'Itinerario', icon: 'calendario' };
 
@@ -79,6 +80,7 @@ function setExpanded(fecha, open) {
 const FIELDS = [
   { name: 'fecha', label: 'Fecha', type: 'date', required: true, section: 'Cuándo' },
   { name: 'hora', label: 'Hora', type: 'time', section: 'Cuándo' },
+  { name: 'duracion', label: 'Duración estimada de la visita', placeholder: 'Ej.: 1,5 h', section: 'Cuándo' },
   { name: 'titulo', label: 'Actividad', required: true, section: 'Qué' },
   { name: 'categoria', label: 'Categoría', type: 'select', options: CATEGORIAS, section: 'Qué' },
   { name: 'pais', label: 'País', type: 'combobox', options: PAISES, section: 'Qué' },
@@ -148,7 +150,7 @@ export function openDay(fecha) {
 function activityRow(it) {
   const st = styleFor(it.categoria);
   const place = { nombre: it.lugar, direccion: it.direccion, lat: it.lat, lng: it.lng };
-  const sub = [it.lugar, it.costo ? fmtMoney(it.costo) : ''].filter(Boolean).join(' · ');
+  const sub = [it.duracion ? 'Visita: ' + it.duracion : '', it.lugar, it.costo ? fmtMoney(it.costo) : ''].filter(Boolean).join(' · ');
   const r = h(
     'div',
     {
@@ -228,7 +230,7 @@ function dayBlock(fecha, listItems) {
   if (c) {
     forecast(c.lat, c.lng, fecha)
       .then((w) => {
-        if (w) wx.replaceChildren(icon(w.ico, { size: 16, strokeWidth: 1.9 }), h('span', {}, Math.round(w.tmax) + '°'));
+        if (w) wx.replaceChildren(wxIcon(w.kind, 20), h('span', {}, Math.round(w.tmax) + '°'));
       })
       .catch(() => {});
   }

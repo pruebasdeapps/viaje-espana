@@ -713,3 +713,13 @@ button.wx--tap:active { transform: scale(0.99); }
 .hm-after__row > svg { color: var(--ink-2); }
 .wx2--empty .wx2__row, .wx2--empty .wx2__ico { display: none; }
 .wx2--empty .wx2__msg { margin-top: 6px; }
+.wx2--night { background: linear-gradient(135deg, #1E2A55, #2B3A78 60%, #3A4A94); color: #fff; }
+.wx2--night .wx2__strip { background: rgba(255, 255, 255, .14); }
+.wx2--night .wx2__city svg:last-child { opacity: .8; }
+.wxi svg { display: block; }
+
+/* Cabecera: el contenido nunca queda debajo de la barra de arriba (se mide su altura real) */
+.page { padding-top: calc(var(--appbar-h, calc(env(safe-area-inset-top) + var(--nav-h))) + 12px); }
+.large-title-wrap { padding-top: 4px; }
+.appbar { background: var(--bg, var(--bar-bg)); }
+.con-vercomo .page { padding-top: calc(var(--appbar-h, 56px) + 12px + 32px); }

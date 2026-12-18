@@ -1,7 +1,8 @@
 import { list as storeList } from './store.js';
 import { CITY_COUNTRY } from './geo.js';
+import { wxKind, wxDesc, wxLegacyIcon } from './wxicons.js';
 
-const CACHE_MS = 3 * 60 * 60 * 1000;
+const CACHE_MS = 30 * 60 * 1000;
 const STATIC_COORDS = {
   Lima: { lat: -12.0464, lng: -77.0428 },
   Madrid: { lat: 40.4168, lng: -3.7038 },
@@ -20,30 +21,6 @@ const STATIC_COORDS = {
   Barcelona: { lat: 41.3874, lng: 2.1686 },
   Granada: { lat: 37.1773, lng: -3.5986 },
 };
-const CODE = {
-  0: ['Despejado', 'sol'],
-  1: ['Mayormente despejado', 'sol'],
-  2: ['Parcialmente nublado', 'parcial'],
-  3: ['Nublado', 'nube'],
-  45: ['Niebla', 'niebla'],
-  48: ['Niebla', 'niebla'],
-  51: ['Llovizna', 'lluvia'],
-  53: ['Llovizna', 'lluvia'],
-  55: ['Llovizna', 'lluvia'],
-  61: ['Lluvia', 'lluvia'],
-  63: ['Lluvia', 'lluvia'],
-  65: ['Lluvia fuerte', 'lluvia'],
-  71: ['Nieve', 'nieve'],
-  73: ['Nieve', 'nieve'],
-  75: ['Nieve fuerte', 'nieve'],
-  80: ['Chubascos', 'lluvia'],
-  81: ['Chubascos', 'lluvia'],
-  82: ['Chubascos fuertes', 'lluvia'],
-  95: ['Tormenta', 'tormenta'],
-  96: ['Tormenta', 'tormenta'],
-  99: ['Tormenta', 'tormenta'],
-};
-
 function cacheGet(key, { stale = false } = {}) {
   try {
     const raw = localStorage.getItem('weather:' + key);
@@ -137,19 +114,46 @@ export function cityForDay(fecha) {
   return hosp.reduce((a, b) => (a.fecha_in >= b.fecha_in ? a : b)).ciudad;
 }
 
-export async function forecast(lat, lng, fecha) {
+const horaDe = (t) => Number(String(t).slice(11, 13));
+const media = (arr) => (arr.length ? arr.reduce((x, y) => x + y, 0) / arr.length : 0);
+
+// Condición real de un tramo de horas (no el «peor código del día», que marcaba lluvia en días soleados).
+function ventana(hr, idxs, extra = {}) {
+  const precip = idxs.reduce((x, i) => x + (hr.precip[i] || 0), 0);
+  return {
+    horas: idxs.length,
+    precip,
+    nubes: media(idxs.map((i) => hr.cloud[i] ?? 0)),
+    codigos: idxs.map((i) => hr.code[i]),
+    temp: media(idxs.map((i) => hr.temp[i] ?? 15)),
+    ...extra,
+  };
+}
+
+// ahora=true y fecha de hoy: el tiempo de ahora mismo (temperatura actual, día, tarde o noche en esa ciudad).
+// Cualquier otro día: la franja de 9 a 19 h, con la máxima y la mínima del día.
+export async function forecast(lat, lng, fecha, { ahora = false } = {}) {
   if (lat == null || lng == null || !fecha) return null;
   const key = lat + ',' + lng;
   let data = cacheGet(key);
-  if (!data) {
+  if (!data || !data.hourly) {
     try {
       const url =
         'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lng +
+        '&current=temperature_2m,weather_code,is_day,precipitation,cloud_cover' +
+        '&hourly=weather_code,temperature_2m,precipitation,cloud_cover,is_day' +
         '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=16';
       const res = await fetch(url);
       if (!res.ok) throw new Error('http ' + res.status);
       const j = await res.json();
-      data = { time: j.daily.time, code: j.daily.weather_code, tmax: j.daily.temperature_2m_max, tmin: j.daily.temperature_2m_min };
+      data = {
+        time: j.daily.time,
+        code: j.daily.weather_code,
+        tmax: j.daily.temperature_2m_max,
+        tmin: j.daily.temperature_2m_min,
+        current: j.current || null,
+        hourly: j.hourly ? { time: j.hourly.time, code: j.hourly.weather_code, temp: j.hourly.temperature_2m, precip: j.hourly.precipitation, cloud: j.hourly.cloud_cover, day: j.hourly.is_day } : null,
+      };
       cacheSet(key, data);
     } catch (_) {
       // Sin conexión: se usa el último dato guardado.
@@ -159,9 +163,34 @@ export async function forecast(lat, lng, fecha) {
   }
   const idx = data.time.indexOf(fecha);
   if (idx === -1) return null;
-  const code = data.code[idx];
-  const [desc, ico] = CODE[code] || ['—', 'info'];
-  return { desc, ico, tmax: data.tmax[idx], tmin: data.tmin[idx], code };
+  const hr = data.hourly;
+  let kind;
+  let temp = null;
+  if (hr) {
+    const del = hr.time.map((t, i) => (t.slice(0, 10) === fecha ? i : -1)).filter((i) => i >= 0);
+    const cur = data.current;
+    if (ahora && cur && String(cur.time).slice(0, 10) === fecha) {
+      const hNow = horaDe(cur.time);
+      const next = del.filter((i) => horaDe(hr.time[i]) >= hNow && horaDe(hr.time[i]) <= hNow + 2);
+      const w = ventana(hr, next.length ? next : del.slice(hNow, hNow + 1), {});
+      // Lo medido ahora manda sobre lo previsto para las próximas horas.
+      w.precip = Math.max(w.precip, (cur.precipitation || 0) * w.horas);
+      w.nubes = cur.cloud_cover ?? w.nubes;
+      w.noche = cur.is_day === 0;
+      w.tarde = cur.is_day === 1 && hNow >= 17;
+      w.codigos = [cur.weather_code, ...w.codigos];
+      kind = wxKind(w);
+      temp = cur.temperature_2m;
+    } else {
+      const dia = del.filter((i) => horaDe(hr.time[i]) >= 9 && horaDe(hr.time[i]) <= 19);
+      kind = wxKind(ventana(hr, dia.length ? dia : del, {}));
+    }
+  } else {
+    // Dato antiguo sin horas: solo el código del día, sin dejar que una llovizna suelta marque «lluvia» en un día cálido.
+    const c = data.code[idx];
+    kind = c >= 95 ? 'tormenta' : c >= 71 && c <= 77 ? 'nieve' : c === 45 || c === 48 ? 'niebla' : c >= 51 ? 'llovizna' : c === 3 ? 'nublado' : c === 2 ? 'parcial' : 'despejado';
+  }
+  return { kind, desc: wxDesc(kind), ico: wxLegacyIcon(kind), tmax: data.tmax[idx], tmin: data.tmin[idx], temp, code: data.code[idx] };
 }
 
 // Mensajes predeterminados según la temperatura mínima del día.

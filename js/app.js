@@ -118,6 +118,25 @@ function renderAppbar() {
   header.append(
     h('div', { class: 'appbar__bar' }, leading, h('div', { class: 'appbar__compact' }, pageTitle(mod)), trailing)
   );
+  midirBarra();
+}
+
+// La barra de arriba se mide de verdad (muesca, barra de estado, letra grande…) y el contenido se coloca debajo.
+function midirBarra() {
+  const header = document.getElementById('appbar');
+  if (!header) return;
+  const poner = () => document.documentElement.style.setProperty('--appbar-h', Math.ceil(header.getBoundingClientRect().height) + 'px');
+  poner();
+  if (!midirBarra.listo) {
+    midirBarra.listo = true;
+    window.addEventListener('resize', poner);
+    window.addEventListener('orientationchange', () => setTimeout(poner, 250));
+    try {
+      new ResizeObserver(poner).observe(header);
+    } catch (_) {
+      /* sin ResizeObserver: basta con resize */
+    }
+  }
 }
 
 function pageTitle(mod) {

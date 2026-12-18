@@ -1,5 +1,5 @@
-import { h, fmtDateLong, fmtDate, todayISO, icon, actionSheet, onViewCleanup } from '../ui.js';
-import { openExternal, telUrl, directionsUrl, isIOS } from '../platform.js';
+import { h, fmtDateLong, fmtDate, todayISO, icon, onViewCleanup } from '../ui.js';
+import { openExternal, telUrl, directionsUrl } from '../platform.js';
 import { list as storeList } from '../store.js';
 import { get as getSetting } from '../settings.js';
 import { section, row, list } from './common.js';
@@ -10,6 +10,7 @@ import { openArchivo, archivoLabel } from './documentos.js';
 import { current as seguroActual } from './seguro.js';
 import { abrirCheckins, checkinsPendientes } from '../checkin.js';
 import { forecast, resolveCoords, cityForMoment, tempAdvice } from '../weather.js';
+import { wxIcon } from '../wxicons.js';
 import { CITY_COUNTRY } from '../geo.js';
 import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
 import { titulo as tituloSaludo, subtitulo as subtituloSaludo } from '../saludo.js';
@@ -186,7 +187,7 @@ function nextCard({ act, hoy, nowMin, phase, tripStart, tripEnd }) {
     { class: 'next-card' },
     h('span', { class: 'next-card__eyebrow' }, 'Lo siguiente · ' + (hoyDia ? 'hoy' : diaLabel(act.fecha).toLowerCase()) + (total ? ' · día ' + n + ' de ' + total : '')),
     h('div', { class: 'next-card__title' }, act.titulo),
-    h('div', { class: 'next-card__meta' }, [act.hora, lugar].filter(Boolean).join(' · ')),
+    h('div', { class: 'next-card__meta' }, [act.hora, lugar, act.duracion ? 'Visita: ' + act.duracion : ''].filter(Boolean).join(' · ')),
     cuando ? h('div', { class: 'next-card__when' }, icon('reloj', { size: 16, strokeWidth: 2.2 }), cuando) : null,
     h(
       'div',
@@ -208,17 +209,11 @@ function weatherCard(ciudad, hoy) {
   const msgEl = h('div', { class: 'wx2__msg' }, navigator.onLine ? 'Cargando el tiempo…' : 'Se actualiza al tener conexión');
   const icoEl = h('span', { class: 'wx2__ico' });
   const manEl = h('span', { class: 'wx2__man' }, '—');
-  let coords = null;
-  // Al tocarlo: previsión completa en la app del tiempo del móvil (iPhone) o en Google (todos)
+  // Al tocarlo: previsión completa de esa ciudad (con su país, para no confundir ciudades con el mismo nombre).
   const abrirTiempo = () => {
-    const nombre = ciudad || 'Tu destino';
-    const items = [];
-    if (isIOS()) {
-      const q = coords ? '?city=' + encodeURIComponent(nombre) + '&lat=' + coords.lat + '&lng=' + coords.lng : '';
-      items.push({ icon: 'sol', label: 'Abrir la app del Tiempo', onClick: () => { location.href = 'weather://' + q; } });
-    }
-    items.push({ icon: 'idioma', label: 'Previsión completa de ' + nombre, onClick: () => openExternal('https://www.google.com/search?q=' + encodeURIComponent('tiempo ' + nombre)) });
-    actionSheet({ title: 'Previsión de ' + nombre, items });
+    const nombre = ciudad || 'Lima';
+    const pais = CITY_COUNTRY[nombre] || '';
+    openExternal('https://www.google.com/search?q=' + encodeURIComponent('tiempo en ' + nombre + (pais ? ' ' + pais : '')));
   };
   const card = h(
     'button',
@@ -245,14 +240,17 @@ function weatherCard(ciudad, hoy) {
       icoEl.replaceChildren();
       msgEl.textContent = navigator.onLine ? 'Sin previsión aún' : 'Se actualiza al tener conexión';
     } else {
-      tEl.textContent = Math.round(a.tmax) + '°';
+      tEl.textContent = Math.round(a.temp != null ? a.temp : a.tmax) + '°';
       mmEl.textContent = 'Máx ' + Math.round(a.tmax) + '° · Mín ' + Math.round(a.tmin) + '°';
-      icoEl.replaceChildren(icon(a.ico, { size: 66, strokeWidth: 1.6 }));
-      msgEl.textContent = tempAdvice(a.tmin).text;
-      card.classList.toggle('wx2--cool', a.tmax < 18);
-      card.classList.toggle('wx2--warm', a.tmax >= 18);
+      icoEl.replaceChildren(wxIcon(a.kind, 72));
+      icoEl.setAttribute('title', a.desc);
+      msgEl.textContent = a.desc + ' · ' + tempAdvice(a.tmin).text;
+      const t0 = a.temp != null ? a.temp : a.tmax;
+      card.classList.toggle('wx2--cool', t0 < 18 || /lluvia|llovizna|nublado|niebla|nieve|aguanieve|tormenta/.test(a.kind));
+      card.classList.toggle('wx2--night', /^noche/.test(a.kind));
+      card.classList.toggle('wx2--warm', !card.classList.contains('wx2--cool') && !/^noche/.test(a.kind));
     }
-    manEl.replaceChildren(...(b ? [icon(b.ico, { size: 17, strokeWidth: 2 }), document.createTextNode(Math.round(b.tmax) + '°')] : [document.createTextNode('—')]));
+    manEl.replaceChildren(...(b ? [wxIcon(b.kind, 26), document.createTextNode(Math.round(b.tmax) + '°')] : [document.createTextNode('—')]));
   };
   // Se actualiza sola: al abrir, al recuperar wifi o datos, y cada media hora mientras está a la vista.
   let vivo = true;
@@ -261,7 +259,7 @@ function weatherCard(ciudad, hoy) {
       .then((c) => {
         coords = c;
         if (!c) return [null, null];
-        return Promise.all([forecast(c.lat, c.lng, hoy), forecast(c.lat, c.lng, addDays(hoy, 1))]);
+        return Promise.all([forecast(c.lat, c.lng, hoy, { ahora: true }), forecast(c.lat, c.lng, addDays(hoy, 1))]);
       })
       .then(([a, b]) => vivo && paint(a, b))
       .catch(() => vivo && paint(null, null));
