@@ -533,3 +533,6 @@ button.wx--tap:active { transform: scale(0.99); }
 .wline__days--dense .wline__day { min-width: 0; }
 .wline__path { stroke-width: 2.6; }
 .wk__count { color: var(--ink-2); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+.cartera__acts { margin-left: auto; display: flex; gap: 8px; flex: none; }
+.vuelo-box { display: block; }
+.vuelo-box__checkin { margin: 2px 14px 12px; width: calc(100% - 28px); }

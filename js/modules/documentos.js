@@ -12,6 +12,7 @@ import { currentUser } from '../sync.js';
 import { isAdmin } from '../profiles.js';
 import * as hospedajes from './hospedajes.js';
 import * as seguro from './seguro.js';
+import { NOMBRES_AEROLINEA, aerolineaDe, checkinUrl, checkinTexto, pasajerosDe, esDe } from '../aerolineas.js';
 
 export const meta = { key: 'documentos', label: 'Reservas', icon: 'documentos' };
 
@@ -64,11 +65,16 @@ function FIELDS() {
   return [
     { name: 'titulo', label: 'Título', required: true, section: 'Documento' },
     { name: 'tipo', label: 'Tipo', type: 'select', options: TIPOS, section: 'Documento' },
-    { name: 'asignado', label: 'Asignado a', type: 'combobox', options: getSetting('people') || [], section: 'Documento' },
+    { name: 'asignado', label: 'Asignado a (o «Todos»)', type: 'combobox', options: [...(getSetting('people') || []), 'Todos'], section: 'Documento' },
     { name: 'numero', label: 'N.º de reserva', section: 'Documento' },
     { name: 'fecha', label: 'Fecha', type: 'date', section: 'Cuándo' },
     { name: 'hora', label: 'Hora', type: 'time', section: 'Cuándo' },
+    { name: 'hora_llegada', label: 'Hora de llegada (vuelos y trenes)', type: 'time', section: 'Cuándo' },
     { name: 'ubicacion', label: 'Ubicación', section: 'Dónde' },
+    { name: 'aerolinea', label: 'Aerolínea', type: 'select', options: NOMBRES_AEROLINEA, section: 'Vuelo' },
+    { name: 'vuelo', label: 'N.º de vuelo', placeholder: 'VY8061', section: 'Vuelo' },
+    { name: 'pasajeros', label: 'Pasajeros', placeholder: 'Claudia, Roberto', section: 'Vuelo' },
+    { name: 'url_checkin', label: 'Enlace de check-in (si no es el de la aerolínea)', type: 'url', section: 'Vuelo' },
     { name: 'precio', label: 'Precio (EUR)', type: 'number', section: 'Detalles' },
     { name: 'url', label: 'Enlace', type: 'url', section: 'Detalles' },
     { name: 'nota', label: 'Notas', type: 'textarea', section: 'Detalles' },
@@ -216,7 +222,7 @@ export async function autoSaveMine() {
   try {
     if (!offlineLoaded) await loadOffline();
     const person = currentPerson();
-    const mine = storeList('documentos').filter((d) => d.archivo && (!d.asignado || d.asignado === person));
+    const mine = storeList('documentos').filter((d) => d.archivo && (!d.asignado || esDe(d, person)));
     await saveOffline(mine, { quiet: true });
   } finally {
     autoRunning = false;
@@ -300,6 +306,31 @@ export async function subirCompartido(file, tipoUi) {
   return d;
 }
 
+const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// Busca la reserva (sin archivo) a la que corresponde un archivo, por persona y por las palabras del
+// título: «Louvre - Claudia.pdf» → reserva «Louvre» de Claudia; «Vuelo Paris Barcelona…» → «París → Barcelona».
+export function reservaParaArchivo(nombre) {
+  const n = norm(nombre);
+  const persona = personFromFilename(nombre);
+  let mejor = null;
+  let puntos = 0;
+  for (const d of storeList('documentos')) {
+    if (d.archivo) continue;
+    if (persona ? d.asignado && d.asignado !== persona && d.asignado !== 'Todos' : d.asignado && d.asignado !== 'Todos') continue;
+    const palabras = norm(d.titulo).split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+    if (!palabras.length) continue;
+    const hit = palabras.filter((w) => n.includes(w)).length;
+    if (!hit || hit < Math.min(palabras.length, 2)) continue;
+    const sc = hit * 10 + (persona && d.asignado === persona ? 5 : 0);
+    if (sc > puntos) {
+      puntos = sc;
+      mejor = d;
+    }
+  }
+  return mejor;
+}
+
 export function bulkUpload() {
   if (!canUpload()) {
     toast('Inicia sesión para subir archivos', 'error');
@@ -315,6 +346,7 @@ export function bulkUpload() {
     }
     toast('Subiendo ' + files.length + ' archivos…');
     let ok = 0;
+    let adjuntados = 0;
     for (const file of files) {
       try {
         const tipo = fileTypeOf(file.name);
@@ -322,20 +354,28 @@ export function bulkUpload() {
         const path = 'bulk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-' + safe;
         const ct = tipo === 'pkpass' ? 'application/vnd.apple.pkpass' : file.type || undefined;
         await uploadFile('entradas', path, file, ct);
-        await save('documentos', {
-          titulo: prettyName(file.name),
-          tipo: tipo === 'pkpass' ? 'Entrada' : 'Documento',
-          asignado: personFromFilename(file.name),
-          archivo: path,
-          archivo_nombre: file.name,
-          archivo_tipo: tipo,
-        });
+        const destino = reservaParaArchivo(file.name);
+        if (destino) {
+          // Ya existe la reserva (p. ej. «Louvre» de Claudia): se le adjunta el archivo
+          await save('documentos', { ...destino, asignado: destino.asignado || personFromFilename(file.name), archivo: path, archivo_nombre: file.name, archivo_tipo: tipo });
+          await putFile({ path, blob: file, type: tipo, nombre: file.name }).catch(() => {});
+          adjuntados++;
+        } else {
+          await save('documentos', {
+            titulo: prettyName(file.name),
+            tipo: tipo === 'pkpass' ? 'Entrada' : 'Documento',
+            asignado: personFromFilename(file.name),
+            archivo: path,
+            archivo_nombre: file.name,
+            archivo_tipo: tipo,
+          });
+        }
         ok++;
       } catch (e) {
         console.error('bulk', e);
       }
     }
-    toast('Subidos ' + ok + ' de ' + files.length, ok ? 'success' : 'error');
+    toast('Subidos ' + ok + ' de ' + files.length + (adjuntados ? ' · ' + adjuntados + ' en su reserva' : ''), ok ? 'success' : 'error');
     input.remove();
     refresh();
   });
@@ -397,7 +437,7 @@ export function openEntradas() {
 function renderReservas() {
   const all = storeList('documentos');
   const person = currentPerson();
-  if (vistaMios === null) vistaMios = !!person && !isAdmin() && all.some((d) => d.asignado === person);
+  if (vistaMios === null) vistaMios = !!person && !isAdmin() && all.some((d) => esDe(d, person));
   const fragment = h('div', {});
 
   const seg = h('div', { class: 'segmented segmented--inline' });
@@ -420,7 +460,7 @@ function renderReservas() {
         !all.some((d) => d.archivo)
           ? null
           : all.some((d) => d.archivo && !offline.has(d.archivo))
-          ? h('button', { class: 'btn btn--small', type: 'button', title: 'Guarda los archivos en este móvil para verlos sin conexión', onClick: () => saveOffline(vistaMios && person ? all.filter((d) => d.asignado === person) : all) }, icon('importar', { size: 16, strokeWidth: 2 }), 'Sin conexión')
+          ? h('button', { class: 'btn btn--small', type: 'button', title: 'Guarda los archivos en este móvil para verlos sin conexión', onClick: () => saveOffline(vistaMios && person ? all.filter((d) => esDe(d, person)) : all) }, icon('importar', { size: 16, strokeWidth: 2 }), 'Sin conexión')
           : h('span', { class: 'badge badge--green' }, '✓ Todo sin conexión'),
         isAdmin() ? h('button', { class: 'btn btn--small', type: 'button', title: 'Asigna cada archivo a una persona según su nombre', onClick: bulkUpload }, icon('clip', { size: 16, strokeWidth: 2 }), 'Subir varios') : null
       )
@@ -452,7 +492,7 @@ function renderReservas() {
 
   let items = all;
   if (tipoFilter) items = items.filter((d) => (d.tipo || 'Otro') === tipoFilter);
-  if (vistaMios && person) items = items.filter((d) => d.asignado === person);
+  if (vistaMios && person) items = items.filter((d) => esDe(d, person));
 
   if (!items.length) {
     fragment.append(empty('buscar', vistaMios ? 'No tienes documentos asignados.' : 'No hay documentos de ese tipo.'));
@@ -477,8 +517,8 @@ function renderReservas() {
         iconName: st.iconName,
         iconColor: st.iconColor,
         title: d.titulo,
-        sub: [d.numero ? 'Ref ' + d.numero : '', fmtDate(d.fecha), d.hora, d.precio ? fmtMoney(d.precio) : ''].filter(Boolean).join(' · ') || null,
-        note: d.ubicacion || null,
+        sub: [d.vuelo, d.numero ? 'Ref ' + d.numero : '', fmtDate(d.fecha), d.hora && d.hora_llegada ? d.hora + ' → ' + d.hora_llegada : d.hora, d.precio ? fmtMoney(d.precio) : ''].filter(Boolean).join(' · ') || null,
+        note: d.tipo === 'Vuelo' ? [aerolineaDe(d), pasajerosDe(d).length ? 'Pasajeros: ' + pasajerosDe(d).join(', ') : '', checkinUrl(d) ? checkinTexto(d) : ''].filter(Boolean).join(' · ') || d.ubicacion || null : d.ubicacion || null,
         accessory: accessories.length ? h('span', { class: 'row__accessory' }, ...accessories) : null,
         chevron: true,
         wrap: true,
@@ -487,6 +527,7 @@ function renderReservas() {
       attachContextMenu(r, () => {
         const items2 = [];
         if (d.archivo) items2.push({ icon: 'documentos', label: 'Abrir archivo (' + archivoLabel(d.archivo_tipo) + ')', onClick: () => openArchivo(d) });
+        if (d.tipo === 'Vuelo' && checkinUrl(d)) items2.push({ icon: 'avion', label: 'Hacer el check-in (' + (aerolineaDe(d) || 'aerolínea') + ')', onClick: () => openExternal(checkinUrl(d)) });
         if (d.tipo === 'Vuelo') items2.push({ icon: 'avion', label: 'Boarding pass', onClick: () => boardingPass(d) });
         items2.push({ icon: 'clip', label: d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', onClick: () => attachFile(d) });
         if (d.archivo) items2.push({ icon: 'tache', label: 'Quitar archivo', danger: true, onClick: () => removeArchivo(d) });
@@ -496,6 +537,10 @@ function renderReservas() {
         items2.push({ icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(d) });
         return items2;
       });
+      if (d.tipo === 'Vuelo' && checkinUrl(d)) {
+        const box = h('div', { class: 'vuelo-box' }, r, h('button', { class: 'btn btn--block vuelo-box__checkin', type: 'button', onClick: () => openExternal(checkinUrl(d)) }, icon('avion', { size: 18, strokeWidth: 2 }), 'Hacer el check-in · ' + (aerolineaDe(d) || '')));
+        return box;
+      }
       return r;
     });
     fragment.append(section(tipo, list(...rows)));

@@ -3,6 +3,7 @@ import { h, icon, fmtDate, currentPerson } from '../ui.js';
 import { list as storeList } from '../store.js';
 import { section, row, list, empty, badge } from './common.js';
 import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
+import { esDe } from '../aerolineas.js';
 
 export const meta = { key: 'cartera', label: 'Cartera', icon: 'museo' };
 export const TIPOS = ['Entrada', 'Vuelo', 'Tren', 'Hotel', 'Alquiler auto'];
@@ -12,7 +13,7 @@ export const TIPOS = ['Entrada', 'Vuelo', 'Tren', 'Hotel', 'Alquiler auto'];
 export function misDocumentos() {
   const yo = currentPerson();
   return storeList('documentos')
-    .filter((d) => d.archivo && TIPOS.includes(d.tipo) && yo && (d.asignado === yo || (!d.asignado && d.tipo !== 'Entrada')))
+    .filter((d) => d.archivo && TIPOS.includes(d.tipo) && yo && esDe(d, yo))
     .sort((a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999') || (a.hora || '').localeCompare(b.hora || ''));
 }
 
