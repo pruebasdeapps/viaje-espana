@@ -24,6 +24,9 @@ export function aerolineaChip(d) {
   const n = aerolineaDe(d);
   if (!n) return null;
   const e = ESTILO_AEROLINEA[n] || { bg: '#4b5563', fg: '#fff', code: '' };
+  if (e.logo) {
+    return h('span', { class: 'aero-logo', style: 'background:' + e.bg, title: n }, h('img', { src: e.logo, alt: n, height: 26 }), h('b', { style: 'color:' + e.fg }, e.code));
+  }
   return h('span', { class: 'aero-chip', style: 'background:' + e.bg + ';color:' + e.fg }, h('b', {}, e.code || '✈'), n);
 }
 

@@ -7,13 +7,13 @@ export const AEROLINEAS = {
   LATAM: { checkin: 'https://www.latamairlines.com/es/es', horasAntes: 48, nota: 'Abre 48 h antes y cierra 2 h antes. En latam.com, «Mis viajes»', prefijos: ['LA'] },
   'Air Europa': { checkin: 'https://www.aireuropa.com/es/es/aea/gestiona-tu-reserva/check-in-online.html', prefijos: ['UX'] },
 };
-// Colores de cada aerolínea para reconocerla de un vistazo (sin logotipos: solo color y código IATA)
+// Logotipo (guardado en la app, se ve sin conexión) y color de cada aerolínea
 export const ESTILO_AEROLINEA = {
-  Vueling: { bg: '#FFCC00', fg: '#1b1b1b', code: 'VY' },
-  easyJet: { bg: '#FF6600', fg: '#ffffff', code: 'U2' },
-  Ryanair: { bg: '#073590', fg: '#F1C933', code: 'FR' },
+  Vueling: { bg: '#FFFFFF', fg: '#1b1b1b', code: 'VY', logo: './img/aerolineas/vueling.png' },
+  easyJet: { bg: '#FF6600', fg: '#ffffff', code: 'U2', logo: './img/aerolineas/easyjet.png' },
+  Ryanair: { bg: '#FFFFFF', fg: '#073590', code: 'FR', logo: './img/aerolineas/ryanair.png' },
   'Air Europa': { bg: '#0B3C7A', fg: '#ffffff', code: 'UX' },
-  LATAM: { bg: '#1B0088', fg: '#ffffff', code: 'LA' },
+  LATAM: { bg: '#FFFFFF', fg: '#1B0088', code: 'LA', logo: './img/aerolineas/latam.png' },
 };
 export const NOMBRES_AEROLINEA = [...Object.keys(AEROLINEAS), 'Otra'];
 

@@ -588,3 +588,6 @@ button.wx--tap:active { transform: scale(0.99); }
 .ficha__grid small { display: block; color: var(--ink-2); font-size: 12px; margin-bottom: 2px; }
 .ficha__grid b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .ficha__code { font-size: 20px; letter-spacing: 1.5px; font-family: ui-monospace, Menlo, monospace; }
+.aero-logo { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 14px; width: fit-content; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.aero-logo img { height: 26px; width: auto; max-width: 140px; object-fit: contain; display: block; }
+.aero-logo b { font-size: 13px; letter-spacing: 1px; opacity: .9; }
