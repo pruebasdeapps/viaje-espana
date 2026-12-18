@@ -878,24 +878,22 @@ function resumenView(items) {
   }
   const tipos = [...porTipo.entries()].sort((a, b) => b[1] - a[1]);
   const sumTipos = tipos.reduce((s, [, v]) => s + v, 0);
-  let acc = 0;
-  const stops = tipos.map(([k, v], i) => {
-    const from = sumTipos ? (acc / sumTipos) * 100 : 0;
-    acc += v;
-    return `${catColor(k, i)} ${from}% ${sumTipos ? (acc / sumTipos) * 100 : 0}%`;
-  });
+  // Por categoría: barras con el porcentaje (más claras que un donut y sin textos encima del gráfico)
+  const maxTipo = Math.max(0.01, ...tipos.map(([, v]) => v));
   frag.append(
     secPleg(
       'Por categoría',
       h(
         'div',
-        { class: 'card donut-card' },
-        h('div', { class: 'donut', style: { background: `conic-gradient(${stops.join(', ') || 'var(--fill-2) 0 100%'})` } }, h('div', { class: 'donut__hole' }, h('small', {}, 'Total'), h('b', { style: { fontSize: fmtMoney(total, baseCurrency()).length >= 11 ? '11px' : fmtMoney(total, baseCurrency()).length >= 9 ? '12.5px' : '14px' } }, fmtMoney(total, baseCurrency())))),
-        h(
-          'div',
-          { class: 'legend' },
-          ...tipos.map(([k, v], i) =>
-            h('div', { class: 'legend__item' }, h('i', { style: { background: catColor(k, i) } }), h('span', { class: 'legend__label' }, (EMOJI[k] || '') + ' ' + k), h('span', { class: 'legend__val' }, fmtMoney(v, baseCurrency())))
+        { class: 'list' },
+        h('div', { class: 'bar-item__total' }, h('span', {}, 'Total'), h('b', {}, fmtMoney(total, baseCurrency()))),
+        ...tipos.map(([k, v], i) =>
+          h(
+            'div',
+            { class: 'bar-item bar-item--sep' },
+            h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, (EMOJI[k] || '') + ' ' + k), h('span', { class: 'bar-item__val' }, fmtMoney(v, baseCurrency()))),
+            h('div', { class: 'bar' }, h('span', { style: { width: Math.round((v / maxTipo) * 100) + '%', background: catColor(k, i) } })),
+            h('small', { class: 'bar-item__sub' }, (sumTipos ? Math.round((v / sumTipos) * 100) : 0) + ' % del gasto')
           )
         )
       )
