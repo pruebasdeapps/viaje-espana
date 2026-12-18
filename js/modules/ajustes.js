@@ -114,7 +114,7 @@ function openListEditor(key, title, addPlaceholder = 'Nuevo') {
     if (!items.length) return h('p', { class: 'section__footer' }, 'Sin elementos todavía.');
     const rows = items.map((name, i) => {
       const input = h('input', { type: 'text', value: name, onInput: (e) => { items[i] = e.target.value; } });
-      const del = h('button', { class: 'icon-btn', title: 'Quitar', onClick: () => { items.splice(i, 1); set(key, [...items]); rebuild(); } }, '✕');
+      const del = h('button', { class: 'icon-btn', title: 'Quitar', onClick: () => { items.splice(i, 1); set(key, [...items]); rebuild(); } }, icon('cerrar', { size: 16 }));
       return h('div', { class: 'field' }, input, del);
     });
     return list(...rows);
@@ -351,7 +351,7 @@ function familiaSection() {
       row({
         leading: avatar(p.nombre),
         title: p.nombre + (me && p.user_id === me.user_id ? ' (tú)' : ''),
-        sub: (p.rol === 'admin' ? 'Administrador' : 'Miembro') + ' · ' + (p.ultimo_acceso ? 'último acceso ' + new Date(p.ultimo_acceso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : 'aún no ha entrado') + (codeOf(p) && codeOf(p).codigo ? ' · 🔐 con código' : ' · ⚠️ sin código'),
+        sub: (p.rol === 'admin' ? 'Administrador' : 'Miembro') + ' · ' + (p.ultimo_acceso ? 'último acceso ' + new Date(p.ultimo_acceso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : 'aún no ha entrado') + (codeOf(p) && codeOf(p).codigo ? ' · con código' : ' · sin código'),
         chevron: true,
         onClick: () =>
           actionSheet({
@@ -905,7 +905,7 @@ export function render() {
       'Ayuda',
       list(
         row({ iconName: 'info', iconColor: 'sea', title: 'Ver la guía de la app', sub: 'Recorrido rápido por todas las secciones', chevron: true, onClick: () => import('../tour.js').then((m) => m.startTour()) }),
-        row({ iconName: 'documentos', iconColor: 'plum', title: 'Informe PDF de gastos', sub: 'Totales, saldos y todos los movimientos', chevron: true, onClick: () => import('./informe.js').then((m) => m.downloadExpenseReport()) }),
+        row({ iconName: 'documentos', iconColor: 'plum', title: 'Informe PDF de gastos', sub: isAdmin() || get('currentPerson') === 'Claudia' ? 'Totales, saldos y todos los movimientos' : 'Tus gastos y tu saldo', chevron: true, onClick: () => import('./informe.js').then((m) => m.downloadExpenseReport({ completo: isAdmin() || get('currentPerson') === 'Claudia' })) }),
         row({ iconName: 'grafica', iconColor: 'olive', title: 'Mi presupuesto', sub: 'Total del viaje y por día', chevron: true, onClick: () => import('./presupuesto.js').then((m) => m.openBudgetForm()) })
       )
     )

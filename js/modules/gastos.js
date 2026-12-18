@@ -18,17 +18,19 @@ export const meta = { key: 'gastos', label: 'Gastos', icon: 'euro' };
 
 const CATEGORIAS_DEFAULT = ['Transporte', 'Alojamiento', 'Comida', 'Entradas', 'Compras', 'Salud', 'Otros'];
 const METODOS_DEFAULT = ['Efectivo', 'Tarjeta', 'Bizum', 'Otro'];
-const EMOJI = {
-  Transporte: '🚕',
-  Alojamiento: '🏨',
-  Comida: '🍽️',
-  Entradas: '🎟️',
-  Compras: '🛍️',
-  Salud: '💊',
-  Otros: '💸',
-  reembolso: '💶',
-  ingreso: '💰',
+// Cada categoría tiene su icono de línea (mismo estilo que el resto de la app).
+const ICONO_CAT = {
+  Transporte: 'coche',
+  Alojamiento: 'casa',
+  Comida: 'cubiertos',
+  Entradas: 'entrada',
+  Compras: 'bolsa',
+  Salud: 'salud',
+  Otros: 'etiqueta',
+  reembolso: 'reembolso',
+  ingreso: 'ingreso',
 };
+const catIcon = (k, size = 18) => icon(ICONO_CAT[k] || 'etiqueta', { size });
 const CAT_COLOR = {
   Transporte: 'var(--c-teal)',
   Alojamiento: 'var(--c-plum)',
@@ -40,7 +42,7 @@ const CAT_COLOR = {
 };
 const EXTRA_COLORS = ['var(--c-sea)', 'var(--c-olive)', 'var(--c-teal)', 'var(--c-plum)', 'var(--c-rose)'];
 const catColor = (k, i = 0) => CAT_COLOR[k] || EXTRA_COLORS[i % EXTRA_COLORS.length];
-const emojiFor = (g) => (g.tipo === 'reembolso' ? EMOJI.reembolso : g.tipo === 'ingreso' ? EMOJI.ingreso : EMOJI[g.categoria] || '🧾');
+const emojiFor = (g) => icon(g.tipo === 'reembolso' ? 'reembolso' : g.tipo === 'ingreso' ? 'ingreso' : ICONO_CAT[g.categoria] || 'recibo', { size: 22 });
 
 const baseCurrency = () => settingsAll().currency;
 const rates = () => settingsAll().rates;
@@ -332,7 +334,7 @@ function expenseForm(item = {}) {
                       renderTop();
                     },
                   },
-                  h('span', {}, EMOJI[c] || '🏷️'),
+                  h('span', { class: 'emochip__ic' }, catIcon(c, 16)),
                   c
                 )
               )
@@ -602,7 +604,6 @@ export function primaryAction() {
 
 // ---------- Vistas ----------
 let tab = 'gastos';
-let catFilter = 'Todas';
 const refresh = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 
 function dayLabel(fecha) {
@@ -704,7 +705,7 @@ function expenseRow(g) {
     ? g.pagado_por + ' → ' + (g.participantes || []).join(', ')
     : (g.tipo === 'ingreso' ? 'Recibido por ' : 'Pagado por ') + (g.pagado_por === me() ? 'mí' : g.pagado_por || '—');
   const r = row({
-    leading: h('span', { class: 'emo' + (isT ? ' emo--transfer' : '') }, emojiFor(g), g.recibo || g.justificante ? h('i', { class: 'emo__clip', title: g.justificante ? 'Con justificante' : 'Con recibo' }, '📎') : null),
+    leading: h('span', { class: 'emo' + (isT ? ' emo--transfer' : '') }, emojiFor(g), g.recibo || g.justificante ? h('i', { class: 'emo__clip', title: g.justificante ? 'Con justificante' : 'Con recibo' }, icon('clip', { size: 11 })) : null),
     title: g.descripcion,
     sub,
     accessory: h(
@@ -771,26 +772,7 @@ function expenseRow(g) {
 
 function gastosView(all) {
   const frag = h('div', {});
-  const cats = new Map();
-  for (const g of all) {
-    const k = g.tipo === 'reembolso' ? 'Reembolsos' : g.categoria || 'Otros';
-    cats.set(k, (cats.get(k) || 0) + 1);
-  }
-  if (catFilter !== 'Todas' && !cats.has(catFilter)) catFilter = 'Todas';
-  if (cats.size > 1) {
-    frag.append(
-      chips(
-        [{ value: 'Todas', label: 'Todas', count: all.length }, ...[...cats.entries()].map(([k, n]) => ({ value: k, label: (k === 'Reembolsos' ? EMOJI.reembolso : EMOJI[k] || '🏷️') + ' ' + k, count: n }))],
-        catFilter,
-        (v) => {
-          catFilter = v;
-          refresh();
-        },
-        { className: 'chips--scroll' }
-      )
-    );
-  }
-  const items = catFilter === 'Todas' ? all : all.filter((g) => (g.tipo === 'reembolso' ? 'Reembolsos' : g.categoria || 'Otros') === catFilter);
+  const items = all;
   const groups = new Map();
   for (const g of items) {
     const k = g.fecha || 'Sin fecha';
@@ -882,7 +864,7 @@ function saldosView(items) {
               )
             )
           )
-        : h('div', { class: 'allgood' }, h('span', {}, '🎉'), h('b', {}, '¡Todo cuadra!'), h('small', {}, 'Nadie debe nada a nadie.')),
+        : h('div', { class: 'allgood' }, h('span', { class: 'allgood__ic' }, icon('check2', { size: 26 })), h('b', {}, '¡Todo cuadra!'), h('small', {}, 'Nadie debe nada a nadie.')),
       transfers.length ? 'Propuesta con el menor número de pagos. Al marcar «Reembolso hecho» la deuda desaparece y el pago queda guardado abajo.' : null
     )
   );
@@ -897,7 +879,7 @@ function saldosView(items) {
           { class: 'list' },
           ...hechos.map((g) =>
             row({
-              leading: h('span', { class: 'emo emo--transfer' }, '✅'),
+              leading: h('span', { class: 'emo emo--transfer' }, icon('check2', { size: 22 })),
               title: g.pagado_por + ' pagó a ' + (g.participantes || []).join(', '),
               sub: 'Reembolso hecho · ' + (g.fecha || ''),
               accessory: h(
@@ -921,13 +903,12 @@ function resumenView(items) {
   const frag = h('div', {});
   const todo = veTodosLosGastos();
   const todos = storeList('gastos');
-  if (todo)
   frag.append(
     h(
       'button',
-      { class: 'report-btn', type: 'button', onClick: () => downloadExpenseReport() },
+      { class: 'report-btn', type: 'button', onClick: () => downloadExpenseReport({ completo: todo }) },
       h('span', { class: 'report-btn__ic' }, icon('documentos', { size: 22, strokeWidth: 2 })),
-      h('span', { class: 'report-btn__txt' }, h('b', {}, 'Descargar informe PDF'), h('small', {}, 'Totales, saldos, cómo saldar cuentas, categorías, días y todos los movimientos')),
+      h('span', { class: 'report-btn__txt' }, h('b', {}, todo ? 'Descargar informe PDF' : 'Descargar mi informe PDF'), h('small', {}, todo ? 'Totales, saldos, cómo saldar cuentas, categorías, días y todos los movimientos' : 'Tus gastos, lo que te toca de cada uno, tu saldo y a quién pagas o te pagan')),
       icon('importar', { size: 20, strokeWidth: 2 })
     )
   );
@@ -957,7 +938,7 @@ function resumenView(items) {
           h(
             'div',
             { class: 'bar-item bar-item--sep' },
-            h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, (EMOJI[k] || '') + ' ' + k), h('span', { class: 'bar-item__val' }, fmtMoney(v, baseCurrency()))),
+            h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, catIcon(k, 16), k), h('span', { class: 'bar-item__val' }, fmtMoney(v, baseCurrency()))),
             h('div', { class: 'bar' }, h('span', { style: { width: Math.round((v / maxTipo) * 100) + '%', background: catColor(k, i) } })),
             h('small', { class: 'bar-item__sub' }, (sumTipos ? Math.round((v / sumTipos) * 100) : 0) + ' % del gasto')
           )

@@ -5,7 +5,7 @@ import { get as getSetting } from './settings.js';
 import { currentUser } from './sync.js';
 
 const STEPS = [
-  { title: '¡Hola{name}! 👋', text: 'Te enseño la app en un minuto. Puedes saltar la guía cuando quieras y repetirla desde Configuración.' },
+  { title: '¡Hola{name}!', text: 'Te enseño la app en un minuto. Puedes saltar la guía cuando quieras y repetirla desde Configuración.' },
   { route: 'hoy', target: '.hero-card', title: 'Tu viaje de un vistazo', text: 'Cuenta atrás, fechas, ruta y el clima del sitio donde estés. Durante el viaje verás el día en el que vais.' },
   { route: 'hoy', target: '.qa', title: 'Accesos rápidos', text: 'Apunta un gasto, abre la calculadora de soles, mira el mapa o tus entradas con un toque.' },
   { route: 'hoy', target: '.tabbar__inner', title: 'Las secciones', text: 'Hoy, Itinerario, Lugares y Gastos. En «Más» están Reservas, Recordatorios, Notas privadas y Configuración.' },
@@ -14,7 +14,7 @@ const STEPS = [
   { route: 'gastos', target: '.fab', title: 'Añadir un gasto', text: 'Con el botón + apuntas un gasto: a partes iguales, por partes o por importes, y con la foto del recibo.' },
   { route: 'documentos', target: '.toolbar', title: 'Tus reservas', text: 'Toca una reserva para ver la tarjeta de embarque o la entrada. Con «Sin conexión» quedan guardadas en el móvil para el aeropuerto.' },
   { route: 'hoy', target: 'button[aria-label="Buscar en el viaje"]', title: 'Buscar', text: 'Encuentra cualquier actividad, lugar, gasto o reserva escribiendo una palabra.' },
-  { title: '¡Listo! ✈️', text: 'Todo lo que guardes lo ve la familia al momento. ¡Buen viaje!' },
+  { title: '¡Listo!', text: 'Todo lo que guardes lo ve la familia al momento. ¡Buen viaje!' },
 ];
 
 const key = () => 'viaje.tourDone.' + ((currentUser() && currentUser().id) || getSetting('currentPerson') || 'local');

@@ -740,3 +740,17 @@ button.wx--tap:active { transform: scale(0.99); }
 .grupo-res__body .budget { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding: 0 !important; margin: 0 !important; }
 .grupo-res__body .budget__head { justify-content: flex-end; }
 .grupo-res__body .budget__head b { display: none; }
+
+/* Iconos de categorías en lugar de emojis: mismo trazo y color que el resto */
+.emo { color: var(--accent); }
+.emo svg { display: block; }
+.emochip__ic { display: inline-grid; place-items: center; }
+.bar-item__label svg { flex: none; color: var(--ink-2); }
+.allgood__ic { display: inline-grid; place-items: center; color: var(--c-green, #16a34a); }
+.jcard__mood { display: inline-grid; place-items: center; color: var(--accent); }
+.emo__clip svg { color: var(--ink-2); }
+
+/* Barras fijas de verdad: capa propia, sin rebote de la página ni saltos al hacer scroll rápido */
+html, body { overscroll-behavior-y: none; }
+.tabbar, .appbar { transform: translate3d(0, 0, 0); -webkit-transform: translate3d(0, 0, 0); will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.tabbar { bottom: 0 !important; }

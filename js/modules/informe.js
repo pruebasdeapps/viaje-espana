@@ -2,13 +2,18 @@
 import { h, toast, fmtDate, todayISO } from '../ui.js';
 import { list as storeList } from '../store.js';
 import { get as getSetting, all as settingsAll } from '../settings.js';
-import { amountInBase, balancesCents, settleCents, settleProporcionalCents, sharesOf, groupTotalCents, TIPOS } from '../split.js';
+import { amountInBase, balancesCents, settleCents, settleProporcionalCents, sharesOf, groupTotalCents, myShareCents, participantsOf, TIPOS } from '../split.js';
+import { isAdmin } from '../profiles.js';
 import { penRate } from '../fx.js';
 
 const VENDOR = new URL('../../vendor/', import.meta.url).href;
 const ACCENT = [47, 91, 255];
 
-export async function downloadExpenseReport() {
+// Informe completo (todos los gastos): solo el administrador y Claudia. El resto recibe el suyo, con lo que le toca a cada uno.
+export async function downloadExpenseReport({ completo = false } = {}) {
+  const yo = getSetting('currentPerson') || '';
+  const full = completo && (isAdmin() || yo === 'Claudia');
+  if (!full && !yo) return toast('Primero elige quién eres en Configuración', 'error');
   toast('Preparando el informe…');
   let lib;
   try {
@@ -21,9 +26,10 @@ export async function downloadExpenseReport() {
   const s = settingsAll();
   const base = s.currency || 'EUR';
   const rates = s.rates || {};
-  const items = storeList('gastos');
-  const everyone = [...new Set([...(s.people || []), ...items.flatMap((g) => [g.pagado_por, ...(g.participantes || [])])].filter(Boolean))];
+  const todos = storeList('gastos');
+  const everyone = [...new Set([...(s.people || []), ...todos.flatMap((g) => [g.pagado_por, ...(g.participantes || [])])].filter(Boolean))];
   const opts = { everyone, base, rates };
+  const items = full ? todos : todos.filter((g) => g.pagado_por === yo || participantsOf(g, everyone).includes(yo) || sharesOf(g, amountInBase(g, opts), everyone).has(yo));
   const fx = penRate();
   const nf = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const money = (n) => nf.format(n) + (base === 'EUR' ? ' €' : ' ' + base);
@@ -33,6 +39,9 @@ export async function downloadExpenseReport() {
     return (v < -0.004 ? '−' : '') + 'S/ ' + new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(v));
   };
   const baseOf = (g) => amountInBase(g, opts);
+  // En el informe personal cada importe es la parte de esa persona.
+  const valor = (g) => (full ? baseOf(g) : myShareCents([g], yo, opts) / 100);
+  const quienes = full ? everyone : [yo];
 
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
@@ -50,18 +59,18 @@ export async function downloadExpenseReport() {
   doc.setFontSize(11);
   const fechas = items.map((g) => g.fecha).filter(Boolean).sort();
   const rango = fechas.length ? fmtDate(fechas[0]) + ' – ' + fmtDate(fechas[fechas.length - 1]) : '';
-  doc.text('Informe de gastos compartidos' + (rango ? ' · ' + rango : ''), M, 74);
-  doc.text('Generado el ' + new Date().toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' }) + ' · ' + everyone.length + ' participantes', M, 92);
+  doc.text((full ? 'Informe de gastos compartidos' : 'Informe de gastos de ' + yo) + (rango ? ' · ' + rango : ''), M, 74);
+  doc.text('Generado el ' + new Date().toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' }) + (full ? ' · ' + everyone.length + ' participantes' : ' · solo tus gastos'), M, 92);
   y = 140;
   doc.setTextColor(16, 24, 40);
 
-  const totalCents = groupTotalCents(items, opts);
+  const totalCents = full ? groupTotalCents(items, opts) : myShareCents(items, yo, opts);
   const gastosSolo = items.filter((g) => g.tipo !== 'reembolso');
   const dias = new Set(gastosSolo.map((g) => g.fecha).filter(Boolean)).size;
 
   // Tarjetas de resumen
   const cards = [
-    ['Total gastado', money(totalCents / 100)],
+    [full ? 'Total gastado' : 'Mi gasto', money(totalCents / 100)],
     ['En soles (aprox.)', soles(totalCents / 100)],
     ['Movimientos', String(items.length)],
     ['Media por día', dias ? money(totalCents / 100 / dias) : '—'],
@@ -113,7 +122,7 @@ export async function downloadExpenseReport() {
   };
 
   // Por persona
-  const bal = balancesCents(items, opts);
+  const bal = balancesCents(todos, opts); // el saldo siempre cuenta todos los gastos
   const paid = new Map(everyone.map((p) => [p, 0]));
   const share = new Map(everyone.map((p) => [p, 0]));
   for (const g of items) {
@@ -124,9 +133,9 @@ export async function downloadExpenseReport() {
     for (const [p, c] of sharesOf(g, amt, everyone)) share.set(p, (share.get(p) || 0) + (sign * c) / 100);
   }
   table(
-    'Resumen por persona',
+    full ? 'Resumen por persona' : 'Mi resumen',
     ['Persona', 'Ha pagado', 'Le corresponde', 'Saldo', 'Saldo en soles'],
-    everyone.map((p) => {
+    quienes.map((p) => {
       const b = (bal.get(p) || 0) / 100;
       return [p, money(paid.get(p) || 0), money(share.get(p) || 0), (b > 0 ? '+' : '') + money(b), soles(b)];
     }),
@@ -134,7 +143,7 @@ export async function downloadExpenseReport() {
       columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right', fontStyle: 'bold' }, 4: { halign: 'right' } },
       didParseCell: (d) => {
         if (d.section === 'body' && d.column.index === 3) {
-          const v = (bal.get(everyone[d.row.index]) || 0) / 100;
+          const v = (bal.get(quienes[d.row.index]) || 0) / 100;
           d.cell.styles.textColor = v > 0.004 ? [18, 183, 106] : v < -0.004 ? [240, 68, 56] : [102, 112, 133];
         }
       },
@@ -142,7 +151,7 @@ export async function downloadExpenseReport() {
   );
 
   // Liquidación
-  const transfers = settleProporcionalCents(bal);
+  const transfers = settleProporcionalCents(bal).filter((t) => full || t.from === yo || t.to === yo);
   table(
     'Cómo saldar cuentas',
     ['Quién paga', 'A quién', 'Importe', 'En soles'],
@@ -154,7 +163,7 @@ export async function downloadExpenseReport() {
   const porCat = new Map();
   for (const g of gastosSolo) {
     if (g.tipo === 'ingreso') continue;
-    porCat.set(g.categoria || 'Otros', (porCat.get(g.categoria || 'Otros') || 0) + baseOf(g));
+    porCat.set(g.categoria || 'Otros', (porCat.get(g.categoria || 'Otros') || 0) + valor(g));
   }
   const catTotal = [...porCat.values()].reduce((a, b) => a + b, 0) || 1;
   table(
@@ -166,7 +175,7 @@ export async function downloadExpenseReport() {
 
   // Por día
   const porDia = new Map();
-  for (const g of gastosSolo) porDia.set(g.fecha || 'Sin fecha', (porDia.get(g.fecha || 'Sin fecha') || 0) + (g.tipo === 'ingreso' ? -1 : 1) * baseOf(g));
+  for (const g of gastosSolo) porDia.set(g.fecha || 'Sin fecha', (porDia.get(g.fecha || 'Sin fecha') || 0) + (g.tipo === 'ingreso' ? -1 : 1) * valor(g));
   table(
     'Gastos por día',
     ['Día', 'Importe', 'En soles'],
@@ -178,7 +187,7 @@ export async function downloadExpenseReport() {
   const sorted = [...items].sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '') || (a.created_at || '').localeCompare(b.created_at || ''));
   table(
     'Detalle de movimientos',
-    ['Fecha', 'Concepto', 'Tipo', 'Pagó', 'Para', 'Importe', base],
+    ['Fecha', 'Concepto', 'Tipo', 'Pagó', 'Para', 'Importe', full ? base : 'Mi parte'],
     sorted.map((g) => {
       const parts = g.participantes && g.participantes.length ? g.participantes : everyone;
       const modo = g.reparto && g.reparto.modo && g.reparto.modo !== 'iguales' ? ' (' + g.reparto.modo + ')' : '';
@@ -189,7 +198,7 @@ export async function downloadExpenseReport() {
         g.pagado_por || '—',
         (parts.length === everyone.length ? 'Todos' : parts.join(', ')) + modo,
         nf.format(Number(g.monto) || 0) + ' ' + (g.moneda || base),
-        nf.format(baseOf(g)),
+        nf.format(valor(g)),
       ];
     }),
     { styles: { fontSize: 8, cellPadding: 4 }, columnStyles: { 5: { halign: 'right' }, 6: { halign: 'right', fontStyle: 'bold' } } }
@@ -206,11 +215,11 @@ export async function downloadExpenseReport() {
   }
 
   const blob = doc.output('blob');
-  const name = 'gastos-viaje-' + todayISO() + '.pdf';
+  const name = (full ? 'gastos-viaje-' : 'mis-gastos-viaje-') + todayISO() + '.pdf';
   const file = new File([blob], name, { type: 'application/pdf' });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'Informe de gastos del viaje' });
+      await navigator.share({ files: [file], title: full ? 'Informe de gastos del viaje' : 'Mis gastos del viaje' });
       return;
     }
   } catch (e) {

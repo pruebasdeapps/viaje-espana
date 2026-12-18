@@ -100,7 +100,7 @@ export function render() {
         'div',
         { class: 'pack__info' },
         h('strong', {}, pct === 100 ? '¡Todo listo para volar!' : done + ' de ' + items.length + ' cosas listas'),
-        h('span', { class: 'muted small' }, pct === 100 ? 'Buen viaje 🧳' : items.length - done + ' pendientes')
+        h('span', { class: 'muted small' }, pct === 100 ? '¡Buen viaje!' : items.length - done + ' pendientes')
       )
     )
   );

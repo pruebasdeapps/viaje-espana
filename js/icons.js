@@ -12,6 +12,15 @@ const PATHS = {
   notas: '<path d="M5 4.5h11.5a2 2 0 0 1 2 2V21H6.5A1.5 1.5 0 0 1 5 19.5V4.5Z"/><path d="M9.5 4.5V21"/>',
   enlaces: '<path d="M10.5 13.5a4.5 4.5 0 0 0 6.4 0l2.1-2.1a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M13.5 10.5a4.5 4.5 0 0 0-6.4 0l-2.1 2.1a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
   ajustes: '<path d="M4 7.5h9M18.5 7.5H20M4 16.5h4M13.5 16.5H20"/><circle cx="15.5" cy="7.5" r="2.4"/><circle cx="10.5" cy="16.5" r="2.4"/>',
+  coche: '<path d="M5 17v-5l1.7-4.4A2 2 0 0 1 8.6 6h6.8a2 2 0 0 1 1.9 1.6L19 12v5"/><path d="M3.5 12h17M4.5 17h15v2a1 1 0 0 1-1 1H17a1 1 0 0 1-1-1v-.5H8v.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1v-2Z"/><circle cx="8" cy="14.6" r=".9" fill="currentColor" stroke="none"/><circle cx="16" cy="14.6" r=".9" fill="currentColor" stroke="none"/>',
+  entrada: '<path d="M4 8.5a2 2 0 0 0 0 7V18a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 18v-2.5a2 2 0 0 0 0-7V6a1.5 1.5 0 0 0-1.5-1.5h-13A1.5 1.5 0 0 0 4 6v2.5Z"/><path d="M14.5 5.5v2M14.5 11v2M14.5 16.5v2"/>',
+  salud: '<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"/><path d="M12 10.8v3.6M10.2 12.6h3.6"/>',
+  etiqueta: '<path d="M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7l8.3 8.3a2 2 0 0 1 0 2.8l-6.4 6.4a2 2 0 0 1-2.8 0L3.5 12.2Z"/><circle cx="8" cy="8" r="1.2" fill="currentColor" stroke="none"/>',
+  reembolso: '<path d="M4 9h13l-3.5-3.5M20 15H7l3.5 3.5"/>',
+  ingreso: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v8M8.5 12.5 12 16l3.5-3.5"/>',
+  recibo: '<path d="M6 3.5h12v17l-2.4-1.6-2.4 1.6-1.2-1-1.2 1-2.4-1.6L6 20.5v-17Z"/><path d="M9 8.5h6M9 12h6"/>',
+  escudo: '<path d="M12 3.2 5 6v5.6c0 4.4 3 7.8 7 9.2 4-1.4 7-4.8 7-9.2V6l-7-2.8Z"/><path d="M9 12l2.2 2.2L15.2 10"/>',
+  alerta: '<path d="M12 3.5 2.8 19.5a1 1 0 0 0 .9 1.5h16.6a1 1 0 0 0 .9-1.5L12 3.5Z"/><path d="M12 10v4.2M12 17.4h.01"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   lapiz: '<path d="M4 20.5h4L19 9.5a2.8 2.8 0 0 0-4-4L4 16.5v4Z"/><path d="M13.5 7l3.5 3.5"/>',
   papelera: '<path d="M4 7h16M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6A1.2 1.2 0 0 1 14.5 5.2V7M6.3 7l.9 12.4A2 2 0 0 0 9.2 21.3h5.6a2 2 0 0 0 2-1.9L17.7 7"/>',
@@ -72,14 +81,20 @@ const PATHS = {
   check2: '<circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8L16.2 9.6"/>',
 };
 
-export function icon(name, { size = 24, cls = '', strokeWidth = 1.8, fill = false } = {}) {
+// Un solo dibujo por concepto (los nombres antiguos siguen funcionando).
+Object.assign(PATHS, { basura: PATHS.papelera, informacion: PATHS.info, sobre_cerrado: PATHS.sobre, sol: PATHS.hoy, euro: PATHS.gastos });
+
+// Mismo grosor de trazo en toda la app: el tamaño cambia, la identidad no.
+const STROKE = 1.9;
+
+export function icon(name, { size = 24, cls = '', fill = false } = {}) {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('width', size);
   svg.setAttribute('height', size);
   svg.setAttribute('fill', fill ? 'currentColor' : 'none');
   svg.setAttribute('stroke', fill ? 'none' : 'currentColor');
-  svg.setAttribute('stroke-width', strokeWidth);
+  svg.setAttribute('stroke-width', STROKE);
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
@@ -88,8 +103,8 @@ export function icon(name, { size = 24, cls = '', strokeWidth = 1.8, fill = fals
   return svg;
 }
 
-export function iconHTML(name, size = 20, strokeWidth = 1.8) {
-  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || PATHS.info}</svg>`;
+export function iconHTML(name, size = 20) {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || PATHS.info}</svg>`;
 }
 
 export const ICONS = Object.keys(PATHS);
