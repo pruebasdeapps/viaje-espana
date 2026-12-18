@@ -85,7 +85,7 @@ const DEDUPE_KEYS = {
   checklist: (x) => [x.titulo, x.categoria].join('|'),
   enlaces: (x) => [x.titulo, x.url].join('|'),
   notas: (x) => [x.fecha, x.titulo].join('|'),
-  documentos: (x) => [x.tipo, x.titulo, x.fecha].join('|'),
+  documentos: (x) => [x.tipo, x.titulo, x.fecha, x.asignado || '', x.numero || ''].join('|'),
 };
 
 let lastDedupeCount = 0;

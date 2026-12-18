@@ -4,6 +4,8 @@
 import { h, icon, toast, enterOverlay, closeTopOverlay, fmtDate } from './ui.js';
 import { getArchivoBlob } from './modules/documentos.js';
 import { openFile, loadPdfJs } from './docviewer.js';
+import { checkinUrl, checkinTexto } from './aerolineas.js';
+import { openExternal } from './platform.js';
 
 export const nombreEntrada = (d) => (/^entrada/i.test(d.titulo || '') ? d.titulo : (d.tipo === 'Entrada' ? 'Entrada ' : '') + (d.titulo || ''));
 
@@ -29,6 +31,7 @@ export function openWallet(docs, start = 0) {
   const title = h('div', { class: 'cartera__title' });
   const count = h('div', { class: 'cartera__count' });
   const stage = h('div', { class: 'cartera__stage' });
+  const acciones = h('div', { class: 'cartera__acts' });
   const dots = h('div', { class: 'cartera__dots', 'aria-hidden': 'true' });
   const overlay = h(
     'div',
@@ -37,7 +40,8 @@ export function openWallet(docs, start = 0) {
       'div',
       { class: 'cartera__head' },
       h('button', { class: 'cartera__close', type: 'button', 'aria-label': 'Cerrar cartera', onClick: () => closeTopOverlay() }, icon('cerrar', { size: 20, strokeWidth: 2.4 })),
-      h('div', { class: 'cartera__who' }, title, count)
+      h('div', { class: 'cartera__who' }, title, count),
+      acciones
     ),
     stage,
     items.length > 1 ? dots : null
@@ -68,6 +72,7 @@ export function openWallet(docs, start = 0) {
     const d = items[i];
     title.textContent = nombreEntrada(d);
     count.textContent = [diaLabel(d.fecha), d.hora, items.length > 1 ? i + 1 + ' de ' + items.length : ''].filter(Boolean).join(' · ');
+    acciones.replaceChildren(...(d.tipo === 'Vuelo' && checkinUrl(d) ? [h('button', { class: 'btn btn--small', type: 'button', title: checkinTexto(d), onClick: () => openExternal(checkinUrl(d)) }, 'Check-in')] : []));
     dots.replaceChildren(...items.map((_, k) => h('i', { class: k === i ? 'on' : '' })));
     stage.scrollTop = 0;
     stage.replaceChildren(h('div', { class: 'cartera__msg' }, 'Abriendo…'));

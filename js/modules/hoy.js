@@ -313,7 +313,7 @@ export function render() {
   const siguiente = deHoy.find((i) => !i.hecho && timeToMinutes(i.hora) >= nowMin) || proximas[0] || null;
   const yo = getSetting('currentPerson');
   // Las entradas son personales: cada persona ve en Inicio solo las que tiene asignadas.
-  const entradasHoy = storeList('documentos').filter((d) => d.fecha === hoy && d.tipo === 'Entrada' && yo && d.asignado === yo);
+  const entradasHoy = storeList('documentos').filter((d) => d.fecha === hoy && d.tipo === 'Entrada' && yo && (d.asignado === yo || d.asignado === 'Todos'));
 
   const ciudad = phase === 'during' ? cityForMoment(hoy, nowMin) : getSetting('homeCity') || 'Lima';
 
