@@ -260,7 +260,7 @@ export function barChart(items, { currency = 'EUR' } = {}) {
 
 // Selector del grupo «Plan»: Itinerario · Mapa · Lugares.
 export function planSeg(active) {
-  const items = [['itinerario', 'Itinerario'], ['mapa', 'Mapa'], ['lugares', 'Lugares']];
+  const items = [['itinerario', 'Itinerario'], ['lugares', 'Lugares']];
   return h(
     'div',
     { class: 'segmented plan-seg' },
