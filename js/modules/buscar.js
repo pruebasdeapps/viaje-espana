@@ -56,16 +56,6 @@ const SOURCES = [
     go: () => (location.hash = '#/hospedajes'),
   },
   {
-    key: 'checklist',
-    label: 'Equipaje',
-    icon: 'maleta',
-    color: 'sun',
-    text: (x) => [x.titulo, x.categoria, x.asignado],
-    title: (x) => (x.hecho ? '✓ ' : '') + x.titulo,
-    sub: (x) => [x.categoria, x.asignado].filter(Boolean).join(' · '),
-    go: () => (location.hash = '#/checklist'),
-  },
-  {
     key: 'notas',
     label: 'Notas',
     icon: 'notas',

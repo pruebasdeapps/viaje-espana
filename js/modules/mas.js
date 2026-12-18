@@ -37,8 +37,7 @@ export function render() {
         fila('avion', 'teal', 'Mis billetes', bil ? plural(bil, 'billete o reserva', 'billetes y reservas') : 'Sin billetes', go('cartera')),
         fila('avion', 'orange', 'Hacer el check-in', pend ? pend + (pend === 1 ? ' vuelo pendiente' : ' vuelos pendientes') : 'Todo hecho', abrirCheckins),
         fila('candado', 'tint', 'Seguro', 'Póliza y asistencia 24 h', go('seguro')),
-        fila('documentos', 'plum', 'Alojamientos y reservas', plural(n('hospedajes'), 'alojamiento', 'alojamientos'), go('documentos')),
-        isAdmin() ? fila('documentos', 'red', 'Todos los documentos', plural(n('documentos'), 'documento', 'documentos') + ' · gestionar (administrador)', go('documentos')) : null
+        fila('documentos', 'plum', 'Reservas y alojamientos', plural(n('documentos') + n('hospedajes'), 'reserva', 'reservas'), go('documentos'))
       )
     )
   );
@@ -47,10 +46,7 @@ export function render() {
     section(
       'Durante el viaje',
       list(
-        fila('museo', 'tint', 'Cartera', 'Entradas y billetes', go('cartera')),
         fila('idioma', 'tint', 'Frases útiles', 'Inglés e italiano, sin conexión', go('frases')),
-        fila('documentos', 'tint', 'Reservas', plural(n('documentos') + n('hospedajes'), 'documento', 'documentos'), go('documentos')),
-        fila('maleta', 'tint', 'Equipaje', check.length ? listos + ' de ' + check.length + ' listos' : 'Sin artículos', go('checklist')),
         fila('reloj', 'tint', 'Recordatorios', 'Avisos y calendario', go('recordatorios'))
       )
     )
@@ -61,7 +57,6 @@ export function render() {
       'Guardado',
       list(
         fila('notas', 'tint', 'Notas', 'Privadas, solo tú', go('notas')),
-        fila('candado', 'tint', 'Seguro', 'Póliza y asistencia 24 h', go('seguro')),
         fila('enlaces', 'tint', 'Recursos', 'Enlaces y teléfonos', go('enlaces'))
       )
     )
@@ -73,7 +68,6 @@ export function render() {
       'Cuenta y ayuda',
       list(
         row({ iconName: 'ajustes', iconColor: 'gray', title: 'Configuración', sub: 'Viaje, familia y sincronización', chevron: true, onClick: go('ajustes') }),
-        row({ iconName: 'info', iconColor: 'tint', title: 'Guía interactiva', sub: 'Repasa la app paso a paso', chevron: true, onClick: () => startTour() }),
         row({ iconName: user ? 'persona' : 'candado', iconColor: user ? 'olive' : 'gray', title: user ? user.email || 'Sesión activa' : 'Iniciar sesión', sub: user ? 'Todo se sincroniza entre dispositivos' : SYNC_ENABLED ? 'Para compartir el viaje con la familia' : 'Solo en este dispositivo', chevron: true, onClick: go('ajustes') })
       )
     )
