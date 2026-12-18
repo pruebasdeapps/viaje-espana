@@ -21,7 +21,7 @@ export function misDocumentos({ todos = false } = {}) {
 }
 
 // Entrada o billete que aún no tiene archivo: se ven sus datos (hora, lugar, reserva)
-function detalle(d) {
+export function detalle(d) {
   const filas = [
     ['Día', [diaLabel(d.fecha), d.hora].filter(Boolean).join(' · ')],
     ['Lugar', d.ubicacion],
@@ -83,7 +83,10 @@ export function abrir() {
     return;
   }
   const prox = proximosDocumentos();
-  openWallet(prox.length ? prox : todos, 0);
+  const lista = prox.length ? prox : todos;
+  // Pantalla completa solo si hay archivos; si no, la lista con los datos de cada entrada.
+  if (lista.some((d) => d.archivo)) openWallet(lista, 0);
+  else location.hash = '#/cartera';
 }
 
 let verTodas = false; // solo el administrador

@@ -14,6 +14,8 @@ import { CITY_COUNTRY } from '../geo.js';
 import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
 import { titulo as tituloSaludo, subtitulo as subtituloSaludo } from '../saludo.js';
 import * as carteraMod from './cartera.js';
+import { esDe } from '../aerolineas.js';
+const detalleBillete = (d) => carteraMod.detalle(d);
 
 export const meta = { key: 'hoy', label: 'Inicio', icon: 'inicio' };
 
@@ -264,7 +266,10 @@ function weatherCard(ciudad, hoy) {
 function nowTiles() {
   const hoy = todayISO();
   const docs = storeList('documentos').filter((d) => d.tipo === 'Vuelo' || d.tipo === 'Tren' || d.tipo === 'Bus');
-  const proximo = docs.filter((d) => d.fecha && d.fecha >= hoy).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')))[0] || docs.find((d) => d.archivo);
+  const yo = getSetting('currentPerson');
+  // Mi próximo vuelo, tren o bus (solo los míos; los de otros no cuentan).
+  const mios = docs.filter((d) => !yo || esDe(d, yo));
+  const proximo = mios.filter((d) => d.fecha && d.fecha >= hoy).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')))[0] || null;
   const s = seguroActual();
   const tile = (ic, color, titulo, sub, fn) =>
     h('button', { class: 'now__tile', type: 'button', onClick: fn }, h('span', { class: 'now__ic qa__ic--' + color }, icon(ic, { size: 22, strokeWidth: 2 })), h('b', {}, titulo), h('small', {}, sub));
@@ -274,7 +279,7 @@ function nowTiles() {
       'div',
       { class: 'now' },
       tile('museo', 'olive', 'Cartera', carteraMod.resumen(), carteraMod.abrir),
-      tile('documentos', 'plum', 'Billete', proximo ? (proximo.archivo ? archivoLabel(proximo.archivo_tipo) : proximo.titulo) : 'Añádelo', () => (proximo && proximo.archivo ? openArchivo(proximo) : (location.hash = '#/documentos'))),
+      tile('documentos', 'plum', 'Billete', proximo ? [diaLabel(proximo.fecha), proximo.hora].filter(Boolean).join(' · ') : 'Sin billetes', () => (proximo ? (proximo.archivo ? openArchivo(proximo) : detalleBillete(proximo)) : (location.hash = '#/cartera'))),
       tile('candado', 'coral', 'Seguro', s ? 'Ficha' : 'Rellénalo', () => (location.hash = '#/seguro')),
       tile('telefono', 'sea', 'Asistencia', s && s.telefono ? 'Llamar 24 h' : 'Añade el teléfono', () => (s && s.telefono ? openExternal(telUrl(s.telefono)) : (location.hash = '#/seguro')))
     )
