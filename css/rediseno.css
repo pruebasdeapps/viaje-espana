@@ -723,3 +723,14 @@ button.wx--tap:active { transform: scale(0.99); }
 .large-title-wrap { padding-top: 4px; }
 .appbar { background: var(--bg, var(--bar-bg)); }
 .con-vercomo .page { padding-top: calc(var(--appbar-h, 56px) + 12px + 32px); }
+
+/* Gastos: progreso del presupuesto a la derecha de «Mis gastos» y pestañas de Claudia */
+.tc-prog { text-align: left; font: inherit; color: inherit; cursor: default; }
+.tc-prog--empty { cursor: pointer; }
+.tc-prog__bar { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.tc-prog__bar span { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.tc-prog--warn .tc-prog__bar span { background: var(--c-orange, #f59e0b); }
+.tc-prog--over .tc-prog__bar span { background: var(--c-red, #ef4444); }
+.tc-prog--over b { color: var(--c-red, #ef4444); }
+.tc-prog__foot { font-weight: 500; }
+.vista-claudia { margin-bottom: 12px; }
