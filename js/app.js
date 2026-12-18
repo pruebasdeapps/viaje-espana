@@ -97,7 +97,7 @@ function renderAppbar() {
   if (SECONDARY.includes(key)) {
     leading.append(navButton('Más', () => (location.hash = '#/mas'), { iconName: 'chevronL', cls: 'nav-btn--back' }));
   } else {
-    leading.append(h('span', { class: 'appbar__brand' }, h('span', { class: 'appbar__logo' }, icon('sol', { size: 16, strokeWidth: 2.4 })), h('span', { class: 'appbar__brand-text' }, getSetting('tripName') || CONFIG.shortName)));
+    leading.append(h('span', { class: 'appbar__brand' }, h('span', { class: 'appbar__logo appbar__logo--img' }, h('img', { src: './img/brujula.svg', alt: '', width: 28, height: 28 })), h('span', { class: 'appbar__brand-text' }, getSetting('tripName') || CONFIG.shortName)));
   }
 
   const user = currentUser();
