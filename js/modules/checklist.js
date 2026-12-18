@@ -2,7 +2,6 @@ import { h, openForm, confirmDialog, toast, attachContextMenu, openSheet, closeS
 import { list as storeList, save, remove } from '../store.js';
 import { section, row, list, empty, checkEl, progressRing } from './common.js';
 import { get as getSetting } from '../settings.js';
-import { suggestChecklist } from '../ai.js';
 
 export const meta = { key: 'checklist', label: 'Equipaje', icon: 'maleta' };
 
@@ -75,41 +74,6 @@ export function primaryAction() {
   return { icon: 'plus', label: 'Añadir ítem', onClick: create };
 }
 
-async function suggest() {
-  const have = storeList('checklist').map((c) => c.titulo).join(', ');
-  const cities = [...new Set(storeList('lugares').map((l) => l.ciudad).filter(Boolean))].slice(0, 8).join(', ') || 'España, Italia, Francia';
-  toast('Generando sugerencias…');
-  try {
-    const items = await suggestChecklist({ cities, have });
-    if (!items.length) throw new Error('No se obtuvieron sugerencias');
-    showSuggestions(items);
-  } catch (e) {
-    toast(e.message, 'error');
-  }
-}
-
-function showSuggestions(items) {
-  const listEl = h('div', { class: 'list' });
-  items.forEach((sug) => {
-    let added = false;
-    const r = row({
-      iconName: 'plus',
-      iconColor: 'olive',
-      title: sug,
-      onClick: async () => {
-        if (added) return;
-        added = true;
-        await save('checklist', { titulo: sug, categoria: 'Otros', hecho: false });
-        toast('Añadido al equipaje', 'success');
-        r.classList.add('row--added');
-        r.querySelector('.row__title').textContent = '✓ ' + sug;
-      },
-    });
-    listEl.append(r);
-  });
-  openSheet({ title: 'Sugerencias de equipaje', body: h('div', {}, h('p', { class: 'section__footer' }, 'Toca una sugerencia para añadirla a tu lista.'), listEl), leading: h('button', { class: 'nav-btn', type: 'button', onClick: closeSheet }, 'Listo') });
-}
-
 export function subtitle() {
   const items = storeList('checklist');
   const done = items.filter((i) => i.hecho).length;
@@ -151,8 +115,7 @@ export function render() {
         h('button', { class: !soloPendientes ? 'active' : '', type: 'button', onClick: () => { soloPendientes = false; refresh(); } }, 'Todo'),
         h('button', { class: soloPendientes === true ? 'active' : '', type: 'button', onClick: () => { soloPendientes = true; refresh(); } }, 'Pendientes'),
         me ? h('button', { class: soloPendientes === 'mios' ? 'active' : '', type: 'button', onClick: () => { soloPendientes = 'mios'; refresh(); } }, 'Míos') : null
-      ),
-      h('button', { class: 'btn btn--small btn--ai', type: 'button', onClick: suggest }, icon('chispa', { size: 16, strokeWidth: 2 }), 'Sugerir con IA')
+      )
     )
   );
 

@@ -1,4 +1,4 @@
-const CACHE = 'viaje-v80';
+const CACHE = 'viaje-v81';
 const SHARE = 'viaje-share';
 
 const APP_SHELL = [
@@ -43,7 +43,6 @@ const APP_SHELL = [
   './vendor/pdfjs/pdf.worker.min.mjs',
   './js/platform.js',
   './js/geo.js',
-  './js/ai.js',
   './js/weather.js',
   './js/saludo.js',
   './js/aerolineas.js',
@@ -65,7 +64,6 @@ const APP_SHELL = [
   './js/modules/seguro.js',
   './js/modules/anadir.js',
   './js/modules/conexion.js',
-  './js/modules/asistente.js',
   './js/modules/documentos.js',
   './js/modules/checklist.js',
   './js/modules/notas.js',

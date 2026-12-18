@@ -8,7 +8,7 @@ import { allReminders, reminderRow } from './recordatorios.js';
 import { openDay } from './itinerario.js';
 import { openArchivo, archivoLabel } from './documentos.js';
 import { current as seguroActual } from './seguro.js';
-import { open as openAsistente } from './asistente.js';
+import { openSearch } from './buscar.js';
 import { forecast, resolveCoords, cityForMoment, tempAdvice } from '../weather.js';
 import { CITY_COUNTRY } from '../geo.js';
 import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
@@ -117,13 +117,13 @@ const addDays = (iso, n) => {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 };
 
-// ---- Barra «Busca o pregúntale a Papacito»
+// ---- Barra de búsqueda
 function askBar() {
   return h(
     'button',
-    { class: 'askbar', type: 'button', onClick: openAsistente },
-    h('span', { class: 'askbar__ic' }, icon('chispa', { size: 20, strokeWidth: 2 })),
-    h('span', { class: 'askbar__txt' }, 'Busca o pregúntale a Papacito…'),
+    { class: 'askbar', type: 'button', onClick: openSearch },
+    h('span', { class: 'askbar__ic' }, icon('buscar', { size: 20, strokeWidth: 2 })),
+    h('span', { class: 'askbar__txt' }, 'Buscar en el viaje…'),
     icon('buscar', { size: 18, strokeWidth: 2 })
   );
 }

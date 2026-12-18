@@ -13,7 +13,6 @@ const STEPS = [
   { route: 'gastos', target: '.tabs--main', title: 'Saldos y cómo saldar', text: 'En «Saldos» verás quién debe a quién y podrás marcar un pago como hecho. En «Resumen» está el informe PDF.' },
   { route: 'gastos', target: '.fab', title: 'Añadir un gasto', text: 'Con el botón + apuntas un gasto: a partes iguales, por partes o por importes, y con la foto del recibo.' },
   { route: 'documentos', target: '.toolbar', title: 'Tus reservas', text: 'Toca una reserva para ver la tarjeta de embarque o la entrada. Con «Sin conexión» quedan guardadas en el móvil para el aeropuerto.' },
-  { route: 'hoy', target: 'button[aria-label="Pregúntale a Papacito"]', title: 'Papacito', text: 'Tu asistente: pregúntale «¿qué toca mañana?» o «¿quién debe a quién?».' },
   { route: 'hoy', target: 'button[aria-label="Buscar en el viaje"]', title: 'Buscar', text: 'Encuentra cualquier actividad, lugar, gasto o reserva escribiendo una palabra.' },
   { title: '¡Listo! ✈️', text: 'Todo lo que guardes lo ve la familia al momento. ¡Buen viaje!' },
 ];
