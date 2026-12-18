@@ -8,7 +8,7 @@ const STEPS = [
   { title: '¡Hola{name}! 👋', text: 'Te enseño la app en un minuto. Puedes saltar la guía cuando quieras y repetirla desde Configuración.' },
   { route: 'hoy', target: '.hero-card', title: 'Tu viaje de un vistazo', text: 'Cuenta atrás, fechas, ruta y el clima del sitio donde estés. Durante el viaje verás el día en el que vais.' },
   { route: 'hoy', target: '.qa', title: 'Accesos rápidos', text: 'Apunta un gasto, abre la calculadora de soles, mira el mapa o tus entradas con un toque.' },
-  { route: 'hoy', target: '.tabbar__inner', title: 'Las secciones', text: 'Hoy, Itinerario, Lugares y Gastos. En «Más» están Reservas, Recordatorios, Equipaje, Notas privadas y Configuración.' },
+  { route: 'hoy', target: '.tabbar__inner', title: 'Las secciones', text: 'Hoy, Itinerario, Lugares y Gastos. En «Más» están Reservas, Recordatorios, Notas privadas y Configuración.' },
   { route: 'gastos', target: '.tc-summary-wrap', title: 'Gastos como en Tricount', text: 'Lo que te corresponde a ti, el total del grupo y si debes o te deben. Debajo, cuánto es en soles.' },
   { route: 'gastos', target: '.tabs--main', title: 'Saldos y cómo saldar', text: 'En «Saldos» verás quién debe a quién y podrás marcar un pago como hecho. En «Resumen» está el informe PDF.' },
   { route: 'gastos', target: '.fab', title: 'Añadir un gasto', text: 'Con el botón + apuntas un gasto: a partes iguales, por partes o por importes, y con la foto del recibo.' },
