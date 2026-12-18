@@ -1,4 +1,5 @@
 // Gastos compartidos con reparto por persona: Gastos · Saldos · Resumen
+import { grupoPlegable } from '../plegable.js';
 import { h, icon, toast, fmtMoney, fmtDate, todayISO, addDaysISO, localISO, attachContextMenu, openSheet, exitOverlay, confirmDialog, actionSheet, avatar, avatarColor } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { all as settingsAll, get as getSetting } from '../settings.js';
@@ -753,14 +754,7 @@ function gastosView(all) {
   }
   for (const [fecha, gs] of [...groups.entries()].sort((a, b) => b[0].localeCompare(a[0]))) {
     const dayTotal = gs.filter((g) => g.tipo !== 'reembolso').reduce((s, g) => s + (g.tipo === 'ingreso' ? -1 : 1) * baseOf(g), 0);
-    frag.append(
-      h(
-        'section',
-        { class: 'section' },
-        h('div', { class: 'section__header section__header--row' }, h('span', {}, dayLabel(fecha)), h('span', { class: 'section__total' }, fmtMoney(dayTotal, baseCurrency()))),
-        list(...gs.map(expenseRow))
-      )
-    );
+    frag.append(grupoPlegable({ clave: 'gas:' + fecha, titulo: dayLabel(fecha), iconName: 'calendario', extra: fmtMoney(dayTotal, baseCurrency()), cuenta: gs.length, hijos: [list(...gs.map(expenseRow))] }));
   }
   return frag;
 }
