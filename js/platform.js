@@ -143,7 +143,7 @@ export function ics(act) {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Viaje a Espana//ES',
+    'PRODID:-//Brujula//ES',
     'CALSCALE:GREGORIAN',
     icsEvent(act),
     'END:VCALENDAR',
@@ -154,7 +154,7 @@ export function icsExport(acts) {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Viaje a Espana//ES',
+    'PRODID:-//Brujula//ES',
     'CALSCALE:GREGORIAN',
     ...acts.map(icsEvent),
     'END:VCALENDAR',

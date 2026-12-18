@@ -42,6 +42,8 @@ function load() {
       parsed.designV2 = true;
       if (!parsed.theme || parsed.theme === 'system') parsed.theme = 'light';
     }
+    // Nuevo nombre de la app: reemplaza el antiguo guardado en el móvil.
+    if (parsed.tripName === 'Viaje a España' || parsed.tripName === 'Viaje') parsed.tripName = CONFIG.appName;
     // Solo euro y sol peruano: se descartan monedas antiguas guardadas en el móvil.
     return { ...DEFAULTS, ...parsed, rates: { ...DEFAULTS.rates, EUR: 1, ...(parsed.rates && parsed.rates.PEN ? { PEN: parsed.rates.PEN } : {}) } };
   } catch (_) {

@@ -1,6 +1,6 @@
 export const CONFIG = {
-  appName: 'Viaje a España',
-  shortName: 'Viaje',
+  appName: 'Brújula',
+  shortName: 'Brújula',
   supabaseUrl: 'https://rcpdyrhskvtliiuobvar.supabase.co',
   supabaseAnonKey: 'sb_publishable_hP1gdco6hn71ls75a6aG6Q_soW2VyJi',
   baseCurrency: 'EUR',

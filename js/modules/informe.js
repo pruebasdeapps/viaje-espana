@@ -45,7 +45,7 @@ export async function downloadExpenseReport() {
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(22);
-  doc.text(getSetting('tripName') || 'Viaje a España', M, 52);
+  doc.text(getSetting('tripName') || 'Brújula', M, 52);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(11);
   const fechas = items.map((g) => g.fecha).filter(Boolean).sort();
