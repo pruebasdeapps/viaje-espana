@@ -631,3 +631,11 @@ button.wx--tap:active { transform: scale(0.99); }
 .stack--compact { min-width: 0; width: 100%; box-sizing: border-box; }
 .stack--compact > .day { margin: 0; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .appbar__logo--img { background: none; padding: 0; overflow: hidden; } .appbar__logo--img img { display: block; width: 100%; height: 100%; }
+
+/* Gráficos de Gastos: nunca más anchos que su tarjeta */
+.grupo-res { min-width: 0; max-width: 100%; }
+.grupo-res__body { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.grupo-res__body > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.grupo-res__body .wline, .grupo-res__body .wline__box { min-width: 0; max-width: 100%; }
+.grupo-res__body .segmented, .grupo-res__body .chips--scroll { max-width: 100%; }
+.wline__val { paint-order: stroke; stroke: var(--card-bg, #fff); stroke-width: 3px; stroke-linejoin: round; }
