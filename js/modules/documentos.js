@@ -634,7 +634,6 @@ function renderReservas() {
     const rows = groups.get(tipo).map((d) => {
       const st = styleFor(d.tipo);
       const accessories = [];
-      if (d.archivo) accessories.push(badge((offline.has(d.archivo) ? '✓ ' : '') + archivoLabel(d.archivo_tipo), offline.has(d.archivo) ? 'green' : 'sea'));
       if (d.asignado) accessories.push(badge(d.asignado, 'soft'));
       const cuerpo = h('div', { class: 'doc-card__body' });
       cuerpo.hidden = !tarjetasAbiertas.has(d.id || d.titulo);
@@ -643,8 +642,9 @@ function renderReservas() {
         iconName: st.iconName,
         iconColor: st.iconColor,
         title: d.titulo,
-        sub: [d.vuelo, d.numero ? 'Ref ' + d.numero : '', fmtDate(d.fecha), d.hora && d.hora_llegada ? d.hora + ' → ' + d.hora_llegada : d.hora, d.precio ? fmtMoney(d.precio) : ''].filter(Boolean).join(' · ') || null,
-        note: d.tipo === 'Vuelo' ? [aerolineaDe(d), pasajerosDe(d).length ? 'Pasajeros: ' + pasajerosDe(d).join(', ') : '', checkinUrl(d) ? checkinTexto(d) : ''].filter(Boolean).join(' · ') || d.ubicacion || null : d.ubicacion || null,
+        sub: [fmtDate(d.fecha), d.hora && d.hora_llegada ? d.hora + ' → ' + d.hora_llegada : d.hora].filter(Boolean).join(' · ') || null,
+        detail: d.precio ? fmtMoney(d.precio) : '',
+        detailStrong: true,
         accessory: accessories.length ? h('span', { class: 'row__accessory' }, ...accessories) : null,
         chevron: true,
         wrap: true,
@@ -673,6 +673,10 @@ function renderReservas() {
       // Contenido de la tarjeta al abrirla: ficha, acciones y archivo
       const btn = (iconName, label, onClick, cls = '') => h('button', { class: 'btn btn--small ' + cls, type: 'button', onClick }, icon(iconName, { size: 16, strokeWidth: 2 }), label);
       if (d.tipo === 'Vuelo') cuerpo.append(fichaVuelo(d));
+      else if (d.numero) cuerpo.append(h('p', { class: 'doc-card__line' }, 'Ref ' + d.numero));
+      if (d.tipo === 'Vuelo' && pasajerosDe(d).length) cuerpo.append(h('p', { class: 'doc-card__line' }, 'Pasajeros: ' + pasajerosDe(d).join(', ')));
+      if (d.ubicacion) cuerpo.append(h('p', { class: 'doc-card__line' }, d.ubicacion));
+      if (d.archivo) cuerpo.append(h('p', { class: 'doc-card__line' }, 'Archivo adjunto (' + archivoLabel(d.archivo_tipo) + (offline.has(d.archivo) ? ', sin conexión' : '') + ')'));
       const acciones = h('div', { class: 'doc-card__acts' });
       if (d.archivo) acciones.append(btn('documentos', d.pagina ? 'Abrir mi página' : 'Abrir archivo', () => openArchivo(d), 'btn--primary'));
       if (d.tipo === 'Vuelo' && checkinUrl(d)) acciones.append(btn('avion', 'Check-in · ' + (aerolineaDe(d) || ''), () => openExternal(checkinUrl(d)), d.archivo ? '' : 'btn--primary'));

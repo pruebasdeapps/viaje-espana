@@ -613,3 +613,5 @@ button.wx--tap:active { transform: scale(0.99); }
 .stack--compact .day-head { padding-top: 8px; padding-bottom: 8px; min-height: 0; }
 .stack--compact .day-head__num { width: 38px; height: 38px; }
 .grupo-res > .grupo-res__body > .list, .grupo-res > .grupo-res__body > .stack { margin: 0; }
+.doc-card__line { margin: 0; padding: 0 12px; font-size: 14px; color: var(--ink-2); }
+.doc-card .row { padding-top: 10px; padding-bottom: 10px; }
