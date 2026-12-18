@@ -181,7 +181,7 @@ export function remindersICS(items) {
       'END:VEVENT',
     ].join('\r\n');
   });
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Viaje a Espana//ES', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Viaje', ...ev, 'END:VCALENDAR'].join('\r\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Brujula//ES', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Viaje', ...ev, 'END:VCALENDAR'].join('\r\n');
 }
 
 export async function exportToCalendar(items) {
