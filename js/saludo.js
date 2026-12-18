@@ -4,6 +4,12 @@ import { get as getSetting } from './settings.js';
 import { cityForDay } from './weather.js';
 import { todayISO, fmtDateLong } from './ui.js';
 
+const CHICAS = ['claudia', 'marcela', 'leonor'];
+function bienvenida() {
+  const p = String(getSetting('currentPerson') || '').toLowerCase();
+  return CHICAS.includes(p) ? 'Bienvenida' : p ? 'Bienvenido' : 'Bienvenidos';
+}
+
 const mins = (t) => {
   if (!t) return null;
   const [a, b] = String(t).split(':').map(Number);
@@ -56,7 +62,7 @@ export function mensajeMomento(now = new Date()) {
   }
   // Llegada a una ciudad nueva (primer día del viaje o cambio de ciudad)
   if (ciudad && (hoy === ini || ciudad !== ayer) && hr < 14) {
-    return 'Bienvenidos a ' + ciudad + (deHoy[0] ? ' · Hoy toca ' + deHoy[0].titulo : '');
+    return bienvenida() + ' a ' + ciudad + (deHoy[0] ? ' · Hoy toca ' + deHoy[0].titulo : '');
   }
   if (transporte && (mins(transporte.hora) ?? 0) >= nowMin) {
     return (transporte.tipo === 'Vuelo' ? 'Hoy tienes vuelo' : 'Hoy tienes tren') + (transporte.hora ? ' a las ' + transporte.hora : '') + ' · Pasaporte y billete a mano';
