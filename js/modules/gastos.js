@@ -844,6 +844,34 @@ function resumenView(items) {
       )
     )
   );
+  // Gasto total de cada persona: lo que le toca de todos los gastos (según el reparto)
+  const opts = { everyone: everyone(items), base: baseCurrency(), rates: rates() };
+  const suyo = everyone(items)
+    .map((p) => ({ label: p, value: myShareCents(items, p, opts) / 100, pagado: (paid.find((x) => x.label === p) || { value: 0 }).value }))
+    .filter((p) => p.value > 0 || p.pagado > 0)
+    .sort((a, b) => b.value - a.value);
+  if (suyo.length) {
+    const maxS = Math.max(0.01, ...suyo.map((p) => p.value));
+    frag.append(
+      section(
+        'Gasto total por persona',
+        h(
+          'div',
+          { class: 'list' },
+          ...suyo.map((p, i) =>
+            h(
+              'div',
+              { class: 'bar-item' + (i ? ' bar-item--sep' : '') },
+              h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, avatar(p.label, 'xs'), p.label), h('span', { class: 'bar-item__val' }, fmtMoney(p.value, baseCurrency()))),
+              h('div', { class: 'bar' }, h('span', { style: { width: Math.round((p.value / maxS) * 100) + '%', background: 'var(--c-' + avatarColor(p.label) + ')' } })),
+              h('small', { class: 'bar-item__sub' }, 'Ha pagado ' + fmtMoney(p.pagado, baseCurrency()))
+            )
+          )
+        ),
+        'Lo que le toca a cada persona según el reparto de cada gasto.'
+      )
+    );
+  }
   const pd = gastoPorDia(gastos, total, everyone(items));
   if (pd) frag.append(section('Por día', pd));
   return frag;

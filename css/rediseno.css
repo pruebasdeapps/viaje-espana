@@ -542,3 +542,4 @@ button.wx--tap:active { transform: scale(0.99); }
 .pxp__who { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .pxp__who small { color: var(--ink-2); }
 .pxp__row select { min-height: 44px; max-width: 42%; }
+.bar-item__sub { display: block; margin-top: 6px; color: var(--ink-3, var(--ink-2)); font-size: 12px; }
