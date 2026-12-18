@@ -847,7 +847,7 @@ function resumenView(items) {
   // Gasto total de cada persona: lo que le toca de todos los gastos (según el reparto)
   const opts = { everyone: everyone(items), base: baseCurrency(), rates: rates() };
   const suyo = everyone(items)
-    .map((p) => ({ label: p, value: myShareCents(items, p, opts) / 100, pagado: (paid.find((x) => x.label === p) || { value: 0 }).value }))
+    .map((p) => ({ label: p, saldo: computeBalances(items).get(p) || 0, value: myShareCents(items, p, opts) / 100, pagado: (paid.find((x) => x.label === p) || { value: 0 }).value }))
     .filter((p) => p.value > 0 || p.pagado > 0)
     .sort((a, b) => b.value - a.value);
   if (suyo.length) {
@@ -864,7 +864,7 @@ function resumenView(items) {
               { class: 'bar-item' + (i ? ' bar-item--sep' : '') },
               h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, avatar(p.label, 'xs'), p.label), h('span', { class: 'bar-item__val' }, fmtMoney(p.value, baseCurrency()))),
               h('div', { class: 'bar' }, h('span', { style: { width: Math.round((p.value / maxS) * 100) + '%', background: 'var(--c-' + avatarColor(p.label) + ')' } })),
-              h('small', { class: 'bar-item__sub' }, 'Ha pagado ' + fmtMoney(p.pagado, baseCurrency()))
+              h('small', { class: 'bar-item__sub' }, 'Ha pagado ' + fmtMoney(p.pagado, baseCurrency()) + (Math.abs(p.saldo) >= 0.005 ? ' · ' + (p.saldo > 0 ? 'Le devuelven ' : 'Debe ') + fmtMoney(Math.abs(p.saldo), baseCurrency()) : ' · En paz'))
             )
           )
         ),
