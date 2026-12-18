@@ -841,69 +841,89 @@ function resumenView(items) {
       )
     )
   );
-  const porDia = new Map();
-  for (const g of gastos) porDia.set(g.fecha || 'Sin fecha', (porDia.get(g.fecha || 'Sin fecha') || 0) + (g.tipo === 'ingreso' ? -1 : 1) * baseOf(g));
-  const dias = [...porDia.entries()].filter(([f]) => f !== 'Sin fecha').sort((a, b) => a[0].localeCompare(b[0]));
-  if (dias.length) frag.append(section('Por día', weekDots(dias, total)));
+  const pd = gastoPorDia(gastos, total, everyone(items));
+  if (pd) frag.append(section('Por día', pd));
   return frag;
 }
 
-// Diagrama de puntos por día, un carrusel con una semana (lunes a domingo) por página
-function weekDots(dias, total) {
-  const mapa = new Map(dias);
-  const monday = (iso) => {
-    const d = new Date(iso + 'T12:00:00');
-    return addDaysISO(iso, -((d.getDay() + 6) % 7));
-  };
-  const first = monday(dias[0][0]);
-  const last = monday(dias[dias.length - 1][0]);
+// Gráfico de líneas de una semana (SVG). series: [{ name, color, map: Map(fecha -> importe) }]
+function linePlot(dd, series, maxD, hoy, base, conValores) {
+  const W = 350, H = 150, top = 22, bot = 8;
+  const x = (k) => ((k + 0.5) / 7) * W;
+  const y = (v) => top + (H - top - bot) * (1 - Math.max(0, v) / maxD);
+  const corto = (v) => (v >= 1000 ? (v / 1000).toFixed(1).replace('.0', '') + 'k' : String(Math.round(v)));
+  let svg = '<svg class="wline__svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Gasto por día de la semana">';
+  svg += '<line class="wline__base" x1="0" x2="' + W + '" y1="' + y(0) + '" y2="' + y(0) + '"/>';
+  series.forEach((s) => {
+    const pts = dd.map((f, k) => [x(k), y(s.map.get(f) || 0)]);
+    const linea = pts.map((p, k) => (k ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    if (conValores) svg += '<path class="wline__area" style="fill:' + s.color + '" d="' + linea + ' L' + pts[6][0].toFixed(1) + ' ' + y(0) + ' L' + pts[0][0].toFixed(1) + ' ' + y(0) + ' Z"/>';
+    svg += '<path class="wline__path" style="stroke:' + s.color + '" d="' + linea + '"/>';
+    dd.forEach((f, k) => {
+      const v = s.map.get(f);
+      if (v == null || v <= 0) return;
+      svg += '<circle class="wline__pt" style="fill:' + s.color + '" cx="' + pts[k][0].toFixed(1) + '" cy="' + pts[k][1].toFixed(1) + '" r="' + (conValores ? 5 : 3.5) + '"/>';
+      if (conValores) svg += '<text class="wline__val" x="' + pts[k][0].toFixed(1) + '" y="' + (pts[k][1] - 10).toFixed(1) + '" text-anchor="middle">' + corto(v) + '</text>';
+    });
+  });
+  svg += '</svg>';
+  const box = h('div', { class: 'wline__box' });
+  box.innerHTML = svg;
+  const nom = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  return h(
+    'div',
+    { class: 'wline' },
+    box,
+    h(
+      'div',
+      { class: 'wline__days' },
+      ...dd.map((f, k) => {
+        const tot = series.map((s) => s.name + ' ' + fmtMoney(s.map.get(f) || 0, base)).join(' · ');
+        return h('div', { class: 'wline__day' + (f === hoy ? ' wline__day--hoy' : ''), title: fmtDate(f) + ': ' + tot }, h('small', {}, nom[k]), h('small', { class: 'wdots__n' }, String(Number(f.slice(8, 10)))));
+      })
+    )
+  );
+}
+
+// Carrusel semanal (lunes a domingo) para una o varias series de gasto por día
+function weekCarousel(series, { conValores = false } = {}) {
+  const fechas = [...new Set(series.flatMap((s) => [...s.map.keys()]))].sort();
+  if (!fechas.length) return null;
+  const monday = (iso) => addDaysISO(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7));
+  const first = monday(fechas[0]);
+  const last = monday(fechas[fechas.length - 1]);
   const semanas = [];
   for (let m = first; m <= last; m = addDaysISO(m, 7)) semanas.push(m);
-  const maxD = Math.max(0.01, ...dias.map(([, v]) => v));
+  const maxD = Math.max(0.01, ...series.flatMap((s) => [...s.map.values()]));
   const base = baseCurrency();
-  const nom = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-  const corto = (v) => (v >= 1000 ? (v / 1000).toFixed(1).replace('.0', '') + 'k' : String(Math.round(v)));
-  const media = total / dias.length;
   const hoy = todayISO();
 
   const slide = (m) => {
     const dd = Array.from({ length: 7 }, (_, k) => addDaysISO(m, k));
-    const suma = dd.reduce((a, f) => a + Math.max(0, mapa.get(f) || 0), 0);
+    const head = conValores
+      ? h('span', {}, fmtMoney(series[0] ? dd.reduce((a, f) => a + Math.max(0, series[0].map.get(f) || 0), 0) : 0, base))
+      : null;
     return h(
       'div',
       { class: 'wdots__slide' },
-      h('div', { class: 'wdots__head' }, h('b', {}, fmtDate(dd[0]) + ' – ' + fmtDate(dd[6])), h('span', {}, fmtMoney(suma, base))),
-      h(
-        'div',
-        { class: 'wdots__plot' },
-        h('div', { class: 'wdots__avgbox' }, h('span', { class: 'wdots__avg', style: { bottom: Math.round((Math.min(media, maxD) / maxD) * 100) + '%' } }, h('i', {}, 'media'))),
-        ...dd.map((f, k) => {
-          const v = mapa.get(f);
-          const has = v != null;
-          return h(
+      h('div', { class: 'wdots__head' }, h('b', {}, fmtDate(dd[0]) + ' – ' + fmtDate(dd[6])), head),
+      linePlot(dd, series, maxD, hoy, base, conValores),
+      conValores
+        ? null
+        : h(
             'div',
-            { class: 'wdots__col' + (f === hoy ? ' wdots__col--hoy' : ''), title: fmtDate(f) + (has ? ': ' + fmtMoney(v, base) : ': sin gastos') },
-            h(
-              'div',
-              { class: 'wdots__track' },
-              has
-                ? h('span', { class: 'wdots__pt', style: { bottom: 'calc(' + Math.round((Math.max(0, v) / maxD) * 100) + '% - 7px)' } }, h('em', {}, corto(v)))
-                : h('span', { class: 'wdots__none' })
-            ),
-            h('small', {}, nom[k]),
-            h('small', { class: 'wdots__n' }, String(Number(f.slice(8, 10))))
-          );
-        })
-      )
+            { class: 'wline__legend' },
+            ...series.map((s) => h('span', { class: 'wline__lg' }, h('i', { style: { background: s.color } }), s.name + ' ' + fmtMoney(dd.reduce((a, f) => a + Math.max(0, s.map.get(f) || 0), 0), base)))
+          )
     );
   };
 
   const track = h('div', { class: 'wdots__track-wrap' }, ...semanas.map(slide));
   const dots = h('div', { class: 'wdots__pager' });
+  let cur = semanas.indexOf(monday(hoy));
+  if (cur < 0) cur = semanas.length - 1;
   const prev = h('button', { class: 'icon-btn wdots__nav', type: 'button', 'aria-label': 'Semana anterior', onClick: () => go(cur - 1) }, icon('chevronL', { size: 18, strokeWidth: 2.2 }));
-  const next = h('button', { class: 'icon-btn wdots__nav wdots__nav--next', type: 'button', 'aria-label': 'Semana siguiente', onClick: () => go(cur + 1) }, icon('chevron', { size: 18, strokeWidth: 2.2 }));
-  let cur = Math.max(0, semanas.indexOf(monday(hoy)));
-  if (cur < 0 || (hoy < first || hoy > addDaysISO(last, 6))) cur = semanas.length - 1;
+  const next = h('button', { class: 'icon-btn wdots__nav', type: 'button', 'aria-label': 'Semana siguiente', onClick: () => go(cur + 1) }, icon('chevron', { size: 18, strokeWidth: 2.2 }));
   const paintPager = () => {
     dots.replaceChildren(...semanas.map((_, i) => h('span', { class: 'wdots__dot' + (i === cur ? ' wdots__dot--on' : '') })));
     prev.disabled = cur === 0;
@@ -914,21 +934,47 @@ function weekDots(dias, total) {
     track.scrollTo({ left: cur * track.clientWidth, behavior: 'smooth' });
     paintPager();
   }
-  track.addEventListener('scroll', () => {
-    const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
-    if (i !== cur) {
-      cur = i;
-      paintPager();
-    }
-  }, { passive: true });
+  track.addEventListener(
+    'scroll',
+    () => {
+      const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+      if (i !== cur) {
+        cur = i;
+        paintPager();
+      }
+    },
+    { passive: true }
+  );
   paintPager();
-  requestAnimationFrame(() => { track.scrollLeft = cur * track.clientWidth; });
+  requestAnimationFrame(() => {
+    track.scrollLeft = cur * track.clientWidth;
+  });
+  return h('div', { class: 'wdots' }, h('div', { class: 'wdots__bar' }, prev, dots, next), track);
+}
+
+// Gasto por día: gráfico de todos y, desplegable, el de cada persona (su parte de cada gasto)
+function gastoPorDia(gastos, total, all) {
+  const totalMap = new Map();
+  const personas = new Map();
+  for (const g of gastos) {
+    if (!g.fecha) continue;
+    const sg = g.tipo === 'ingreso' ? -1 : 1;
+    totalMap.set(g.fecha, (totalMap.get(g.fecha) || 0) + sg * baseOf(g));
+    for (const [n, cents] of sharesOf(g, baseOf(g), all)) {
+      if (!personas.has(n)) personas.set(n, new Map());
+      const m = personas.get(n);
+      m.set(g.fecha, (m.get(g.fecha) || 0) + (sg * cents) / 100);
+    }
+  }
+  const general = weekCarousel([{ name: 'Todos', color: 'var(--accent)', map: totalMap }], { conValores: true });
+  if (!general) return null;
+  const ind = weekCarousel([...personas.entries()].map(([n, map]) => ({ name: n, color: 'var(--c-' + avatarColor(n) + ')', map })));
+  const dias = Math.max(1, totalMap.size);
   return h(
     'div',
-    { class: 'card wdots' },
-    h('div', { class: 'wdots__bar' }, prev, dots, next),
-    track,
-    h('div', { class: 'muted small', style: { marginTop: '8px' } }, 'Media: ' + fmtMoney(media, base) + ' por día · desliza para cambiar de semana')
+    {},
+    h('div', { class: 'card' }, h('div', { class: 'wdots__title' }, 'Gasto de todos'), general, h('div', { class: 'muted small', style: { marginTop: '8px' } }, 'Media: ' + fmtMoney(total / dias, baseCurrency()) + ' por día · desliza para cambiar de semana')),
+    ind ? h('details', { class: 'card wdots__det' }, h('summary', {}, 'Gasto de cada persona'), ind, h('div', { class: 'muted small', style: { marginTop: '8px' } }, 'Cada línea es la parte que le corresponde a cada persona.')) : null
   );
 }
 
