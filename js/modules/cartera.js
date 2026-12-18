@@ -6,7 +6,7 @@ import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
 import { esDe } from '../aerolineas.js';
 
 export const meta = { key: 'cartera', label: 'Cartera', icon: 'museo' };
-export const TIPOS = ['Entrada', 'Vuelo', 'Tren', 'Hotel', 'Alquiler auto'];
+export const TIPOS = ['Entrada', 'Vuelo', 'Tren', 'Bus', 'Hotel', 'Alquiler auto'];
 
 // Las entradas son personales (solo las asignadas a mí). Billetes y reservas comunes
 // también aparecen si no tienen persona asignada.
@@ -62,7 +62,7 @@ export function render() {
   const hoy = hoyISO();
   const prox = todos.filter((d) => !d.fecha || d.fecha >= hoy);
   const pasados = todos.filter((d) => d.fecha && d.fecha < hoy);
-  const color = (d) => (d.tipo === 'Entrada' ? 'navy' : d.tipo === 'Vuelo' || d.tipo === 'Tren' ? 'teal' : d.tipo === 'Hotel' ? 'plum' : 'green');
+  const color = (d) => (d.tipo === 'Entrada' ? 'navy' : d.tipo === 'Vuelo' || d.tipo === 'Tren' || d.tipo === 'Bus' ? 'teal' : d.tipo === 'Hotel' ? 'plum' : 'green');
   const grupos = (docs, lista) => {
     const m = new Map();
     docs.forEach((d) => {

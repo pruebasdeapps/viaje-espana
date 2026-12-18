@@ -16,7 +16,7 @@ import { NOMBRES_AEROLINEA, aerolineaDe, checkinUrl, checkinTexto, pasajerosDe, 
 
 export const meta = { key: 'documentos', label: 'Reservas', icon: 'documentos' };
 
-const TIPOS = ['Entrada', 'Documento', 'Vuelo', 'Hotel', 'Tren', 'Seguro', 'Pasaporte', 'Alquiler auto', 'Otro'];
+const TIPOS = ['Entrada', 'Documento', 'Vuelo', 'Hotel', 'Tren', 'Bus', 'Seguro', 'Pasaporte', 'Alquiler auto', 'Otro'];
 const TYPE_STYLE = {
   Entrada: ['documentos', 'coral'],
   Documento: ['clip', 'teal'],
@@ -653,6 +653,9 @@ function renderReservas() {
         items2.push({ icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(d) });
         return items2;
       });
+      if (d.tipo === 'Bus' && d.url) {
+        return h('div', { class: 'vuelo-box' }, r, h('button', { class: 'btn btn--block vuelo-box__checkin', type: 'button', onClick: () => openExternal(d.url) }, icon('tren', { size: 18, strokeWidth: 2 }), 'Comprar billetes de bus'));
+      }
       if (d.tipo === 'Vuelo' && checkinUrl(d)) {
         const box = h('div', { class: 'vuelo-box' }, r, h('button', { class: 'btn btn--block vuelo-box__checkin', type: 'button', onClick: () => openExternal(checkinUrl(d)) }, icon('avion', { size: 18, strokeWidth: 2 }), 'Hacer el check-in · ' + (aerolineaDe(d) || '')));
         return box;

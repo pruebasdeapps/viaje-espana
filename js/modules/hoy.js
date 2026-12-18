@@ -263,7 +263,7 @@ function weatherCard(ciudad, hoy) {
 // ---- Lo que necesito ahora (aeropuerto, estación, emergencias)
 function nowTiles() {
   const hoy = todayISO();
-  const docs = storeList('documentos').filter((d) => d.tipo === 'Vuelo' || d.tipo === 'Tren');
+  const docs = storeList('documentos').filter((d) => d.tipo === 'Vuelo' || d.tipo === 'Tren' || d.tipo === 'Bus');
   const proximo = docs.filter((d) => d.fecha && d.fecha >= hoy).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')))[0] || docs.find((d) => d.archivo);
   const s = seguroActual();
   const tile = (ic, color, titulo, sub, fn) =>

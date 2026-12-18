@@ -41,7 +41,7 @@ export function allReminders({ includePast = false } = {}) {
   }
   if (getSetting('remindFlights') !== false) {
     for (const d of storeList('documentos')) {
-      if (!d.fecha || !d.hora || !['Vuelo', 'Tren'].includes(d.tipo)) continue;
+      if (!d.fecha || !d.hora || !['Vuelo', 'Tren', 'Bus'].includes(d.tipo)) continue;
       if (d.asignado && !forMe([d.asignado])) continue;
       const when = at(d.fecha, d.hora);
       if (!when) continue;
