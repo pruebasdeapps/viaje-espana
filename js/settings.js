@@ -67,6 +67,12 @@ function emit() {
 }
 
 export function get(key) {
+  if (key === 'currentPerson') {
+    try {
+      const v = sessionStorage.getItem('viaje.verComo');
+      if (v) return v;
+    } catch {}
+  }
   return cache[key];
 }
 

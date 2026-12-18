@@ -2,7 +2,7 @@ import { CONFIG, SYNC_ENABLED } from './config.js';
 import { initStore, subscribe, getDedupeCount } from './store.js';
 import { get as getSetting, subscribe as onSetting } from './settings.js';
 import { initSync, onStatus, currentUser, syncNow, login, signup, logout } from './sync.js';
-import { loadMyProfile, myProfile, fetchLoginList, cachedLoginList, claimAdmin, clearProfile, verifyAccessCode } from './profiles.js';
+import { verComo, setVerComo, loadMyProfile, myProfile, fetchLoginList, cachedLoginList, claimAdmin, clearProfile, verifyAccessCode } from './profiles.js';
 import { persistStorage } from './db.js';
 import { h, clear, toast, icon, ensurePerson, onViewCleanup, runViewCleanup, avatar, overlayOpen, closeTopOverlay } from './ui.js';
 import { openSearch } from './modules/buscar.js';
@@ -637,3 +637,17 @@ boot().catch((e) => {
   console.error(e);
   document.getElementById('view').textContent = 'Error al iniciar: ' + e.message;
 });
+
+// Aviso fijo cuando el administrador está probando la app como otro usuario.
+(function bannerVerComo() {
+  const quien = verComo();
+  if (!quien) return;
+  const bar = h(
+    'div',
+    { class: 'vercomo' },
+    h('span', {}, 'Viendo como ' + quien),
+    h('button', { type: 'button', onClick: () => { setVerComo(''); location.hash = '#/hoy'; location.reload(); } }, 'Salir')
+  );
+  document.body.append(bar);
+  document.documentElement.classList.add('con-vercomo');
+})();

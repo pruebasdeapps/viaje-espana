@@ -42,14 +42,32 @@ export function profilesMode() {
   return mode;
 }
 
+// «Probar como usuario»: solo dura mientras la pestaña está abierta y solo cambia lo que se ve.
+export function verComo() {
+  try {
+    return sessionStorage.getItem('viaje.verComo') || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setVerComo(nombre) {
+  try {
+    if (nombre) sessionStorage.setItem('viaje.verComo', nombre);
+    else sessionStorage.removeItem('viaje.verComo');
+  } catch {}
+}
+
 export function myProfile() {
   const p = read(KEY_ME);
   const u = currentUser();
   if (!p || !u || (u.id && p.user_id && u.id !== p.user_id)) return null;
-  return p;
+  const vc = verComo();
+  return vc ? { ...p, nombre: vc, rol: 'miembro' } : p;
 }
 
 export function isAdmin() {
+  if (verComo()) return false;
   const p = myProfile();
   // Sin sistema de perfiles en el servidor, todos tienen las opciones de siempre.
   if (mode !== 'ready') return true;
