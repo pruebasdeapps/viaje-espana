@@ -990,11 +990,17 @@ function linePlot(keys, labels, series, maxD, hoyKey, titleFn) {
     const linea = smoothPath(pts, y0);
     if (solo) svg += '<path d="' + linea + ' L' + pts[n - 1][0].toFixed(1) + ' ' + y0.toFixed(1) + ' L' + pts[0][0].toFixed(1) + ' ' + y0.toFixed(1) + ' Z" fill="url(#' + gid + ')" stroke="none"/>';
     svg += '<path class="wline__path" style="stroke:' + s.color + '" d="' + linea + '"/>';
+    let ultimaX = -99;
     keys.forEach((kk, k) => {
       const v = s.map.get(kk);
       if (v == null || v <= 0) return;
       svg += '<circle class="wline__pt" style="fill:' + s.color + '" cx="' + pts[k][0].toFixed(1) + '" cy="' + pts[k][1].toFixed(1) + '" r="' + (solo ? 4.5 : 3.8) + '"/>';
-      if (solo) svg += '<text class="wline__val" x="' + pts[k][0].toFixed(1) + '" y="' + (pts[k][1] - 9).toFixed(1) + '" text-anchor="middle">' + corto(v) + '</text>';
+      // Etiqueta del valor: sin chocar con la anterior ni salirse por arriba.
+      if (solo && pts[k][0] - ultimaX >= 30) {
+        ultimaX = pts[k][0];
+        const yy = pts[k][1] - 9 < 11 ? pts[k][1] + 18 : pts[k][1] - 9;
+        svg += '<text class="wline__val" x="' + pts[k][0].toFixed(1) + '" y="' + yy.toFixed(1) + '" text-anchor="middle">' + corto(v) + '</text>';
+      }
     });
   });
   svg += '</svg>';
@@ -1164,6 +1170,7 @@ function gastoPorDia(gastos, total, all) {
     paintHead();
   }
   track.addEventListener('scroll', () => {
+    if (!track.clientWidth) return;
     const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
     if (i !== cur && i >= 0 && i < paginas().length) {
       cur = i;
@@ -1177,6 +1184,16 @@ function gastoPorDia(gastos, total, all) {
   requestAnimationFrame(() => {
     track.scrollLeft = cur * track.clientWidth;
   });
+  // Si el gráfico está dentro de un grupo plegado, al abrirlo vuelve a colocarse en su semana.
+  if (typeof ResizeObserver !== 'undefined') {
+    let ancho = 0;
+    new ResizeObserver(() => {
+      if (track.clientWidth && track.clientWidth !== ancho) {
+        ancho = track.clientWidth;
+        track.scrollLeft = cur * ancho;
+      }
+    }).observe(track);
+  }
   return h('div', { class: 'card wdots' }, modos, chips, head, track, h('div', { class: 'wk__bottom' }, foot, pager));
 }
 
