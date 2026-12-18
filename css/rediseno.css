@@ -503,3 +503,24 @@ button.wx--tap:active { transform: scale(0.99); }
 .wline__legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12.5px; color: var(--ink-2); }
 .wline__lg { display: inline-flex; align-items: center; gap: 6px; }
 .wline__lg i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+/* Gasto por día: una sola tarjeta con chips */
+.wk__head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.wk__ttl { text-align: center; display: flex; flex-direction: column; min-width: 0; }
+.wk__ttl small { font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
+.wk__ttl b { font-size: 22px; letter-spacing: -0.02em; }
+.wk__nav { width: 44px; height: 44px; border: 0; background: transparent; color: var(--accent); border-radius: 50%; display: grid; place-items: center; cursor: pointer; flex: none; }
+.wk__nav:disabled { opacity: 0.25; }
+.wk__nav:active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.wk__chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 6px 0 12px; margin: 0 -2px; }
+.wk__chips::-webkit-scrollbar { display: none; }
+.wk__chip { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line, rgba(120,130,150,.35)); background: transparent; color: var(--ink-2); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.wk__chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--chip); }
+.wk__chip--on { border-color: var(--chip); color: var(--ink); background: color-mix(in srgb, var(--chip) 13%, transparent); }
+.wk__bottom { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; gap: 10px; }
+.wk__bottom .wdots__pager { max-width: 50%; }
+.wline__grid { stroke: var(--line, rgba(120,130,150,.28)); stroke-width: 1; stroke-dasharray: 2 4; }
+.wline__grid--base { stroke-dasharray: none; }
+.wline__ytx { font-size: 10px; fill: var(--ink-2); }
+.wline__pad { flex: 0 0 8.57%; }
+.wline__days .wline__day { flex: 1; }
