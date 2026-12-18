@@ -151,7 +151,6 @@ function activityRow(it) {
     h(
       'span',
       { class: 'act__tools' },
-      it.lugar || it.direccion || it.lat ? mapButton(place) : null,
       checkEl(it.hecho, (v) => save('itinerario', { ...it, hecho: v }), it.hecho ? 'Marcar como pendiente' : 'Marcar como hecha')
     )
   );
@@ -195,7 +194,7 @@ function dayBlock(fecha, listItems) {
     { class: 'day-body' },
     h('div', { class: 'acts' }, ...items.map(activityRow)),
     fecha !== 'Sin fecha'
-      ? h('button', { class: 'day-add', type: 'button', onClick: () => create(fecha) }, icon('plus', { size: 16, strokeWidth: 2.4 }), 'Añadir a este día')
+      ? h('button', { class: 'day-add', type: 'button', onClick: () => create(fecha) }, icon('plus', { size: 16, strokeWidth: 2.4 }), 'Añadir')
       : null
   );
   if (open) body.classList.add('day-body--open');
@@ -218,11 +217,11 @@ function dayBlock(fecha, listItems) {
     h(
       'span',
       { class: 'day-head__info' },
-      h('span', { class: 'day-head__date' }, fecha === hoy ? 'Hoy · ' + p.wd : cap(p.wd) + ' ' + p.num + ' de ' + p.mon),
+      h('span', { class: 'day-head__date' }, fecha === hoy ? 'Hoy · ' + p.num + ' de ' + p.mon : cap(p.wd)),
       h('span', { class: 'day-head__meta' }, city || '')
     ),
     wx,
-    progressRing(pct, 34),
+    h('span', { class: 'day-head__cnt' + (items.length && doneCount === items.length ? ' day-head__cnt--done' : '') }, doneCount + '/' + items.length),
     h('span', { class: 'day-head__chev' }, icon('chevronD', { size: 18, strokeWidth: 2.4 }))
   );
   head.addEventListener('click', () => {
