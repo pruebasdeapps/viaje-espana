@@ -1,6 +1,6 @@
 // Pruebas del reparto de gastos:  node tests/split.test.mjs
 import assert from 'node:assert/strict';
-import { balancesCents, settleCents, sharesOf, myShareCents, groupTotalCents, validateSplit, amountInBase } from '../js/split.js';
+import { balancesCents, settleCents, settleProporcionalCents, sharesOf, myShareCents, groupTotalCents, validateSplit, amountInBase } from '../js/split.js';
 
 const P = ['Ana', 'Bea', 'Carlos'];
 const opts = { everyone: P, base: 'EUR', rates: { EUR: 1, USD: 1.08 } };
@@ -69,6 +69,16 @@ t('ingreso: el que lo recibe lo debe al grupo', () => {
 t('mi parte', () => {
   const items = [{ monto: 30, pagado_por: 'Ana', participantes: P }, { tipo: 'reembolso', monto: 10, pagado_por: 'Bea', participantes: ['Ana'] }];
   assert.equal(myShareCents(items, 'Bea', opts), 1000);
+});
+
+t('liquidación proporcional: cada deudor paga a todos los acreedores y todo queda a cero', () => {
+  const bal = new Map([['Claudia', 174010], ['Sebastian', 42850], ['Roberto', -58673], ['Marcela', -79469], ['Leonor', -78718]]);
+  const tr = settleProporcionalCents(bal);
+  const fin = new Map([...bal]);
+  for (const x of tr) { fin.set(x.from, fin.get(x.from) + x.cents); fin.set(x.to, fin.get(x.to) - x.cents); }
+  assert.deepEqual([...fin.values()], [0, 0, 0, 0, 0]);
+  assert.ok(tr.filter((x) => x.from === 'Roberto').length === 2);
+  assert.ok(tr.every((x) => x.cents > 0));
 });
 
 console.log(`\n${n} pruebas OK`);

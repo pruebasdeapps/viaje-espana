@@ -6,10 +6,11 @@ import { section, row, list, empty, chips } from './common.js';
 import { penNote } from '../fx.js';
 import { pickImage, storeReceipt, receiptBlob, deleteReceipt, isPending } from '../media.js';
 import { openImage } from '../docviewer.js';
+import { elegirJustificante, subirJustificante, quitarArchivoJustificante, abrirJustificante } from '../justificantes.js';
 import { uid } from '../ui.js';
 import { budgetCard } from './presupuesto.js';
 import { downloadExpenseReport } from './informe.js';
-import { amountInBase, balancesCents, settleCents, sharesOf, myShareCents, groupTotalCents, validateSplit, participantsOf as splitParticipants, TIPOS } from '../split.js';
+import { amountInBase, balancesCents, settleCents, settleProporcionalCents, sharesOf, myShareCents, groupTotalCents, validateSplit, participantsOf as splitParticipants, TIPOS } from '../split.js';
 
 export const meta = { key: 'gastos', label: 'Gastos', icon: 'euro' };
 
@@ -79,7 +80,7 @@ export function computeBalances(items) {
 }
 export function settle(balances) {
   const cents = new Map([...balances].map(([k, v]) => [k, Math.round(v * 100)]));
-  return settleCents(cents).map((t) => ({ from: t.from, to: t.to, amount: t.cents / 100 }));
+  return settleProporcionalCents(cents).map((t) => ({ from: t.from, to: t.to, amount: t.cents / 100 }));
 }
 export function groupTotal(items) {
   return groupTotalCents(items, { base: baseCurrency(), rates: rates() }) / 100;
@@ -107,6 +108,8 @@ function expenseForm(item = {}) {
   const gastoId = item.id || uid();
   let recibo = item.recibo || null;
   let reciboOriginal = item.recibo || null;
+  let just = item.justificante ? { justificante: item.justificante, justificante_nombre: item.justificante_nombre, justificante_tipo: item.justificante_tipo } : null;
+  const justOriginal = item.justificante || null;
 
   let overlay;
   const close = () => exitOverlay(overlay);
@@ -367,6 +370,41 @@ function expenseForm(item = {}) {
   };
   paintReceipt();
 
+  const justBox = h('div', { class: 'receipt' });
+  const paintJust = () => {
+    if (!just) {
+      justBox.replaceChildren(
+        h('div', { class: 'xform__label' }, 'Justificante de pago'),
+        h('div', { class: 'receipt__btns' }, h('button', { class: 'btn btn--small', type: 'button', onClick: addJust }, icon('clip', { size: 17, strokeWidth: 2 }), 'Adjuntar PDF o foto'))
+      );
+      return;
+    }
+    justBox.replaceChildren(
+      h('div', { class: 'xform__label' }, 'Justificante de pago'),
+      h(
+        'div',
+        { class: 'receipt__card' },
+        h('button', { class: 'receipt__thumb receipt__thumb--doc', type: 'button', 'aria-label': 'Ver justificante', onClick: () => abrirJustificante({ ...just, descripcion: titleInput.value }) }, icon('documentos', { size: 26, strokeWidth: 1.8 })),
+        h('div', { class: 'receipt__info' }, h('b', {}, 'Justificante adjunto'), h('small', {}, just.justificante_nombre || '')),
+        h('button', { class: 'btn btn--small', type: 'button', onClick: () => abrirJustificante({ ...just, descripcion: titleInput.value }) }, 'Ver'),
+        h('button', { class: 'row__more', type: 'button', 'aria-label': 'Quitar justificante', onClick: () => { just = null; paintJust(); } }, icon('cerrar', { size: 18, strokeWidth: 2.2 }))
+      )
+    );
+  };
+  const addJust = async () => {
+    const file = await elegirJustificante();
+    if (!file) return;
+    toast('Subiendo justificante…');
+    try {
+      just = await subirJustificante(file, gastoId);
+      toast('Justificante adjuntado', 'success');
+      paintJust();
+    } catch (e) {
+      toast(e.message || 'No se pudo subir', 'error');
+    }
+  };
+  paintJust();
+
   const dateInput = h('input', { type: 'date', value: state.fecha });
   const horaInput = h('input', { type: 'time', value: item.hora || (item.id ? '' : new Date().toTimeString().slice(0, 5)) });
   const metodoSel = h('select', {}, h('option', { value: '' }, '—'), ...metodos().map((m) => h('option', { value: m, selected: m === state.metodo }, m)));
@@ -395,10 +433,14 @@ function expenseForm(item = {}) {
     const moneda = currencySel.value;
     if (reciboOriginal && reciboOriginal !== recibo) deleteReceipt(reciboOriginal);
     reciboOriginal = recibo;
+    if (justOriginal && (!just || just.justificante !== justOriginal)) quitarArchivoJustificante(justOriginal);
     const data = {
       ...(isEdit ? item : {}),
       id: gastoId,
       recibo,
+      justificante: just ? just.justificante : null,
+      justificante_nombre: just ? just.justificante_nombre : null,
+      justificante_tipo: just ? just.justificante_tipo : null,
       tipo: state.tipo,
       descripcion,
       monto,
@@ -429,6 +471,7 @@ function expenseForm(item = {}) {
     titleInput,
     payerBox,
     splitBox,
+    justBox,
     receiptBox,
     h(
       'details',
@@ -511,6 +554,7 @@ async function quitarReembolso(g) {
 async function removeItem(g) {
   if (await confirmDialog('¿Eliminar «' + g.descripcion + '»?', { title: 'Eliminar' })) {
     if (g.recibo) deleteReceipt(g.recibo);
+    if (g.justificante) quitarArchivoJustificante(g.justificante);
     await remove(g.id);
     toast('Eliminado', 'success');
     return true;
@@ -558,7 +602,7 @@ function summaryCards(items) {
   const bal = balancesCents(items, o);
   const myBal = me() ? bal.get(me()) || 0 : null;
   // Al tocar «Debes / Te deben» se despliegan los reembolsos pendientes de esta persona.
-  const mios = me() ? settleCents(bal).filter((t) => t.from === me() || t.to === me()) : [];
+  const mios = me() ? settleProporcionalCents(bal).filter((t) => t.from === me() || t.to === me()) : [];
   const panel = h(
     'div',
     { class: 'bal-panel', hidden: true },
@@ -614,7 +658,7 @@ function expenseRow(g) {
     ? g.pagado_por + ' → ' + (g.participantes || []).join(', ')
     : (g.tipo === 'ingreso' ? 'Recibido por ' : 'Pagado por ') + (g.pagado_por === me() ? 'mí' : g.pagado_por || '—');
   const r = row({
-    leading: h('span', { class: 'emo' + (isT ? ' emo--transfer' : '') }, emojiFor(g), g.recibo ? h('i', { class: 'emo__clip', title: 'Con recibo' }, '📎') : null),
+    leading: h('span', { class: 'emo' + (isT ? ' emo--transfer' : '') }, emojiFor(g), g.recibo || g.justificante ? h('i', { class: 'emo__clip', title: g.justificante ? 'Con justificante' : 'Con recibo' }, '📎') : null),
     title: g.descripcion,
     sub,
     accessory: h(
@@ -626,6 +670,24 @@ function expenseRow(g) {
     onClick: () => edit(g),
   });
   attachContextMenu(r, () => [
+    g.justificante ? { icon: 'documentos', label: 'Ver justificante de pago', onClick: () => abrirJustificante(g) } : null,
+    !g.justificante && !isT
+      ? {
+          icon: 'clip',
+          label: 'Adjuntar justificante',
+          onClick: async () => {
+            const file = await elegirJustificante();
+            if (!file) return;
+            toast('Subiendo justificante…');
+            try {
+              await save('gastos', { ...g, ...(await subirJustificante(file, g.id)) });
+              toast('Justificante adjuntado', 'success');
+            } catch (e) {
+              toast(e.message || 'No se pudo subir', 'error');
+            }
+          },
+        }
+      : null,
     g.recibo
       ? {
           icon: 'camara',
@@ -649,6 +711,9 @@ function expenseRow(g) {
         delete copy.created_at;
         delete copy.created_by;
         delete copy.recibo;
+        delete copy.justificante;
+        delete copy.justificante_nombre;
+        delete copy.justificante_tipo;
         await save('gastos', copy);
         toast('Duplicado', 'success');
       },
@@ -736,7 +801,7 @@ function saldosView(items) {
       )
     )
   );
-  const transfers = settleCents(bal);
+  const transfers = settleProporcionalCents(bal);
   frag.append(
     section(
       '¿Cómo saldar cuentas?',

@@ -563,3 +563,4 @@ button.wx--tap:active { transform: scale(0.99); }
 .bal2__half--neg span { background: var(--neg); border-radius: 4px 0 0 4px; transform-origin: right; }
 .bal2__half--pos span { background: var(--pos); border-radius: 0 4px 4px 0; }
 .bal2__sub { display: block; margin-top: 4px; color: var(--ink-3, var(--ink-2)); font-size: 12px; }
+.receipt__thumb--doc { display: grid; place-items: center; color: var(--accent); background: var(--fill-2, rgba(120,120,128,.12)); }
