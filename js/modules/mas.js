@@ -3,7 +3,6 @@ import { list as storeList } from '../store.js';
 import { currentUser } from '../sync.js';
 import { SYNC_ENABLED } from '../config.js';
 import { section, row, list } from './common.js';
-import { open as openAsistente } from './asistente.js';
 import { startTour } from '../tour.js';
 import { isAdmin } from '../profiles.js';
 import { misDocumentos } from './cartera.js';
@@ -25,15 +24,6 @@ export function render() {
   const go = (key) => () => (location.hash = '#/' + key);
   const fila = (iconName, iconColor, title, sub, onClick) => row({ iconName, iconColor, title, sub, chevron: true, onClick });
 
-  fragment.append(
-    h(
-      'button',
-      { class: 'ai-card', type: 'button', onClick: openAsistente },
-      h('span', { class: 'ai-card__ic' }, icon('chispa', { size: 26, strokeWidth: 1.9 })),
-      h('span', { class: 'ai-card__txt' }, h('strong', {}, 'Pregúntale a Papacito'), h('small', {}, '«¿Qué toca mañana?», «¿Quién debe a quién?»')),
-      icon('chevron', { size: 18, strokeWidth: 2.4 })
-    )
-  );
 
   const mias = misDocumentos();
   const ent = mias.filter((d) => d.tipo === 'Entrada').length;

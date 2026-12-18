@@ -29,7 +29,6 @@ import { connPill } from './modules/conexion.js';
 import { startReminderLoop } from './modules/recordatorios.js';
 import { flushUploads } from './media.js';
 import { maybeStartTour } from './tour.js';
-import { open as openAsistente } from './modules/asistente.js';
 import { autoSaveMine } from './modules/documentos.js';
 import { refreshFx, onFx } from './fx.js';
 

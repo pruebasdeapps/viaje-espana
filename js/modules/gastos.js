@@ -1222,5 +1222,5 @@ export function render() {
   return frag;
 }
 
-// Para Papacito y otros módulos
+// Para otros módulos
 export { localISO };
