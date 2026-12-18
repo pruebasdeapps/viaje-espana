@@ -4,7 +4,16 @@ export const AEROLINEAS = {
   Vueling: { checkin: 'https://tickets.vueling.com/checkin', horasAntes: 24, nota: 'Abre 24 h antes (antes si elegiste asiento)', prefijos: ['VY'] },
   easyJet: { checkin: 'https://www.easyjet.com/es/ayuda/reserva-y-facturacion/check-in', horasAntes: 720, nota: 'Abre 30 días antes y cierra 2 h antes', prefijos: ['U2', 'EJU', 'EZY'] },
   Ryanair: { checkin: 'https://www.ryanair.com/es/es/check-in', horasAntes: 72, nota: 'Abre 72 h antes (24 h según tarifa) y cierra 2 h antes. El pase va en su app', prefijos: ['FR', 'RYR'] },
+  LATAM: { checkin: 'https://www.latamairlines.com/es/es', horasAntes: 48, nota: 'Abre 48 h antes y cierra 2 h antes. En latam.com, «Mis viajes»', prefijos: ['LA'] },
   'Air Europa': { checkin: 'https://www.aireuropa.com/es/es/aea/gestiona-tu-reserva/check-in-online.html', prefijos: ['UX'] },
+};
+// Logotipo (guardado en la app, se ve sin conexión) y color de cada aerolínea
+export const ESTILO_AEROLINEA = {
+  Vueling: { bg: '#FFFFFF', fg: '#1b1b1b', code: 'VY', logo: './img/aerolineas/vueling.png' },
+  easyJet: { bg: '#FF6600', fg: '#ffffff', code: 'U2', logo: './img/aerolineas/easyjet.png' },
+  Ryanair: { bg: '#FFFFFF', fg: '#073590', code: 'FR', logo: './img/aerolineas/ryanair.png' },
+  'Air Europa': { bg: '#0B3C7A', fg: '#ffffff', code: 'UX' },
+  LATAM: { bg: '#FFFFFF', fg: '#1B0088', code: 'LA', logo: './img/aerolineas/latam.png' },
 };
 export const NOMBRES_AEROLINEA = [...Object.keys(AEROLINEAS), 'Otra'];
 

@@ -1,4 +1,4 @@
-const CACHE = 'viaje-v68';
+const CACHE = 'viaje-v70';
 const SHARE = 'viaje-share';
 
 const APP_SHELL = [
@@ -46,6 +46,11 @@ const APP_SHELL = [
   './js/saludo.js',
   './js/aerolineas.js',
   './js/justificantes.js',
+  './js/checkin.js',
+  './img/aerolineas/latam.png',
+  './img/aerolineas/easyjet.png',
+  './img/aerolineas/ryanair.png',
+  './img/aerolineas/vueling.png',
   './js/search.js',
   './js/seed.js',
   './js/modules/common.js',

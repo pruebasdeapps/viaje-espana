@@ -1,9 +1,11 @@
 // Cartera: todas mis entradas y billetes, para abrirlos a pantalla completa.
-import { h, icon, fmtDate, currentPerson } from '../ui.js';
+import { h, icon, fmtDate, currentPerson, openSheet } from '../ui.js';
 import { list as storeList } from '../store.js';
 import { section, row, list, empty, badge } from './common.js';
 import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
-import { esDe } from '../aerolineas.js';
+import { esDe, aerolineaDe, checkinUrl, checkinTexto } from '../aerolineas.js';
+import { openExternal } from '../platform.js';
+import { fichaVuelo } from '../checkin.js';
 
 export const meta = { key: 'cartera', label: 'Cartera', icon: 'museo' };
 export const TIPOS = ['Entrada', 'Vuelo', 'Tren', 'Bus', 'Hotel', 'Alquiler auto'];
@@ -13,8 +15,34 @@ export const TIPOS = ['Entrada', 'Vuelo', 'Tren', 'Bus', 'Hotel', 'Alquiler auto
 export function misDocumentos() {
   const yo = currentPerson();
   return storeList('documentos')
-    .filter((d) => d.archivo && TIPOS.includes(d.tipo) && yo && esDe(d, yo))
+    .filter((d) => TIPOS.includes(d.tipo) && yo && esDe(d, yo))
     .sort((a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999') || (a.hora || '').localeCompare(b.hora || ''));
+}
+
+// Entrada o billete que aún no tiene archivo: se ven sus datos (hora, lugar, reserva)
+function detalle(d) {
+  const filas = [
+    ['Día', [diaLabel(d.fecha), d.hora].filter(Boolean).join(' · ')],
+    ['Lugar', d.ubicacion],
+    ['Vuelo', [aerolineaDe(d), d.vuelo].filter(Boolean).join(' ')],
+    ['Llegada', d.hora_llegada],
+    ['Reserva o número', d.numero],
+    ['Pasajeros', d.pasajeros],
+    ['Precio', d.precio ? d.precio + ' €' : ''],
+    ['Nota', d.nota],
+  ].filter(([, v]) => v);
+  const url = d.tipo === 'Vuelo' ? checkinUrl(d) : '';
+  openSheet({
+    title: nombreEntrada(d),
+    body: h(
+      'div',
+      { class: 'docdet' },
+      h('p', { class: 'checkins__hint' }, 'El archivo todavía no está subido. Cuando el administrador lo suba, se abrirá aquí a pantalla completa.'),
+      d.tipo === 'Vuelo' ? fichaVuelo(d) : null,
+      ...filas.filter(([k]) => d.tipo !== 'Vuelo' || !['Día', 'Vuelo', 'Llegada', 'Reserva o número'].includes(k)).map(([k, v]) => h('div', { class: 'docdet__row' }, h('span', {}, k), h('b', {}, String(v)))),
+      url ? h('button', { class: 'btn btn--primary btn--block', type: 'button', onClick: () => openExternal(url) }, 'Hacer el check-in · ' + checkinTexto(d)) : null
+    ),
+  });
 }
 
 export function title() {
@@ -80,10 +108,10 @@ export function render() {
           ...ds.map((d) =>
             h(
               'button',
-              { class: 'wcard wcard--' + color(d), type: 'button', 'aria-label': nombreEntrada(d) + (d.hora ? ', ' + d.hora : '') + '. Abrir a pantalla completa', onClick: () => openWallet(lista, d) },
+              { class: 'wcard wcard--' + color(d), type: 'button', 'aria-label': nombreEntrada(d) + (d.hora ? ', ' + d.hora : '') + '. Abrir a pantalla completa', onClick: () => (d.archivo ? openWallet(lista, d) : detalle(d)) },
               h('span', { class: 'wcard__top' }, h('b', {}, nombreEntrada(d)), d.hora ? h('span', { class: 'wcard__hora' }, d.hora) : null),
-              h('span', { class: 'wcard__sub' }, [d.tipo, d.archivo_tipo === 'pkpass' ? 'Pase' : null].filter(Boolean).join(' · ')),
-              h('span', { class: 'wcard__open' }, icon('museo', { size: 16, strokeWidth: 2 }), 'Pantalla completa')
+              h('span', { class: 'wcard__sub' }, [d.tipo, d.archivo_tipo === 'pkpass' ? 'Pase' : null, d.archivo ? null : 'Archivo pendiente'].filter(Boolean).join(' · ')),
+              h('span', { class: 'wcard__open' }, icon('museo', { size: 16, strokeWidth: 2 }), d.archivo ? 'Pantalla completa' : 'Ver datos')
             )
           )
         )
