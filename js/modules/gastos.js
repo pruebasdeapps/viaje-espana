@@ -368,6 +368,7 @@ function expenseForm(item = {}) {
   paintReceipt();
 
   const dateInput = h('input', { type: 'date', value: state.fecha });
+  const horaInput = h('input', { type: 'time', value: item.hora || (item.id ? '' : new Date().toTimeString().slice(0, 5)) });
   const metodoSel = h('select', {}, h('option', { value: '' }, '—'), ...metodos().map((m) => h('option', { value: m, selected: m === state.metodo }, m)));
   const notaInput = h('textarea', { rows: 2, placeholder: 'Notas (opcional)' }, state.nota);
 
@@ -409,12 +410,11 @@ function expenseForm(item = {}) {
       participantes: [...state.participantes],
       reparto,
       fecha: dateInput.value || todayISO(),
+      hora: horaInput.value || '',
       categoria: state.tipo === 'gasto' ? state.categoria || 'Otros' : '',
       metodo: metodoSel.value,
       nota: notaInput.value.trim(),
     };
-    // Hora del gasto (solo al crearlo el mismo día) para ver el gasto por horas
-    if (!isEdit && data.fecha === todayISO()) data.hora = new Date().toTimeString().slice(0, 5);
     await save('gastos', data);
     toast(isEdit ? 'Guardado' : state.tipo === 'reembolso' ? 'Reembolso registrado' : 'Gasto añadido', 'success');
     close();
@@ -434,12 +434,13 @@ function expenseForm(item = {}) {
       'details',
       { class: 'xform__details', open: isEdit },
       h('summary', {}, 'Más opciones'),
-      h('p', { class: 'xform__hint' }, 'Categoría, fecha, método y nota'),
+      h('p', { class: 'xform__hint' }, 'Categoría, fecha, hora, método y nota'),
       catBox,
       h(
         'div',
         { class: 'list xform__more' },
         h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Fecha'), dateInput),
+        h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Hora'), horaInput),
         h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Método'), metodoSel),
         h('label', { class: 'field field--stack' }, notaInput)
       )
@@ -643,7 +644,7 @@ function expenseRow(g) {
       icon: 'plus',
       label: 'Duplicar para hoy',
       onClick: async () => {
-        const copy = { ...g, fecha: todayISO() };
+        const copy = { ...g, fecha: todayISO(), hora: new Date().toTimeString().slice(0, 5) };
         delete copy.id;
         delete copy.created_at;
         delete copy.created_by;
