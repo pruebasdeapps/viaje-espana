@@ -31,17 +31,37 @@ function styleFor(cat) {
   return { iconName, iconColor };
 }
 
+// Cada día se agrupa por la ciudad donde se duerme; el día de un vuelo cuenta
+// donde se llega, salvo vuelos de tarde-noche (cuenta donde se sale).
+let CIUDAD_DIA = new Map();
+
+function ciudadDeUnDia(f) {
+  const hosp = storeList('hospedajes').filter((x) => x.fecha_in && x.fecha_out && x.fecha_in <= f && x.fecha_out >= f);
+  if (!hosp.length) return null;
+  if (hosp.length === 1) return hosp[0].ciudad || null;
+  const sale = hosp.reduce((a, b) => (a.fecha_out <= b.fecha_out ? a : b));
+  const llega = hosp.reduce((a, b) => (a.fecha_in >= b.fecha_in ? a : b));
+  const vuelo = storeList('documentos').find((d) => d.tipo === 'Vuelo' && d.fecha === f && d.hora);
+  return (vuelo && vuelo.hora >= '18:00' ? sale.ciudad : llega.ciudad) || null;
+}
+
+function prepararCiudades() {
+  const fechas = [...new Set(storeList('itinerario').map((i) => i.fecha).filter(Boolean))].sort();
+  const m = new Map();
+  for (const f of fechas) m.set(f, ciudadDeUnDia(f));
+  // Días sin alojamiento (llegada/salida del viaje): la ciudad del día más cercano.
+  fechas.forEach((f, i) => {
+    if (m.get(f)) return;
+    let c = null;
+    for (let j = i + 1; j < fechas.length && !c; j++) c = m.get(fechas[j]);
+    for (let j = i - 1; j >= 0 && !c; j--) c = m.get(fechas[j]);
+    m.set(f, c);
+  });
+  CIUDAD_DIA = m;
+}
+
 function countryOf(it) {
-  if (it.pais) return it.pais;
-  const f = it.fecha || '';
-  if (/^2027-02/.test(f)) {
-    const d = Number(f.slice(8, 10));
-    if (d <= 8) return 'España';
-    if (d <= 12) return 'Italia';
-    if (d <= 15) return 'Francia';
-    return 'España';
-  }
-  return 'Sin país';
+  return it.pais || CIUDAD_DIA.get(it.fecha) || 'Sin ciudad';
 }
 
 // Siempre plegado al abrir la app: lo que se despliega solo dura mientras la usas.
@@ -116,6 +136,7 @@ export function openDay(fecha) {
   if (fecha) {
     setExpanded(fecha, true);
     const it0 = storeList('itinerario').find((x) => x.fecha === fecha);
+    prepararCiudades();
     if (it0) abrirGrupo('it:' + countryOf(it0));
     scrollToDay = fecha;
     if (fecha < todayISO() && !getSetting('showPastDays')) setSetting('showPastDays', true);
@@ -203,7 +224,7 @@ function dayBlock(fecha, listItems) {
   if (open) body.classList.add('day-body--open');
 
   const wx = h('span', { class: 'day-head__wx' });
-  const c = coordsForCity(cityForDay(fecha));
+  const c = coordsForCity(CIUDAD_DIA.get(fecha) || cityForDay(fecha));
   if (c) {
     forecast(c.lat, c.lng, fecha)
       .then((w) => {
@@ -211,7 +232,7 @@ function dayBlock(fecha, listItems) {
       })
       .catch(() => {});
   }
-  const city = cityForDay(fecha);
+  const city = CIUDAD_DIA.get(fecha) || cityForDay(fecha);
 
   const head = h(
     'button',
@@ -250,15 +271,8 @@ function groupByPais(items) {
 }
 
 function paisOrder(byPais) {
-  const order = getSetting('countryOrder') || [];
-  return [...byPais.keys()].sort((a, b) => {
-    const ia = order.indexOf(a);
-    const ib = order.indexOf(b);
-    if (ia === -1 && ib === -1) return a.localeCompare(b);
-    if (ia === -1) return 1;
-    if (ib === -1) return -1;
-    return ia - ib;
-  });
+  const primero = (v) => (v instanceof Map ? [...v.keys()].sort()[0] || '9' : v);
+  return [...byPais.keys()].sort((a, b) => String(primero(byPais.get(a))).localeCompare(String(primero(byPais.get(b)))) || a.localeCompare(b));
 }
 
 function dayStrip(items) {
@@ -299,6 +313,7 @@ function dayStrip(items) {
 }
 
 function renderPaises(items) {
+  prepararCiudades();
   const byPais = groupByPais(items);
   const byPaisAll = byPais;
   const fragment = h('div', {});
@@ -340,9 +355,10 @@ function renderInner() {
   const doneTotal = items.filter((i) => i.hecho).length;
   const pct = items.length ? Math.round((doneTotal / items.length) * 100) : 0;
 
+  prepararCiudades();
   const counts = new Map();
   for (const it of items) counts.set(countryOf(it), (counts.get(countryOf(it)) || 0) + 1);
-  const allPaises = paisOrder(new Map([...counts.keys()].map((k) => [k, 1])));
+  const allPaises = paisOrder(groupByPais(items));
   if (paisFilter !== 'Todos' && !counts.has(paisFilter)) paisFilter = 'Todos';
   let filtered = paisFilter === 'Todos' ? items : items.filter((it) => countryOf(it) === paisFilter);
   const pastCount = filtered.filter((it) => isPast(it.fecha)).length;
