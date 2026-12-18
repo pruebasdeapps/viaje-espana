@@ -413,6 +413,8 @@ function expenseForm(item = {}) {
       metodo: metodoSel.value,
       nota: notaInput.value.trim(),
     };
+    // Hora del gasto (solo al crearlo el mismo día) para ver el gasto por horas
+    if (!isEdit && data.fecha === todayISO()) data.hora = new Date().toTimeString().slice(0, 5);
     await save('gastos', data);
     toast(isEdit ? 'Guardado' : state.tipo === 'reembolso' ? 'Reembolso registrado' : 'Gasto añadido', 'success');
     close();
@@ -846,109 +848,182 @@ function resumenView(items) {
   return frag;
 }
 
-// Gráfico de líneas de una semana (SVG). series: [{ name, color, map: Map(fecha -> importe) }]
-function linePlot(dd, series, maxD, hoy, base) {
+// Curva suave por los puntos (Catmull-Rom → Bézier), sin bajar de la línea base
+function smoothPath(pts, yBase) {
+  if (pts.length < 2) return '';
+  const f = (n) => n.toFixed(1);
+  let d = 'M' + f(pts[0][0]) + ' ' + f(pts[0][1]);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const c1y = Math.min(yBase, p1[1] + (p2[1] - p0[1]) / 6);
+    const c2y = Math.min(yBase, p2[1] - (p3[1] - p1[1]) / 6);
+    d += ' C' + f(p1[0] + (p2[0] - p0[0]) / 6) + ' ' + f(c1y) + ' ' + f(p2[0] - (p3[0] - p1[0]) / 6) + ' ' + f(c2y) + ' ' + f(p2[0]) + ' ' + f(p2[1]);
+  }
+  return d;
+}
+
+let _gid = 0;
+// Gráfico de líneas (SVG). keys: columnas del eje X; series: [{ name, color, map: Map(clave -> importe) }]
+function linePlot(keys, labels, series, maxD, hoyKey, titleFn) {
   const W = 350, H = 160, top = 24, bot = 6, left = 30;
+  const n = keys.length;
   const solo = series.length === 1;
-  const x = (k) => left + ((k + 0.5) / 7) * (W - left);
+  const x = (k) => left + ((k + 0.5) / n) * (W - left);
   const y = (v) => top + (H - top - bot) * (1 - Math.max(0, v) / maxD);
+  const y0 = y(0);
   const corto = (v) => (v >= 1000 ? (v / 1000).toFixed(1).replace('.0', '') + 'k' : String(Math.round(v)));
-  let svg = '<svg class="wline__svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Gasto por día de la semana">';
+  let svg = '<svg class="wline__svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Gráfico de gasto">';
+  const gid = 'wg' + ++_gid;
+  if (solo) svg += '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + series[0].color + '" stop-opacity="0.35"/><stop offset="1" stop-color="' + series[0].color + '" stop-opacity="0"/></linearGradient></defs>';
   for (const f of [0, 0.5, 1]) {
     const yy = y(maxD * f).toFixed(1);
     svg += '<line class="wline__grid' + (f === 0 ? ' wline__grid--base' : '') + '" x1="' + left + '" x2="' + W + '" y1="' + yy + '" y2="' + yy + '"/>';
     svg += '<text class="wline__ytx" x="0" y="' + (Number(yy) + 3.5) + '">' + corto(maxD * f) + '</text>';
   }
   series.forEach((s) => {
-    const pts = dd.map((f, k) => [x(k), y(s.map.get(f) || 0)]);
-    const linea = pts.map((p, k) => (k ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-    if (solo) svg += '<path class="wline__area" style="fill:' + s.color + '" d="' + linea + ' L' + pts[6][0].toFixed(1) + ' ' + y(0) + ' L' + pts[0][0].toFixed(1) + ' ' + y(0) + ' Z"/>';
+    const pts = keys.map((kk, k) => [x(k), y(s.map.get(kk) || 0)]);
+    const linea = smoothPath(pts, y0);
+    if (solo) svg += '<path d="' + linea + ' L' + pts[n - 1][0].toFixed(1) + ' ' + y0.toFixed(1) + ' L' + pts[0][0].toFixed(1) + ' ' + y0.toFixed(1) + ' Z" fill="url(#' + gid + ')" stroke="none"/>';
     svg += '<path class="wline__path" style="stroke:' + s.color + '" d="' + linea + '"/>';
-    dd.forEach((f, k) => {
-      const v = s.map.get(f);
+    keys.forEach((kk, k) => {
+      const v = s.map.get(kk);
       if (v == null || v <= 0) return;
-      svg += '<circle class="wline__pt" style="fill:' + s.color + '" cx="' + pts[k][0].toFixed(1) + '" cy="' + pts[k][1].toFixed(1) + '" r="' + (solo ? 5 : 4) + '"/>';
-      if (solo) svg += '<text class="wline__val" x="' + pts[k][0].toFixed(1) + '" y="' + (pts[k][1] - 10).toFixed(1) + '" text-anchor="middle">' + corto(v) + '</text>';
+      svg += '<circle class="wline__pt" style="fill:' + s.color + '" cx="' + pts[k][0].toFixed(1) + '" cy="' + pts[k][1].toFixed(1) + '" r="' + (solo ? 4.5 : 3.8) + '"/>';
+      if (solo) svg += '<text class="wline__val" x="' + pts[k][0].toFixed(1) + '" y="' + (pts[k][1] - 9).toFixed(1) + '" text-anchor="middle">' + corto(v) + '</text>';
     });
   });
   svg += '</svg>';
   const box = h('div', { class: 'wline__box' });
   box.innerHTML = svg;
-  const nom = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
   return h(
     'div',
     { class: 'wline' },
     box,
     h(
       'div',
-      { class: 'wline__days' },
+      { class: 'wline__days' + (n > 7 ? ' wline__days--dense' : '') },
       h('span', { class: 'wline__pad' }),
-      ...dd.map((f, k) => {
-        const tot = series.map((s) => s.name + ' ' + fmtMoney(s.map.get(f) || 0, base)).join(' · ');
-        return h('div', { class: 'wline__day' + (f === hoy ? ' wline__day--hoy' : ''), title: fmtDate(f) + ': ' + tot }, h('small', {}, nom[k]), h('small', { class: 'wdots__n' }, String(Number(f.slice(8, 10)))));
-      })
+      ...keys.map((kk, k) =>
+        h('div', { class: 'wline__day' + (kk === hoyKey ? ' wline__day--hoy' : ''), title: titleFn(kk, series) }, ...labels(kk, k).map((t, i) => h('small', { class: i ? 'wdots__n' : '' }, t)))
+      )
     )
   );
 }
 
-// Una sola tarjeta: gasto por día, semana a semana (lunes a domingo). Chips para ver a todos o a cada persona.
+// Una sola tarjeta: gasto por día (semanas) o por hora (un día), con chips para ver a todos o a cada persona
 function gastoPorDia(gastos, total, all) {
-  const totalMap = new Map();
+  const base = baseCurrency();
+  const hoy = todayISO();
+  const horaDe = (g) => {
+    const m = /^(\d{1,2}):/.exec(g.hora || '');
+    if (m) return Number(m[1]);
+    if (g.created_at) {
+      const d = new Date(g.created_at);
+      if (!isNaN(d) && localISO(d) === g.fecha) return d.getHours();
+    }
+    return null;
+  };
+  const mk = (key, name, color) => ({ key, name, color, dia: new Map(), hora: new Map() });
+  const add = (s, fecha, h, v) => {
+    s.dia.set(fecha, (s.dia.get(fecha) || 0) + v);
+    if (h == null) return;
+    if (!s.hora.has(fecha)) s.hora.set(fecha, new Map());
+    const m = s.hora.get(fecha);
+    m.set(String(h), (m.get(String(h)) || 0) + v);
+  };
+  const todos = mk('todos', 'Todos', 'var(--accent)');
   const personas = new Map();
+  let sinHora = 0;
   for (const g of gastos) {
     if (!g.fecha) continue;
     const sg = g.tipo === 'ingreso' ? -1 : 1;
-    totalMap.set(g.fecha, (totalMap.get(g.fecha) || 0) + sg * baseOf(g));
+    const hr = horaDe(g);
+    if (hr == null) sinHora++;
+    add(todos, g.fecha, hr, sg * baseOf(g));
     for (const [n, cents] of sharesOf(g, baseOf(g), all)) {
-      if (!personas.has(n)) personas.set(n, new Map());
-      const m = personas.get(n);
-      m.set(g.fecha, (m.get(g.fecha) || 0) + (sg * cents) / 100);
+      if (!personas.has(n)) personas.set(n, mk(n, n, 'var(--c-' + avatarColor(n) + ')'));
+      add(personas.get(n), g.fecha, hr, (sg * cents) / 100);
     }
   }
-  if (!totalMap.size) return null;
-  const series = [{ key: 'todos', name: 'Todos', color: 'var(--accent)', map: totalMap }, ...[...personas.entries()].map(([n, map]) => ({ key: n, name: n, color: 'var(--c-' + avatarColor(n) + ')', map }))];
+  if (!todos.dia.size) return null;
+  const series = [todos, ...personas.values()];
   const activos = new Set(['todos']);
-  const base = baseCurrency();
-  const hoy = todayISO();
-  const fechas = [...totalMap.keys()].sort();
+  const fechas = [...todos.dia.keys()].sort();
   const monday = (iso) => addDaysISO(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7));
-  const first = monday(fechas[0]);
-  const last = monday(fechas[fechas.length - 1]);
   const semanas = [];
-  for (let m = first; m <= last; m = addDaysISO(m, 7)) semanas.push(m);
-  let cur = semanas.indexOf(monday(hoy));
-  if (cur < 0) cur = semanas.length - 1;
-
+  for (let m = monday(fechas[0]); m <= monday(fechas[fechas.length - 1]); m = addDaysISO(m, 7)) semanas.push(m);
+  const diasConGasto = fechas.filter((f) => todos.hora.has(f));
+  let modo = 'dia';
+  const paginas = () => (modo === 'dia' ? semanas : diasConGasto);
+  const inicio = () => {
+    const p = paginas();
+    const i = modo === 'dia' ? p.indexOf(monday(hoy)) : p.indexOf(hoy);
+    return i < 0 ? p.length - 1 : i;
+  };
+  let cur = inicio();
+  const nomD = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  const horas = Array.from({ length: 24 }, (_, i) => String(i));
   const sel = () => series.filter((s) => activos.has(s.key));
+  const mapaDe = (s, pag) => (modo === 'dia' ? s.dia : s.hora.get(pag) || new Map());
+  const sumPag = (pag, ss) => {
+    if (modo === 'dia') return Array.from({ length: 7 }, (_, k) => addDaysISO(pag, k)).reduce((a, f) => a + ss.reduce((b, s) => b + Math.max(0, s.dia.get(f) || 0), 0), 0);
+    return ss.reduce((b, s) => b + Math.max(0, s.dia.get(pag) || 0), 0);
+  };
+
   const track = h('div', { class: 'wdots__track-wrap' });
   const head = h('div', { class: 'wk__head' });
   const chips = h('div', { class: 'wk__chips' });
+  const modos = h('div', { class: 'wk__modo', role: 'group', 'aria-label': 'Ver por' });
   const pager = h('div', { class: 'wdots__pager' });
   const foot = h('div', { class: 'wk__foot muted small' });
-  const prev = h('button', { class: 'wk__nav', type: 'button', 'aria-label': 'Semana anterior', onClick: () => go(cur - 1) }, icon('chevronL', { size: 20, strokeWidth: 2.2 }));
-  const next = h('button', { class: 'wk__nav', type: 'button', 'aria-label': 'Semana siguiente', onClick: () => go(cur + 1) }, icon('chevron', { size: 20, strokeWidth: 2.2 }));
-  const sumSem = (m, ss) => Array.from({ length: 7 }, (_, k) => addDaysISO(m, k)).reduce((a, f) => a + ss.reduce((b, s) => b + Math.max(0, s.map.get(f) || 0), 0), 0);
+  const prev = h('button', { class: 'wk__nav', type: 'button', 'aria-label': 'Anterior', onClick: () => go(cur - 1) }, icon('chevronL', { size: 20, strokeWidth: 2.2 }));
+  const next = h('button', { class: 'wk__nav', type: 'button', 'aria-label': 'Siguiente', onClick: () => go(cur + 1) }, icon('chevron', { size: 20, strokeWidth: 2.2 }));
 
   function paintHead() {
-    const m = semanas[cur];
+    const p = paginas();
+    const pag = p[cur];
     const ss = sel();
-    const lbl = fmtDate(m) + ' – ' + fmtDate(addDaysISO(m, 6));
-    head.replaceChildren(
-      prev,
-      h('div', { class: 'wk__ttl' }, h('small', {}, lbl), h('b', {}, ss.length === 1 ? fmtMoney(sumSem(m, ss), base) : fmtMoney(sumSem(m, ss), base) + ' en total')),
-      next
-    );
+    const lbl = modo === 'dia' ? fmtDate(pag) + ' – ' + fmtDate(addDaysISO(pag, 6)) : fmtDate(pag);
+    const t = fmtMoney(sumPag(pag, ss), base);
+    head.replaceChildren(prev, h('div', { class: 'wk__ttl' }, h('small', {}, lbl), h('b', {}, ss.length > 1 ? t + ' en total' : t)), next);
     prev.disabled = cur === 0;
-    next.disabled = cur === semanas.length - 1;
-    pager.replaceChildren(...semanas.map((_, i) => h('span', { class: 'wdots__dot' + (i === cur ? ' wdots__dot--on' : '') })));
+    next.disabled = cur === p.length - 1;
+    pager.replaceChildren(...(p.length > 7 ? [h('small', { class: 'wk__count' }, cur + 1 + ' / ' + p.length)] : p.map((_, i) => h('span', { class: 'wdots__dot' + (i === cur ? ' wdots__dot--on' : '') }))));
   }
   function paintSlides() {
+    const p = paginas();
     const ss = sel();
-    const maxD = Math.max(0.01, ...ss.flatMap((s) => [...s.map.values()]));
-    track.replaceChildren(...semanas.map((m) => h('div', { class: 'wdots__slide' }, linePlot(Array.from({ length: 7 }, (_, k) => addDaysISO(m, k)), ss, maxD, hoy, base))));
+    const maxD = Math.max(0.01, ...p.flatMap((pag) => ss.flatMap((s) => (modo === 'dia' ? [...s.dia.values()] : [...(s.hora.get(pag) || new Map()).values()]))));
+    track.replaceChildren(
+      ...p.map((pag) => {
+        const ser = ss.map((s) => ({ name: s.name, color: s.color, map: mapaDe(s, pag) }));
+        const plot =
+          modo === 'dia'
+            ? linePlot(Array.from({ length: 7 }, (_, k) => addDaysISO(pag, k)), (f, k) => [nomD[k], String(Number(f.slice(8, 10)))], ser, maxD, hoy, (f, sr) => fmtDate(f) + ': ' + sr.map((x) => x.name + ' ' + fmtMoney(x.map.get(f) || 0, base)).join(' · '))
+            : linePlot(horas, (hh, k) => [k % 3 === 0 ? hh + 'h' : ''], ser, maxD, '', (hh, sr) => hh + ':00 · ' + sr.map((x) => x.name + ' ' + fmtMoney(x.map.get(hh) || 0, base)).join(' · '));
+        return h('div', { class: 'wdots__slide' }, plot);
+      })
+    );
     track.scrollLeft = cur * track.clientWidth;
-    const dias = Math.max(1, totalMap.size);
-    foot.textContent = ss.length === 1 && ss[0].key === 'todos' ? 'Media: ' + fmtMoney(total / dias, base) + ' por día' : 'Parte que le corresponde a cada persona';
+    const dias = Math.max(1, todos.dia.size);
+    foot.textContent =
+      modo === 'hora'
+        ? sinHora ? sinHora + ' gasto' + (sinHora > 1 ? 's' : '') + ' sin hora no salen aquí' : 'Gasto por hora del día'
+        : ss.length === 1 && ss[0].key === 'todos' ? 'Media: ' + fmtMoney(total / dias, base) + ' por día' : 'Parte que le corresponde a cada persona';
+  }
+  function paintModos() {
+    modos.replaceChildren(
+      ...[['dia', 'Por día'], ['hora', 'Por hora']].map(([k, l]) =>
+        h('button', { type: 'button', class: 'wk__seg' + (modo === k ? ' wk__seg--on' : ''), 'aria-pressed': String(modo === k), onClick: () => {
+          if (modo === k) return;
+          modo = k;
+          cur = inicio();
+          paintModos();
+          paintHead();
+          paintSlides();
+        } }, l)
+      )
+    );
   }
   function paintChips() {
     chips.replaceChildren(
@@ -979,28 +1054,25 @@ function gastoPorDia(gastos, total, all) {
     );
   }
   function go(i) {
-    cur = Math.max(0, Math.min(semanas.length - 1, i));
+    cur = Math.max(0, Math.min(paginas().length - 1, i));
     track.scrollTo({ left: cur * track.clientWidth, behavior: 'smooth' });
     paintHead();
   }
-  track.addEventListener(
-    'scroll',
-    () => {
-      const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
-      if (i !== cur && i >= 0 && i < semanas.length) {
-        cur = i;
-        paintHead();
-      }
-    },
-    { passive: true }
-  );
+  track.addEventListener('scroll', () => {
+    const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    if (i !== cur && i >= 0 && i < paginas().length) {
+      cur = i;
+      paintHead();
+    }
+  }, { passive: true });
+  paintModos();
   paintChips();
   paintHead();
   paintSlides();
   requestAnimationFrame(() => {
     track.scrollLeft = cur * track.clientWidth;
   });
-  return h('div', { class: 'card wdots' }, head, chips, track, h('div', { class: 'wk__bottom' }, foot, pager));
+  return h('div', { class: 'card wdots' }, modos, chips, head, track, h('div', { class: 'wk__bottom' }, foot, pager));
 }
 
 export function subtitle() {

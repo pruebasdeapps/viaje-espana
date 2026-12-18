@@ -524,3 +524,12 @@ button.wx--tap:active { transform: scale(0.99); }
 .wline__ytx { font-size: 10px; fill: var(--ink-2); }
 .wline__pad { flex: 0 0 8.57%; }
 .wline__days .wline__day { flex: 1; }
+
+.wk__modo { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--ink-2) 12%, transparent); margin-bottom: 10px; }
+.wk__seg { flex: 1; min-height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+.wk__seg--on { background: var(--card-bg, #fff); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.14); }
+:root[data-theme="dark"] .wk__seg--on { background: rgba(255,255,255,.14); }
+.wline__days--dense .wline__day small { font-size: 10.5px; white-space: nowrap; overflow: visible; }
+.wline__days--dense .wline__day { min-width: 0; }
+.wline__path { stroke-width: 2.6; }
+.wk__count { color: var(--ink-2); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
