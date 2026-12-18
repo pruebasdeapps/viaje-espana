@@ -630,3 +630,4 @@ button.wx--tap:active { transform: scale(0.99); }
 .stack--compact .day-head__wx { opacity: .75; }
 .stack--compact { min-width: 0; width: 100%; box-sizing: border-box; }
 .stack--compact > .day { margin: 0; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.appbar__logo--img { background: none; padding: 0; overflow: hidden; } .appbar__logo--img img { display: block; width: 100%; height: 100%; }
