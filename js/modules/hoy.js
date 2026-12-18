@@ -274,7 +274,121 @@ function weatherCard(ciudad, hoy) {
   return card;
 }
 
+// ---- Recordatorio de check-in (durante el viaje): vuelo mío sin check-in que sale en las próximas 48 h
+function checkinCard(now) {
+  const pend = checkinsPendientes().filter((d) => {
+    if (!d.fecha) return false;
+    const sale = new Date(d.fecha + 'T' + (d.hora || '12:00') + ':00');
+    const falta = sale.getTime() - now.getTime();
+    return falta > 0 && falta <= 48 * 3600000;
+  });
+  if (!pend.length) return null;
+  const d = pend[0];
+  const sale = new Date(d.fecha + 'T' + (d.hora || '12:00') + ':00');
+  const cuando = diaLabel(d.fecha) + (d.hora ? ' · ' + d.hora : '');
+  return h(
+    'button',
+    { class: 'hm-bill hm-chk', type: 'button', onClick: abrirCheckins },
+    h('span', { class: 'hm-bill__ic' }, icon('avion', { size: 22, strokeWidth: 1.9 })),
+    h('span', { class: 'hm-bill__txt' }, h('small', {}, 'HAZ EL CHECK-IN'), h('b', {}, d.titulo || 'Vuelo'), h('span', {}, 'Ya está abierto · sale ' + cuando + (pend.length > 1 ? ' · +' + (pend.length - 1) + ' más' : ''))),
+    icon('chevron', { size: 20, strokeWidth: 2.4 })
+  );
+}
+
 // ---- Cuenta atrás compacta (antes del viaje)
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const isoDe = (y, m, d) => y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+
+// Días en que se cambia de ciudad: vuelos, trenes y buses guardados (sin contar la salida y el regreso).
+function diasDeTraslado(tripStart, tripEnd) {
+  const f = new Set();
+  for (const d of storeList('documentos')) if (['Vuelo', 'Tren', 'Bus'].includes(d.tipo) && d.fecha) f.add(d.fecha);
+  for (const i of storeList('itinerario')) if (i.fecha && /^(Vuelo|Tren|Bus)\b/.test(i.titulo || '')) f.add(i.fecha);
+  return new Set([...f].filter((x) => x > tripStart && x < tripEnd));
+}
+
+// Calendario de la cuenta atrás: los días pasados se apagan, hoy en azul, la salida en rojo, el regreso en rojo claro y los cambios de ciudad en amarillo.
+function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
+  const fin = tripEnd || tripStart;
+  const tras = diasDeTraslado(tripStart, fin);
+  const [hy, hm] = hoy.split('-').map(Number);
+  const [fy, fm] = fin.split('-').map(Number);
+  const meses = [];
+  for (let y = hy, m = hm - 1; y < fy || (y === fy && m <= fm - 1); m++) {
+    if (m > 11) {
+      m = 0;
+      y++;
+    }
+    meses.push([y, m]);
+    if (y === fy && m === fm - 1) break;
+  }
+  let cur = 0;
+  const titulo = h('b', { class: 'cal2__mes' });
+  const svgBox = h('div', { class: 'cal2__svg' });
+  const prev = h('button', { class: 'cal2__nav', type: 'button', 'aria-label': 'Mes anterior', onClick: () => ir(cur - 1) }, icon('chevronL', { size: 18, strokeWidth: 2.4 }));
+  const next = h('button', { class: 'cal2__nav', type: 'button', 'aria-label': 'Mes siguiente', onClick: () => ir(cur + 1) }, icon('chevron', { size: 18, strokeWidth: 2.4 }));
+  function pintar() {
+    const [y, m] = meses[cur];
+    titulo.textContent = MESES[m] + ' ' + y;
+    prev.disabled = cur === 0;
+    next.disabled = cur === meses.length - 1;
+    const primero = (new Date(y, m, 1).getDay() + 6) % 7;
+    const nd = new Date(y, m + 1, 0).getDate();
+    let g = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((l, i) => `<text x="${22 + i * 44}" y="12" text-anchor="middle" font-size="11" fill="var(--ink-3)">${l}</text>`).join('');
+    for (let d = 1; d <= nd; d++) {
+      const k = primero + d - 1;
+      const cx = 22 + (k % 7) * 44;
+      const cy = 36 + Math.floor(k / 7) * 34;
+      const iso = isoDe(y, m, d);
+      if (iso < hoy) {
+        g += `<circle cx="${cx}" cy="${cy}" r="2" fill="var(--ink-3)" fill-opacity=".45"/>`;
+        continue;
+      }
+      let fill = '';
+      let stroke = '';
+      let col = 'var(--ink)';
+      if (iso > tripStart && iso < fin) { fill = 'color-mix(in srgb, var(--accent) 24%, transparent)'; col = 'var(--accent)'; }
+      if (tras.has(iso)) { fill = 'color-mix(in srgb, var(--c-sun) 55%, transparent)'; col = 'var(--ink)'; }
+      if (iso === fin && fin !== tripStart) { fill = 'color-mix(in srgb, var(--c-red) 22%, transparent)'; stroke = ' stroke="var(--c-red)" stroke-width="2"'; col = 'var(--c-red)'; }
+      if (iso === tripStart) { fill = 'var(--c-red)'; col = '#fff'; }
+      if (iso === hoy) { fill = 'var(--accent)'; stroke = ''; col = '#fff'; }
+      if (fill) g += `<circle cx="${cx}" cy="${cy}" r="14" fill="${fill}"${stroke}/>`;
+      g += `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="14" font-weight="${fill ? 700 : 500}" fill="${col}">${d}</text>`;
+    }
+    svgBox.innerHTML = `<svg viewBox="0 0 308 ${36 + Math.ceil((primero + nd) / 7) * 34 - 12}" width="100%" role="img" aria-label="Calendario de ${MESES[m]}">${g}</svg>`;
+  }
+  function ir(i) {
+    cur = Math.max(0, Math.min(meses.length - 1, i));
+    pintar();
+  }
+  let x0 = null;
+  svgBox.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  svgBox.addEventListener('touchend', (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    x0 = null;
+    if (dx < -40) ir(cur + 1);
+    else if (dx > 40) ir(cur - 1);
+  });
+  pintar();
+  const dot = (c, t, anillo) => h('span', { class: 'cal2__leg' }, h('i', { style: 'background:' + c + (anillo ? ';box-shadow:inset 0 0 0 1.5px var(--c-red)' : '') }), t);
+  return h(
+    'div',
+    { class: 'cal2' },
+    h('div', { class: 'cal2__head' }, prev, titulo, next),
+    svgBox,
+    h(
+      'div',
+      { class: 'cal2__legend' },
+      dot('var(--accent)', 'Hoy'),
+      dot('var(--c-red)', 'Salida'),
+      dot('color-mix(in srgb, var(--c-red) 22%, transparent)', 'Regreso', true),
+      dot('color-mix(in srgb, var(--c-sun) 55%, transparent)', 'Cambio de ciudad'),
+      dot('color-mix(in srgb, var(--accent) 24%, transparent)', 'Viaje')
+    )
+  );
+}
+
 function countdownCard({ tripStart, tripEnd, hoy }) {
   const days = daysBetween(tripStart, hoy);
   const frac = Math.max(0.04, 1 - Math.min(days, 120) / 120);
@@ -285,11 +399,16 @@ function countdownCard({ tripStart, tripEnd, hoy }) {
   ringBox.innerHTML = ring;
   ringBox.append(h('b', {}, String(days)));
   return h(
-    'button',
-    { class: 'hm-count', type: 'button', onClick: () => (location.hash = '#/itinerario') },
-    ringBox,
-    h('div', { class: 'hm-count__txt' }, h('b', {}, days === 1 ? 'día para el viaje' : 'días para el viaje'), tripEnd ? h('small', {}, icon('calendario', { size: 15, strokeWidth: 2 }), fmtDate(tripStart) + ' → ' + fmtDate(tripEnd)) : null),
-    icon('chevron', { size: 20, strokeWidth: 2.4 })
+    'div',
+    { class: 'hm-count hm-count--cal' },
+    h(
+      'button',
+      { class: 'hm-count__top', type: 'button', onClick: () => (location.hash = '#/itinerario') },
+      ringBox,
+      h('div', { class: 'hm-count__txt' }, h('b', {}, days === 1 ? 'día para el viaje' : 'días para el viaje'), tripEnd ? h('small', {}, icon('calendario', { size: 15, strokeWidth: 2 }), fmtDate(tripStart) + ' → ' + fmtDate(tripEnd)) : null),
+      icon('chevron', { size: 20, strokeWidth: 2.4 })
+    ),
+    calendarioCuentaAtras({ tripStart, tripEnd, hoy })
   );
 }
 
@@ -387,6 +506,10 @@ export function render() {
   fragment.append(nowSection(phase));
   if (entradasHoy.length) fragment.append(entradasSection(entradasHoy));
   fragment.append(weatherCard(ciudad, hoy));
+  if (phase === 'during') {
+    const ci = checkinCard(now);
+    if (ci) fragment.append(ci);
+  }
   const cfg = configButton();
   if (cfg) fragment.append(cfg);
 
