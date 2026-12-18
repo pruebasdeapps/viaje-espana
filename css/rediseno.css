@@ -642,3 +642,5 @@ button.wx--tap:active { transform: scale(0.99); }
 .donut__hole { width: 108px; height: 108px; padding: 0 4px; box-sizing: border-box; overflow: hidden; }
 .donut__hole b { white-space: nowrap; max-width: 100%; }
 .donut-card { min-width: 0; }
+.bar-item__total { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 16px 4px; font-size: 14px; color: var(--ink-2); }
+.bar-item__total b { font-size: 20px; color: var(--ink); }
