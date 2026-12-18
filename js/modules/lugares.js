@@ -5,6 +5,26 @@ import { CITY_COUNTRY, CITY_ORDER } from '../geo.js';
 import { section, row, list, empty, stars, placeActions, chips, mapButton } from './common.js';
 import { planSeg } from './common.js';
 import { mapUrl, openExternal } from '../platform.js';
+import { grupoPlegable } from '../plegable.js';
+
+const CAT_PLAN = { Restaurante: 'Comida', 'Bar / Tapas': 'Comida', Atracción: 'Cultura', Museo: 'Cultura', Mirador: 'Paseo', Parque: 'Paseo', Compras: 'Compras', Playa: 'Playa' };
+
+// Pasa un lugar al plan de un día: solo hay que elegir la fecha (y la hora si quieres).
+export function anadirAlPlan(l) {
+  const hosp = storeList('hospedajes').find((x) => x.ciudad === l.ciudad && x.fecha_in);
+  openForm({
+    title: 'Añadir al plan · ' + l.nombre,
+    values: { fecha: hosp ? hosp.fecha_in : '' },
+    fields: [
+      { name: 'fecha', label: 'Día', type: 'date', required: true },
+      { name: 'hora', label: 'Hora (opcional)', type: 'time' },
+    ],
+    onSubmit: async (d) => {
+      await save('itinerario', { titulo: l.nombre, fecha: d.fecha, hora: d.hora || '', categoria: CAT_PLAN[l.categoria] || 'Otro', lugar: l.nombre, direccion: l.direccion || '', lat: l.lat || '', lng: l.lng || '', nota: l.nota || '', ciudad: l.ciudad || '' });
+      toast('Añadido al plan del ' + d.fecha.split('-').reverse().join('/'), 'success');
+    },
+  });
+}
 
 export const meta = { key: 'lugares', label: 'Lugares', icon: 'lugares' };
 
@@ -102,6 +122,7 @@ async function removeItem(l) {
 function actionsFor(l) {
   return placeActions(l, {
     extra: [
+      { icon: 'calendario', label: 'Añadir al plan del día', onClick: () => anadirAlPlan(l) },
       { icon: 'clip', label: 'Copiar enlace de Maps', onClick: async () => { try { await navigator.clipboard.writeText(l.maps_url || mapUrl(l)); toast('Enlace copiado', 'success'); } catch (_) { toast('No se pudo copiar', 'error'); } } },
       l.url ? { icon: 'enlaces', label: 'Abrir web', onClick: () => openExternal(l.url) } : null,
       { icon: 'lapiz', label: 'Editar', onClick: () => edit(l) },
@@ -216,18 +237,17 @@ function renderInner() {
           iconColor: st.iconColor,
           title: l.nombre,
           sub: [l.categoria, l.direccion].filter(Boolean).join(' · ') || null,
-          note: l.nota || null,
-          accessory: h('span', { class: 'row__accessory' }, stars(l.rating), mapButton(l)),
+          accessory: h('button', { class: 'btn btn--small', type: 'button', 'aria-label': 'Añadir al plan del día', onClick: (e) => { e.stopPropagation(); anadirAlPlan(l); } }, icon('plus', { size: 16, strokeWidth: 2.4 }), 'Plan'),
           wrap: true,
           onClick: () => actionSheet({ title: l.nombre, items: actionsFor(l) }),
         });
         attachContextMenu(r, () => actionsFor(l), { button: false });
         return r;
       });
-      return h('div', {}, list(...rows));
+      return grupoPlegable({ clave: 'lug:' + ciudad, titulo: ciudad, iconName: 'lugares', extra: pais, cuenta: rows.length, abierto: !!term, hijos: [list(...rows)] });
     });
 
-    fragment.append(section(pais, h('div', { class: 'stack' }, ...cityBlocks)));
+    fragment.append(...cityBlocks);
   }
   return fragment;
 }

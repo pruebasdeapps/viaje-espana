@@ -468,7 +468,7 @@ function registerServiceWorker() {
 
 // Gestos de móvil: deslizar desde el borde izquierdo para volver; deslizar a los lados para cambiar entre Itinerario, Mapa y Lugares.
 function setupSwipeNav() {
-  const PLAN = ['itinerario', 'mapa', 'lugares'];
+  const PLAN = ['itinerario', 'lugares'];
   let x0 = 0;
   let y0 = 0;
   let edge = false;

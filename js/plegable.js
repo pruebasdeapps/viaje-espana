@@ -3,6 +3,11 @@ import { h, icon } from './ui.js';
 
 const abiertos = new Set();
 
+export function abrirGrupo(clave) {
+  abiertos.add('g:' + clave);
+  abiertos.add('c:g:' + clave);
+}
+
 export function grupoPlegable({ clave, titulo, iconName = 'documentos', cuenta, extra, hijos, abierto = false }) {
   const k = 'g:' + clave;
   const det = h(

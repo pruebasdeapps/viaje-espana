@@ -1,4 +1,4 @@
-import { grupoPlegable } from '../plegable.js';
+import { grupoPlegable, abrirGrupo } from '../plegable.js';
 import { h, openForm, confirmDialog, fmtDate, fmtMoney, todayISO, toast, attachContextMenu } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting, set as setSetting } from '../settings.js';
@@ -44,15 +44,16 @@ function countryOf(it) {
   return 'Sin país';
 }
 
+// Siempre plegado al abrir la app: lo que se despliega solo dura mientras la usas.
+const diasAbiertos = new Set();
+
 function isExpanded(fecha) {
-  return (getSetting('expandedDays') || []).includes(fecha);
+  return diasAbiertos.has(fecha);
 }
 
 function setExpanded(fecha, open) {
-  const set = new Set(getSetting('expandedDays') || []);
-  if (open) set.add(fecha);
-  else set.delete(fecha);
-  setSetting('expandedDays', [...set]);
+  if (open) diasAbiertos.add(fecha);
+  else diasAbiertos.delete(fecha);
 }
 
 const FIELDS = [
@@ -114,6 +115,8 @@ let scrollToDay = null;
 export function openDay(fecha) {
   if (fecha) {
     setExpanded(fecha, true);
+    const it0 = storeList('itinerario').find((x) => x.fecha === fecha);
+    if (it0) abrirGrupo('it:' + countryOf(it0));
     scrollToDay = fecha;
     if (fecha < todayISO() && !getSetting('showPastDays')) setSetting('showPastDays', true);
   }
@@ -151,7 +154,6 @@ function activityRow(it) {
     h(
       'span',
       { class: 'act__tools' },
-      it.lugar || it.direccion || it.lat ? mapButton(place) : null,
       checkEl(it.hecho, (v) => save('itinerario', { ...it, hecho: v }), it.hecho ? 'Marcar como pendiente' : 'Marcar como hecha')
     )
   );
@@ -187,7 +189,7 @@ function dayBlock(fecha, listItems) {
   const items = [...listItems].sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
   const doneCount = items.filter((i) => i.hecho).length;
   const pct = items.length ? (doneCount / items.length) * 100 : 0;
-  const open = isExpanded(fecha) || fecha === hoy;
+  const open = isExpanded(fecha);
   const p = dayParts(fecha);
 
   const body = h(
@@ -195,7 +197,7 @@ function dayBlock(fecha, listItems) {
     { class: 'day-body' },
     h('div', { class: 'acts' }, ...items.map(activityRow)),
     fecha !== 'Sin fecha'
-      ? h('button', { class: 'day-add', type: 'button', onClick: () => create(fecha) }, icon('plus', { size: 16, strokeWidth: 2.4 }), 'Añadir a este día')
+      ? h('button', { class: 'day-add', type: 'button', onClick: () => create(fecha) }, icon('plus', { size: 16, strokeWidth: 2.4 }), 'Añadir')
       : null
   );
   if (open) body.classList.add('day-body--open');
@@ -218,11 +220,11 @@ function dayBlock(fecha, listItems) {
     h(
       'span',
       { class: 'day-head__info' },
-      h('span', { class: 'day-head__date' }, fecha === hoy ? 'Hoy · ' + p.wd : cap(p.wd) + ' ' + p.num + ' de ' + p.mon),
+      h('span', { class: 'day-head__date' }, fecha === hoy ? 'Hoy · ' + p.num + ' de ' + p.mon : cap(p.wd)),
       h('span', { class: 'day-head__meta' }, city || '')
     ),
     wx,
-    progressRing(pct, 34),
+    h('span', { class: 'day-head__cnt' + (items.length && doneCount === items.length ? ' day-head__cnt--done' : '') }, doneCount + '/' + items.length),
     h('span', { class: 'day-head__chev' }, icon('chevronD', { size: 18, strokeWidth: 2.4 }))
   );
   head.addEventListener('click', () => {
@@ -315,7 +317,7 @@ function renderPaises(items) {
     const proximo = fechas.find((f) => f >= hoy);
     const esActual = !!proximo && days.length > 0 && proximo === [...byPaisAll.values()].flatMap((m) => [...m.keys()]).filter((f) => f >= hoy && f !== 'Sin fecha').sort()[0];
     fragment.append(
-      grupoPlegable({ clave: 'it:' + pais, titulo: pais, iconName: 'calendario', extra: paisTotal ? paisDone + '/' + paisTotal + ' hechas' : '', cuenta: days.length + (days.length === 1 ? ' día' : ' días'), abierto: esActual, hijos: [h('div', { class: 'stack stack--compact' }, ...blocks)] })
+      grupoPlegable({ clave: 'it:' + pais, titulo: pais, iconName: 'calendario', extra: paisTotal ? paisDone + '/' + paisTotal + ' hechas' : '', cuenta: days.length + (days.length === 1 ? ' día' : ' días'), abierto: false, hijos: [h('div', { class: 'stack stack--compact' }, ...blocks)] })
     );
   }
   return fragment;
