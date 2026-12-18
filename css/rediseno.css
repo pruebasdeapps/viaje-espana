@@ -649,3 +649,9 @@ button.wx--tap:active { transform: scale(0.99); }
 .vercomo { position: fixed; left: 0; right: 0; top: 0; z-index: 9999; display: flex; justify-content: center; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top) + 4px) 12px 5px; background: #FF7A59; color: #fff; font-size: 13px; font-weight: 700; }
 .vercomo button { background: #fff; color: #FF7A59; border: 0; border-radius: 999px; padding: 3px 12px; font-weight: 800; font-size: 12.5px; }
 .con-vercomo #appbar { margin-top: calc(env(safe-area-inset-top) + 28px); }
+
+/* Entrada: huecos mientras llega la lista (sin saltos) */
+.who__item--sk { min-height: 92px; background: var(--surface-2); box-shadow: none; animation: none; opacity: .55; }
+.gate__logo { overflow: hidden; padding: 0; background: transparent; box-shadow: 0 10px 26px rgba(47,91,255,.3); }
+.gate__logo img { width: 100%; height: 100%; display: block; }
+.gate__sub { min-height: 21px; }

@@ -169,6 +169,7 @@ function updateScrolled() {
   header.classList.toggle('is-scrolled', window.scrollY > 28);
 }
 
+let loginGateActivo = false;
 let gated = false;
 let fab = null;
 let fabLabel = null;
@@ -226,6 +227,7 @@ async function checkProfile({ fromLogin = false } = {}) {
 
 function gateShell(...children) {
   gated = true;
+  loginGateActivo = false;
   runViewCleanup();
   setFabVisible(false);
   document.getElementById('tabbar').style.display = 'none';
@@ -239,7 +241,7 @@ function gateShell(...children) {
       h(
         'div',
         { class: 'gate__card' },
-        h('div', { class: 'gate__logo' }, icon('sol', { size: 38, strokeWidth: 1.8 })),
+        h('div', { class: 'gate__logo' }, h('img', { src: './img/brujula.svg', alt: '', width: 72, height: 72 })),
         h('h1', { class: 'gate__title' }, getSetting('tripName') || CONFIG.appName),
         ...children
       )
@@ -250,6 +252,9 @@ function gateShell(...children) {
 function renderLoginGate() {
   let selected = null;
   let userEmailMode = false;
+  let cargando = !cachedLoginList().length; // sin lista guardada: esperar a la del servidor antes de dibujar
+  let ultima = JSON.stringify(cachedLoginList());
+  loginGateActivo = true;
   const listWrap = h('div', { class: 'who' });
   const email = h('input', { type: 'email', autocomplete: 'username', placeholder: 'correo@familia.com' });
   const pass = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Tu contraseña' });
@@ -263,8 +268,8 @@ function renderLoginGate() {
 
   const paint = (list) => {
     const hasProfiles = list.length > 0;
-    const emailMode = userEmailMode || !hasProfiles;
-    sub.textContent = emailMode ? 'Entra con tu correo y contraseña.' : selected ? 'Hola, ' + selected.nombre + '. Escribe tu contraseña.' : '¿Quién eres?';
+    const emailMode = userEmailMode || (!hasProfiles && !cargando);
+    sub.textContent = cargando && !hasProfiles ? ' ' : emailMode ? 'Entra con tu correo y contraseña.' : selected ? 'Hola, ' + selected.nombre + '. Escribe tu contraseña.' : '¿Quién eres?';
     listWrap.replaceChildren(
       ...(!emailMode
         ? list.map((p) =>
@@ -287,13 +292,17 @@ function renderLoginGate() {
           )
         : [])
     );
+    const esperando = cargando && !hasProfiles;
     listWrap.style.display = emailMode ? 'none' : '';
+    if (esperando) listWrap.replaceChildren(...[0, 1, 2].map(() => h('div', { class: 'who__item who__item--sk' })));
     emailField.style.display = emailMode ? '' : 'none';
     passField.style.display = emailMode || selected ? '' : 'none';
-    entrar.style.display = emailMode || selected ? '' : 'none';
+    entrar.style.display = !esperando && (emailMode || selected) ? '' : 'none';
     // Crear cuenta solo para la puesta en marcha (cuando aún no hay perfiles).
     crear.style.display = emailMode && !hasProfiles ? '' : 'none';
-    toggle.style.display = hasProfiles ? '' : 'none';
+    toggle.style.display = hasProfiles || esperando ? '' : 'none';
+    toggle.style.visibility = esperando ? 'hidden' : '';
+    if (esperando) toggle.textContent = 'Entrar con correo';
     toggle.textContent = userEmailMode ? '← Elegir mi nombre' : 'Entrar con correo';
   };
   toggle.addEventListener('click', () => {
@@ -344,7 +353,13 @@ function renderLoginGate() {
   gateShell(sub, listWrap, emailField, passField, h('div', { class: 'gate__actions' }, entrar, crear), error, toggle);
   paint(cachedLoginList());
   fetchLoginList().then((list) => {
-    if (gated && document.body.contains(listWrap)) paint(list);
+    const eraCargando = cargando;
+    cargando = false;
+    if (!(gated && document.body.contains(listWrap))) return;
+    const nueva = JSON.stringify(list);
+    if (nueva === ultima && !eraCargando) return; // misma lista que ya se ve: no repintar
+    ultima = nueva;
+    paint(list);
   });
 }
 
@@ -466,7 +481,34 @@ function registerServiceWorker() {
 }
 
 // Gestos de móvil: deslizar desde el borde izquierdo para volver; deslizar a los lados para cambiar entre Itinerario, Mapa y Lugares.
+// Profundidad de navegación dentro de la app (para saber si «atrás» sigue dentro de la app).
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let lastNav = 0;
+function puedeVolver() {
+  const st = history.state;
+  return !!(st && st.nav > 0);
+}
+// Cada pantalla nueva guarda su profundidad en el historial; al volver o avanzar se lee de ahí.
+function seguirNavegacion() {
+  try {
+    const st = history.state;
+    if (!st || st.nav == null) history.replaceState({ ...(st || {}), nav: 0 }, '');
+    lastNav = (history.state && history.state.nav) || 0;
+  } catch {}
+  window.addEventListener('hashchange', () => {
+    try {
+      const st = history.state;
+      if (st && st.nav != null) lastNav = st.nav; // volver/avanzar: entrada ya conocida
+      else {
+        lastNav += 1; // pantalla nueva
+        history.replaceState({ ...(st || {}), nav: lastNav }, '');
+      }
+    } catch {}
+  });
+}
+
 function setupSwipeNav() {
+  seguirNavegacion();
   const PLAN = ['itinerario', 'lugares'];
   let x0 = 0;
   let y0 = 0;
@@ -479,7 +521,7 @@ function setupSwipeNav() {
       if (e.touches.length !== 1) return (ok = false);
       x0 = e.touches[0].clientX;
       y0 = e.touches[0].clientY;
-      edge = x0 < 24;
+      edge = !IOS && (x0 < 24 || x0 > window.innerWidth - 24);
       const t = e.target;
       ok = !(t.closest && t.closest('input, textarea, select, .chips--scroll, .daystrip, .tour, .cam, .docview, .sheet-overlay'));
       if (edge) ok = true;
@@ -494,10 +536,16 @@ function setupSwipeNav() {
       const dy = e.changedTouches[0].clientY - y0;
       if (Math.abs(dy) > 60 || Math.abs(dx) < 70) return;
       const key = route();
-      if (edge && dx > 70) {
+      if (edge && x0 > window.innerWidth / 2 && dx < -70) {
+        // Borde derecho hacia la izquierda: adelante (solo si hay una pantalla a la que avanzar).
+        if (!overlayOpen()) history.forward();
+        return;
+      }
+      if (edge && x0 < window.innerWidth / 2 && dx > 70) {
         if (overlayOpen()) return closeTopOverlay();
-        if (SECONDARY.includes(key) && history.length > 1) history.back();
-        else if (PLAN.includes(key) && key !== 'itinerario') location.hash = '#/itinerario';
+        if (key === 'hoy') return;
+        if (puedeVolver()) history.back();
+        else location.hash = SECONDARY.includes(key) ? '#/mas' : '#/hoy';
         return;
       }
       if (overlayOpen()) return;
@@ -617,7 +665,7 @@ async function boot() {
   window.addEventListener('viaje:auth', () => {
     if (SYNC_ENABLED && !currentUser()) {
       clearProfile();
-      renderLoginGate();
+      if (!(gated && loginGateActivo)) renderLoginGate(); // si ya está la pantalla de entrada, no la rehagas (se perdería lo escrito)
     } else {
       showApp();
       checkProfile();
