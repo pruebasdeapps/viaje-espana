@@ -759,6 +759,12 @@ function gastosView(all) {
   return frag;
 }
 
+// Cada bloque de Saldos y Resumen es un grupo plegable (cerrado al abrir).
+const ICONO_SEC = { 'Saldos de cada persona': 'euro', '¿Cómo saldar cuentas?': 'euro', 'Reembolsos hechos': 'euro', 'Por categoría': 'checklist', 'Quién ha pagado más': 'persona', 'Gasto total por persona': 'persona', 'Por día': 'calendario' };
+function secPleg(titulo, contenido) {
+  return grupoPlegable({ clave: 'gsec:' + titulo, titulo, iconName: ICONO_SEC[titulo] || 'euro', hijos: [contenido] });
+}
+
 function saldosView(items) {
   const frag = h('div', {});
   const o = opts();
@@ -766,8 +772,8 @@ function saldosView(items) {
   const max = Math.max(1, ...[...bal.values()].map((v) => Math.abs(v)));
   const sorted = [...bal.entries()].sort((a, b) => b[1] - a[1]);
   frag.append(
-    section(
-      null,
+    secPleg(
+      'Saldos de cada persona',
       h(
         'div',
         { class: 'list balances' },
@@ -797,7 +803,7 @@ function saldosView(items) {
   );
   const transfers = settleProporcionalCents(bal);
   frag.append(
-    section(
+    secPleg(
       '¿Cómo saldar cuentas?',
       transfers.length
         ? h(
@@ -825,7 +831,7 @@ function saldosView(items) {
   const hechos = items.filter((g) => g.tipo === 'reembolso').sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
   if (hechos.length) {
     frag.append(
-      section(
+      secPleg(
         'Reembolsos hechos',
         h(
           'div',
@@ -879,7 +885,7 @@ function resumenView(items) {
     return `${catColor(k, i)} ${from}% ${sumTipos ? (acc / sumTipos) * 100 : 0}%`;
   });
   frag.append(
-    section(
+    secPleg(
       'Por categoría',
       h(
         'div',
@@ -898,7 +904,7 @@ function resumenView(items) {
   const paid = paidByPerson(items).filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
   const maxPaid = Math.max(0.01, ...paid.map((p) => p.value));
   frag.append(
-    section(
+    secPleg(
       'Quién ha pagado más',
       h(
         'div',
@@ -923,7 +929,7 @@ function resumenView(items) {
   if (suyo.length) {
     const maxS = Math.max(0.01, ...suyo.map((p) => p.value));
     frag.append(
-      section(
+      secPleg(
         'Gasto total por persona',
         h(
           'div',
@@ -943,7 +949,7 @@ function resumenView(items) {
     );
   }
   const pd = gastoPorDia(gastos, total, everyone(items));
-  if (pd) frag.append(section('Por día', pd));
+  if (pd) frag.append(secPleg('Por día', pd));
   return frag;
 }
 
