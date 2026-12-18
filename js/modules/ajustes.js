@@ -1,4 +1,5 @@
 import { h, openSheet, confirmDialog, toast, closeSheet, actionSheet, openForm, fmtDate, ensurePerson, onViewCleanup, icon } from '../ui.js';
+import { misDocumentos } from './cartera.js';
 import { CONFIG, SYNC_ENABLED } from '../config.js';
 import { get, set, setRate, all as settingsAll } from '../settings.js';
 import { exportJSON, importJSON, resetAll, list as storeList, dedupeLocal } from '../store.js';
@@ -462,6 +463,14 @@ function miPerfilSection() {
     'Mi perfil',
     list(
       row({ leading: avatar(me.nombre), title: me.nombre, sub: me.rol === 'admin' ? 'Administrador del viaje' : 'Miembro de la familia' }),
+      row({
+        iconName: 'museo',
+        iconColor: 'indigo',
+        title: 'Ver todas mis entradas',
+        detail: String(misDocumentos().length),
+        chevron: true,
+        onClick: () => (location.hash = '#/cartera'),
+      }),
       row({
         iconName: 'candado',
         iconColor: 'plum',
