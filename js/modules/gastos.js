@@ -717,9 +717,20 @@ function saldosView(items) {
           const side = v > 0 ? 'pos' : v < 0 ? 'neg' : 'zero';
           return h(
             'div',
-            { class: 'bal bal--' + side + (name === me() ? ' bal--me' : '') },
-            h('div', { class: 'bal__neg' }, v < 0 ? h('span', { class: 'bal__bar', style: { width: pct + '%' } }, h('em', {}, '−' + money(-v))) : h('span', { class: 'bal__name' }, avatar(name, 'xs'), name + (name === me() ? ' (yo)' : ''))),
-            h('div', { class: 'bal__pos' }, v > 0 ? h('span', { class: 'bal__bar', style: { width: pct + '%' } }, h('em', {}, '+' + money(v))) : v < 0 ? h('span', { class: 'bal__name' }, avatar(name, 'xs'), name + (name === me() ? ' (yo)' : '')) : h('span', { class: 'bal__zero' }, '0,00 €'))
+            { class: 'bal2 bal2--' + side + (name === me() ? ' bal2--me' : '') },
+            h(
+              'div',
+              { class: 'bal2__top' },
+              h('span', { class: 'bal2__name' }, avatar(name, 'xs'), name + (name === me() ? ' (yo)' : '')),
+              h('span', { class: 'bal2__amt' }, v > 0 ? '+' + money(v) : v < 0 ? '−' + money(-v) : '0,00 €')
+            ),
+            h(
+              'div',
+              { class: 'bal2__track' },
+              h('div', { class: 'bal2__half bal2__half--neg' }, v < 0 ? h('span', { style: { width: pct + '%' } }) : null),
+              h('div', { class: 'bal2__half bal2__half--pos' }, v > 0 ? h('span', { style: { width: pct + '%' } }) : null)
+            ),
+            h('small', { class: 'bal2__sub' }, v > 0 ? 'Le devuelven' : v < 0 ? 'Debe' : 'En paz')
           );
         })
       )
@@ -844,6 +855,34 @@ function resumenView(items) {
       )
     )
   );
+  // Gasto total de cada persona: lo que le toca de todos los gastos (según el reparto)
+  const opts = { everyone: everyone(items), base: baseCurrency(), rates: rates() };
+  const suyo = everyone(items)
+    .map((p) => ({ label: p, saldo: computeBalances(items).get(p) || 0, value: myShareCents(items, p, opts) / 100, pagado: (paid.find((x) => x.label === p) || { value: 0 }).value }))
+    .filter((p) => p.value > 0 || p.pagado > 0)
+    .sort((a, b) => b.value - a.value);
+  if (suyo.length) {
+    const maxS = Math.max(0.01, ...suyo.map((p) => p.value));
+    frag.append(
+      section(
+        'Gasto total por persona',
+        h(
+          'div',
+          { class: 'list' },
+          ...suyo.map((p, i) =>
+            h(
+              'div',
+              { class: 'bar-item' + (i ? ' bar-item--sep' : '') },
+              h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, avatar(p.label, 'xs'), p.label), h('span', { class: 'bar-item__val' }, fmtMoney(p.value, baseCurrency()))),
+              h('div', { class: 'bar' }, h('span', { style: { width: Math.round((p.value / maxS) * 100) + '%', background: 'var(--c-' + avatarColor(p.label) + ')' } })),
+              h('small', { class: 'bar-item__sub' }, 'Ha pagado ' + fmtMoney(p.pagado, baseCurrency()) + (Math.abs(p.saldo) >= 0.005 ? ' · ' + (p.saldo > 0 ? 'Le devuelven ' : 'Debe ') + fmtMoney(Math.abs(p.saldo), baseCurrency()) : ' · En paz'))
+            )
+          )
+        ),
+        'Lo que le toca a cada persona según el reparto de cada gasto.'
+      )
+    );
+  }
   const pd = gastoPorDia(gastos, total, everyone(items));
   if (pd) frag.append(section('Por día', pd));
   return frag;
