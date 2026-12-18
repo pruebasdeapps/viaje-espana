@@ -1,4 +1,4 @@
-const CACHE = 'viaje-v68';
+const CACHE = 'viaje-v69';
 const SHARE = 'viaje-share';
 
 const APP_SHELL = [
@@ -46,6 +46,7 @@ const APP_SHELL = [
   './js/saludo.js',
   './js/aerolineas.js',
   './js/justificantes.js',
+  './js/checkin.js',
   './js/search.js',
   './js/seed.js',
   './js/modules/common.js',

@@ -12,6 +12,7 @@ import { currentUser } from '../sync.js';
 import { isAdmin } from '../profiles.js';
 import * as hospedajes from './hospedajes.js';
 import * as seguro from './seguro.js';
+import { fichaVuelo } from '../checkin.js';
 import { NOMBRES_AEROLINEA, aerolineaDe, checkinUrl, checkinTexto, pasajerosDe, esDe } from '../aerolineas.js';
 
 export const meta = { key: 'documentos', label: 'Reservas', icon: 'documentos' };
@@ -657,7 +658,7 @@ function renderReservas() {
         return h('div', { class: 'vuelo-box' }, r, h('button', { class: 'btn btn--block vuelo-box__checkin', type: 'button', onClick: () => openExternal(d.url) }, icon('tren', { size: 18, strokeWidth: 2 }), 'Comprar billetes de bus'));
       }
       if (d.tipo === 'Vuelo' && checkinUrl(d)) {
-        const box = h('div', { class: 'vuelo-box' }, r, h('button', { class: 'btn btn--block vuelo-box__checkin', type: 'button', onClick: () => openExternal(checkinUrl(d)) }, icon('avion', { size: 18, strokeWidth: 2 }), 'Hacer el check-in · ' + (aerolineaDe(d) || '')));
+        const box = h('div', { class: 'vuelo-box' }, r, fichaVuelo(d), h('button', { class: 'btn btn--block vuelo-box__checkin', type: 'button', onClick: () => openExternal(checkinUrl(d)) }, icon('avion', { size: 18, strokeWidth: 2 }), 'Hacer el check-in · ' + (aerolineaDe(d) || '')));
         return box;
       }
       return r;

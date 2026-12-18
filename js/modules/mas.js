@@ -5,6 +5,8 @@ import { SYNC_ENABLED } from '../config.js';
 import { section, row, list } from './common.js';
 import { open as openAsistente } from './asistente.js';
 import { startTour } from '../tour.js';
+import { misDocumentos } from './cartera.js';
+import { abrirCheckins, checkinsPendientes } from '../checkin.js';
 
 export const meta = { key: 'mas', label: 'Más', icon: 'mas' };
 
@@ -29,6 +31,23 @@ export function render() {
       h('span', { class: 'ai-card__ic' }, icon('chispa', { size: 26, strokeWidth: 1.9 })),
       h('span', { class: 'ai-card__txt' }, h('strong', {}, 'Pregúntale a Papacito'), h('small', {}, '«¿Qué toca mañana?», «¿Quién debe a quién?»')),
       icon('chevron', { size: 18, strokeWidth: 2.4 })
+    )
+  );
+
+  const mias = misDocumentos();
+  const ent = mias.filter((d) => d.tipo === 'Entrada').length;
+  const bil = mias.filter((d) => d.tipo !== 'Entrada').length;
+  const pend = checkinsPendientes().length;
+  fragment.append(
+    section(
+      'Lo mío del viaje',
+      list(
+        fila('museo', 'indigo', 'Mis entradas', ent ? plural(ent, 'entrada', 'entradas') : 'Sin entradas', go('cartera')),
+        fila('avion', 'teal', 'Mis billetes', bil ? plural(bil, 'billete o reserva', 'billetes y reservas') : 'Sin billetes', go('cartera')),
+        fila('avion', 'orange', 'Hacer el check-in', pend ? pend + (pend === 1 ? ' vuelo pendiente' : ' vuelos pendientes') : 'Todo hecho', abrirCheckins),
+        fila('candado', 'tint', 'Seguro', 'Póliza y asistencia 24 h', go('seguro')),
+        fila('documentos', 'plum', 'Alojamientos y reservas', plural(n('hospedajes'), 'alojamiento', 'alojamientos'), go('documentos'))
+      )
     )
   );
 
