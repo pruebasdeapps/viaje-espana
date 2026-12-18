@@ -717,9 +717,20 @@ function saldosView(items) {
           const side = v > 0 ? 'pos' : v < 0 ? 'neg' : 'zero';
           return h(
             'div',
-            { class: 'bal bal--' + side + (name === me() ? ' bal--me' : '') },
-            h('div', { class: 'bal__neg' }, v < 0 ? h('span', { class: 'bal__bar', style: { width: pct + '%' } }, h('em', {}, '−' + money(-v))) : h('span', { class: 'bal__name' }, avatar(name, 'xs'), name + (name === me() ? ' (yo)' : ''))),
-            h('div', { class: 'bal__pos' }, v > 0 ? h('span', { class: 'bal__bar', style: { width: pct + '%' } }, h('em', {}, '+' + money(v))) : v < 0 ? h('span', { class: 'bal__name' }, avatar(name, 'xs'), name + (name === me() ? ' (yo)' : '')) : h('span', { class: 'bal__zero' }, '0,00 €'))
+            { class: 'bal2 bal2--' + side + (name === me() ? ' bal2--me' : '') },
+            h(
+              'div',
+              { class: 'bal2__top' },
+              h('span', { class: 'bal2__name' }, avatar(name, 'xs'), name + (name === me() ? ' (yo)' : '')),
+              h('span', { class: 'bal2__amt' }, v > 0 ? '+' + money(v) : v < 0 ? '−' + money(-v) : '0,00 €')
+            ),
+            h(
+              'div',
+              { class: 'bal2__track' },
+              h('div', { class: 'bal2__half bal2__half--neg' }, v < 0 ? h('span', { style: { width: pct + '%' } }) : null),
+              h('div', { class: 'bal2__half bal2__half--pos' }, v > 0 ? h('span', { style: { width: pct + '%' } }) : null)
+            ),
+            h('small', { class: 'bal2__sub' }, v > 0 ? 'Le devuelven' : v < 0 ? 'Debe' : 'En paz')
           );
         })
       )

@@ -543,3 +543,23 @@ button.wx--tap:active { transform: scale(0.99); }
 .pxp__who small { color: var(--ink-2); }
 .pxp__row select { min-height: 44px; max-width: 42%; }
 .bar-item__sub { display: block; margin-top: 6px; color: var(--ink-3, var(--ink-2)); font-size: 12px; }
+
+/* Saldos: nombre y cifra en la misma línea, barra divergente debajo */
+.balances { padding: 4px 0; }
+.bal2 { padding: 12px 16px; }
+.bal2 + .bal2 { border-top: 1px solid var(--line); }
+.bal2__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bal2__name { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bal2--me .bal2__name { color: var(--accent); }
+.bal2__amt { font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
+.bal2--pos .bal2__amt { color: var(--pos); }
+.bal2--neg .bal2__amt { color: var(--neg); }
+.bal2--zero .bal2__amt { color: var(--ink-3); }
+.bal2__track { display: grid; grid-template-columns: 1fr 1fr; margin-top: 8px; height: 8px; }
+.bal2__half { display: flex; background: var(--fill-2, rgba(120,120,128,.12)); }
+.bal2__half--neg { justify-content: flex-end; border-radius: 4px 0 0 4px; border-right: 2px solid var(--line-2); }
+.bal2__half--pos { justify-content: flex-start; border-radius: 0 4px 4px 0; }
+.bal2__half span { display: block; height: 100%; animation: growX 0.6s var(--ease) both; }
+.bal2__half--neg span { background: var(--neg); border-radius: 4px 0 0 4px; transform-origin: right; }
+.bal2__half--pos span { background: var(--pos); border-radius: 0 4px 4px 0; }
+.bal2__sub { display: block; margin-top: 4px; color: var(--ink-3, var(--ink-2)); font-size: 12px; }
