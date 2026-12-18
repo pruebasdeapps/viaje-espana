@@ -27,7 +27,7 @@ export function aerolineaChip(d) {
   if (e.logo) {
     return h('span', { class: 'aero-logo', style: 'background:' + e.bg, title: n }, h('img', { src: e.logo, alt: n, height: 26 }), h('b', { style: 'color:' + e.fg }, e.code));
   }
-  return h('span', { class: 'aero-chip', style: 'background:' + e.bg + ';color:' + e.fg }, h('b', {}, e.code || '✈'), n);
+  return h('span', { class: 'aero-chip', style: 'background:' + e.bg + ';color:' + e.fg }, h('b', {}, e.code || icon('avion', { size: 14 })), n);
 }
 
 // Ficha clara de un vuelo: aerolínea, reserva, número de vuelo y horario
