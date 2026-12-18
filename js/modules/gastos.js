@@ -890,7 +890,7 @@ function resumenView(items) {
       h(
         'div',
         { class: 'card donut-card' },
-        h('div', { class: 'donut', style: { background: `conic-gradient(${stops.join(', ') || 'var(--fill-2) 0 100%'})` } }, h('div', { class: 'donut__hole' }, h('small', {}, 'Total'), h('b', {}, fmtMoney(total, baseCurrency())))),
+        h('div', { class: 'donut', style: { background: `conic-gradient(${stops.join(', ') || 'var(--fill-2) 0 100%'})` } }, h('div', { class: 'donut__hole' }, h('small', {}, 'Total'), h('b', { style: { fontSize: fmtMoney(total, baseCurrency()).length >= 11 ? '11px' : fmtMoney(total, baseCurrency()).length >= 9 ? '12.5px' : '14px' } }, fmtMoney(total, baseCurrency())))),
         h(
           'div',
           { class: 'legend' },
