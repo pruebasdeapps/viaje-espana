@@ -495,6 +495,16 @@ function edit(item) {
   expenseForm(item);
 }
 
+// Quitar un reembolso marcado por error: la deuda vuelve a aparecer en Saldos
+async function quitarReembolso(g) {
+  const quien = g.pagado_por + ' → ' + (g.participantes || []).join(', ');
+  const ok = await confirmDialog('Se quitará el reembolso de ' + fmtMoney(g.monto, g.moneda || baseCurrency()) + ' (' + quien + '). La deuda volverá a aparecer en Saldos.', { title: 'Quitar reembolso', okText: 'Quitar reembolso' });
+  if (!ok) return false;
+  await remove(g.id);
+  toast('Reembolso quitado: la deuda vuelve a Saldos', 'success');
+  return true;
+}
+
 async function removeItem(g) {
   if (await confirmDialog('¿Eliminar «' + g.descripcion + '»?', { title: 'Eliminar' })) {
     if (g.recibo) deleteReceipt(g.recibo);
@@ -640,7 +650,7 @@ function expenseRow(g) {
         toast('Duplicado', 'success');
       },
     },
-    { icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(g) },
+    { icon: 'papelera', label: isT ? 'Quitar reembolso' : 'Eliminar', danger: true, onClick: () => (isT ? quitarReembolso(g) : removeItem(g)) },
   ], { button: false });
   return r;
 }
@@ -752,7 +762,12 @@ function saldosView(items) {
               leading: h('span', { class: 'emo emo--transfer' }, '✅'),
               title: g.pagado_por + ' pagó a ' + (g.participantes || []).join(', '),
               sub: 'Reembolso hecho · ' + (g.fecha || ''),
-              accessory: h('span', { class: 'amount amount--muted' }, h('b', {}, fmtMoney(g.monto, g.moneda || baseCurrency()))),
+              accessory: h(
+                'span',
+                { class: 'amount amount--muted' },
+                h('b', {}, fmtMoney(g.monto, g.moneda || baseCurrency())),
+                h('button', { class: 'btn btn--small btn--outline undo-btn', type: 'button', 'aria-label': 'Quitar este reembolso', onClick: (e) => { e.stopPropagation(); quitarReembolso(g); } }, 'Quitar')
+              ),
               onClick: () => edit(g),
             })
           )

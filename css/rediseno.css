@@ -449,3 +449,8 @@ body {
 .action-sheet__group { max-height: calc(100dvh - 130px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
 .action-sheet__item { min-height: 48px; padding-top: 10px; padding-bottom: 10px; }
 @media (max-height: 640px) { .action-sheet__item { min-height: 44px; padding-top: 8px; padding-bottom: 8px; } .action-sheet__cancel { padding: 12px; } }
+
+/* Tiempo tocable (abre la previsión completa) y botón de quitar reembolso */
+button.wx--tap { width: 100%; text-align: left; font: inherit; color: inherit; border: 0; cursor: pointer; display: block; }
+button.wx--tap:active { transform: scale(0.99); }
+.undo-btn { margin-left: 10px; min-height: 44px; }
