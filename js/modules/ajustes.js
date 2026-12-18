@@ -571,6 +571,29 @@ export function render() {
   if (profilesOn) {
     fragment.append(miPerfilSection());
     if (me.rol === 'admin') fragment.append(familiaSection());
+    else {
+      // Los demás miembros solo ven su perfil y el tema; la operativa es del administrador.
+      fragment.append(
+        section(
+          'Apariencia',
+          list(
+            pickerRow({
+              iconName: 'tema',
+              iconColor: 'purple',
+              title: 'Tema',
+              value: get('theme'),
+              options: [
+                { value: 'system', label: 'Sistema' },
+                { value: 'light', label: 'Claro' },
+                { value: 'dark', label: 'Oscuro' },
+              ],
+              onChange: (v) => set('theme', v),
+            })
+          )
+        )
+      );
+      return fragment;
+    }
   }
 
   fragment.append(
