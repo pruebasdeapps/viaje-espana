@@ -1,6 +1,6 @@
 import { h, icon, openSheet, exitOverlay, fmtDate, fmtMoney } from '../ui.js';
 import { list as storeList } from '../store.js';
-import { baseOf } from './gastos.js';
+import { baseOf, gastosVisibles } from './gastos.js';
 import { openDay } from './itinerario.js';
 import { get as getSetting } from '../settings.js';
 
@@ -105,7 +105,7 @@ export function openSearch() {
     const terms = q.split(/\s+/).filter(Boolean);
     let total = 0;
     for (const src of SOURCES) {
-      const hits = storeList(src.key).filter((x) => {
+      const hits = (src.key === 'gastos' ? gastosVisibles(storeList('gastos')) : storeList(src.key)).filter((x) => {
         if (src.key === 'notas' && x.autor && x.autor !== getSetting('currentPerson')) return false;
         const hay = norm(src.text(x).filter(Boolean).join(' '));
         return terms.every((t) => hay.includes(t));
