@@ -1,5 +1,5 @@
-import { h, fmtDateLong, fmtDate, todayISO, icon } from '../ui.js';
-import { openExternal, telUrl, directionsUrl } from '../platform.js';
+import { h, fmtDateLong, fmtDate, todayISO, icon, actionSheet } from '../ui.js';
+import { openExternal, telUrl, directionsUrl, isIOS } from '../platform.js';
 import { list as storeList } from '../store.js';
 import { get as getSetting } from '../settings.js';
 import { section, row, list } from './common.js';
@@ -214,7 +214,24 @@ function wxCol(label, el) {
 function weatherCard(ciudad, hoy) {
   const hoyBox = h('div', { class: 'wx__body' }, h('span', { class: 'wx__t' }, '—'));
   const manBox = h('div', { class: 'wx__body' }, h('span', { class: 'wx__t' }, '—'));
-  const card = h('div', { class: 'wx' }, h('div', { class: 'wx__head' }, h('b', {}, (ciudad || 'Tu destino')), h('small', {}, 'Tiempo')), h('div', { class: 'wx__cols' }, wxCol('Hoy', hoyBox), wxCol('Mañana', manBox)));
+  let coords = null;
+  // Al tocarlo: previsión completa en la app del tiempo del móvil (iPhone) o en Google (todos)
+  const abrirTiempo = () => {
+    const nombre = ciudad || 'Tu destino';
+    const items = [];
+    if (isIOS()) {
+      const q = coords ? '?city=' + encodeURIComponent(nombre) + '&lat=' + coords.lat + '&lng=' + coords.lng : '';
+      items.push({ icon: 'sol', label: 'Abrir la app del Tiempo', onClick: () => { location.href = 'weather://' + q; } });
+    }
+    items.push({ icon: 'idioma', label: 'Previsión completa de ' + nombre, onClick: () => openExternal('https://www.google.com/search?q=' + encodeURIComponent('tiempo ' + nombre)) });
+    actionSheet({ title: 'Previsión de ' + nombre, items });
+  };
+  const card = h(
+    'button',
+    { class: 'wx wx--tap', type: 'button', 'aria-label': 'Tiempo en ' + (ciudad || 'tu destino') + '. Ver previsión completa', onClick: abrirTiempo },
+    h('div', { class: 'wx__head' }, h('b', {}, ciudad || 'Tu destino'), h('small', {}, 'Tiempo · ver previsión')),
+    h('div', { class: 'wx__cols' }, wxCol('Hoy', hoyBox), wxCol('Mañana', manBox))
+  );
   const paint = (box, w) => {
     if (!w) {
       box.replaceChildren(h('span', { class: 'wx__msg' }, navigator.onLine ? 'Sin previsión aún' : 'Se actualiza al tener conexión'));
@@ -228,6 +245,7 @@ function weatherCard(ciudad, hoy) {
   };
   resolveCoords(ciudad)
     .then((c) => {
+      coords = c;
       if (!c) return Promise.all([null, null]);
       return Promise.all([forecast(c.lat, c.lng, hoy), forecast(c.lat, c.lng, addDays(hoy, 1))]);
     })
