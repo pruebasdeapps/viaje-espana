@@ -9,7 +9,7 @@ import { pickImage, storeReceipt, receiptBlob, deleteReceipt, isPending } from '
 import { openImage } from '../docviewer.js';
 import { elegirJustificante, subirJustificante, quitarArchivoJustificante, abrirJustificante } from '../justificantes.js';
 import { uid } from '../ui.js';
-import { budgetCard } from './presupuesto.js';
+import { budgetCard, myBudget, openBudgetForm } from './presupuesto.js';
 import { downloadExpenseReport } from './informe.js';
 import { isAdmin } from '../profiles.js';
 import { amountInBase, balancesCents, settleCents, settleProporcionalCents, sharesOf, myShareCents, groupTotalCents, validateSplit, participantsOf as splitParticipants, TIPOS } from '../split.js';
@@ -52,8 +52,12 @@ const money = (cents) => fmtMoney(cents / 100, baseCurrency());
 const opts = () => ({ everyone: everyone(storeList('gastos')), base: baseCurrency(), rates: rates() });
 
 // Solo el administrador y Claudia (quien lleva las cuentas) ven todos los gastos; el resto, solo los suyos.
+// Claudia tiene dos vistas: «Mis gastos» (por defecto) y «Gastos de todos», para no confundir cuentas ajenas con las suyas.
+let vistaClaudia = 'mias';
+const esClaudia = () => !isAdmin() && me() === 'Claudia';
 export function veTodosLosGastos() {
-  return isAdmin() || me() === 'Claudia';
+  if (isAdmin()) return true;
+  return me() === 'Claudia' && vistaClaudia === 'todos';
 }
 export function gastosVisibles(items) {
   if (veTodosLosGastos()) return items;
@@ -609,6 +613,26 @@ function dayLabel(fecha) {
   return fmtDate(fecha);
 }
 
+// A la derecha de «Mis gastos»: cuánto del presupuesto propio se ha usado.
+function progresoCard(mine) {
+  const b = myBudget();
+  const lim = b ? Number(b.total) || 0 : 0;
+  if (!lim || mine == null) {
+    return h('button', { type: 'button', class: 'tc-summary__card tc-prog tc-prog--empty', onClick: () => openBudgetForm() }, h('small', {}, 'Presupuesto'), h('b', {}, 'Ponlo'));
+  }
+  const usado = mine / 100;
+  const pct = Math.round((usado / lim) * 100);
+  const nivel = pct >= 100 ? 'over' : pct >= 80 ? 'warn' : 'ok';
+  return h(
+    'div',
+    { class: 'tc-summary__card tc-prog tc-prog--' + nivel },
+    h('small', {}, 'Presupuesto usado'),
+    h('b', {}, pct + ' %'),
+    h('div', { class: 'tc-prog__bar' }, h('span', { style: { width: Math.min(100, pct) + '%' } })),
+    h('small', { class: 'tc-prog__foot' }, usado <= lim ? 'Queda ' + fmtMoney(lim - usado, baseCurrency()) : 'Te pasas ' + fmtMoney(usado - lim, baseCurrency()))
+  );
+}
+
 function summaryCards(items) {
   const o = opts();
   const todos = storeList('gastos');
@@ -651,7 +675,7 @@ function summaryCards(items) {
     'div',
     { class: 'tc-summary' },
     h('div', { class: 'tc-summary__card' }, h('small', {}, mine != null ? 'Mis gastos' : 'Gastos'), h('b', {}, mine != null ? money(mine) : String(items.length))),
-    todo ? h('div', { class: 'tc-summary__card' }, h('small', {}, 'Gastos totales'), h('b', {}, money(total))) : null,
+    todo ? h('div', { class: 'tc-summary__card' }, h('small', {}, 'Gastos totales'), h('b', {}, money(total))) : progresoCard(mine),
     myBal != null
       ? h(
           'button',
@@ -796,6 +820,8 @@ function saldosView(items) {
   let sorted = [...bal.entries()].sort((a, b) => b[1] - a[1]);
   if (!todo) sorted = [[me(), bal.get(me()) || 0]];
   else sorted.sort((a, b) => (b[0] === me()) - (a[0] === me()));
+  // Cada persona ya ve lo que debe o le deben en la tarjeta de arriba; solo Claudia y el administrador ven los saldos de todos.
+  if (todo) {
   // Al entrar, el saldo de cada persona se abre y se marca con un destello (una sola vez por visita).
   const destello = !saldoMarcado;
   if (destello) {
@@ -860,6 +886,7 @@ function saldosView(items) {
       transfers.length ? 'Propuesta con el menor número de pagos. Al marcar «Reembolso hecho» la deuda desaparece y el pago queda guardado abajo.' : null
     )
   );
+  }
   const hechos = items.filter((g) => g.tipo === 'reembolso').sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
   if (hechos.length) {
     frag.append(
@@ -886,6 +913,7 @@ function saldosView(items) {
       )
     );
   }
+  if (!frag.children.length) frag.append(h('div', { class: 'allgood' }, h('b', {}, 'Sin reembolsos hechos'), h('small', {}, 'Lo que debes o te deben está en la tarjeta de arriba.')));
   return frag;
 }
 
@@ -904,12 +932,15 @@ function resumenView(items) {
     )
   );
   const gastos = items.filter((g) => g.tipo !== 'reembolso');
-  const total = gastos.reduce((s, g) => s + (g.tipo === 'ingreso' ? -1 : 1) * baseOf(g), 0);
+  // Quien no ve todo, solo ve lo suyo: su parte de cada gasto.
+  const oo = opts();
+  const valor = (g) => (todo ? baseOf(g) : myShareCents([g], me(), oo) / 100);
+  const total = gastos.reduce((s, g) => s + (g.tipo === 'ingreso' ? -1 : 1) * valor(g), 0);
   const porTipo = new Map();
   for (const g of gastos) {
     if (g.tipo === 'ingreso') continue;
     const k = g.categoria || 'Otros';
-    porTipo.set(k, (porTipo.get(k) || 0) + baseOf(g));
+    porTipo.set(k, (porTipo.get(k) || 0) + valor(g));
   }
   const tipos = [...porTipo.entries()].sort((a, b) => b[1] - a[1]);
   const sumTipos = tipos.reduce((s, [, v]) => s + v, 0);
@@ -934,74 +965,28 @@ function resumenView(items) {
       )
     )
   );
-  const paid = paidByPerson(items).filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
-  const maxPaid = Math.max(0.01, ...paid.map((p) => p.value));
-  frag.append(
-    secPleg(
-      'Quién ha pagado más',
-      h(
-        'div',
-        { class: 'list' },
-        ...paid.map((p, i) =>
-          h(
-            'div',
-            { class: 'bar-item' + (i ? ' bar-item--sep' : '') },
-            h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, avatar(p.label, 'xs'), p.label), h('span', { class: 'bar-item__val' }, fmtMoney(p.value, baseCurrency()))),
-            h('div', { class: 'bar' }, h('span', { style: { width: Math.round((p.value / maxPaid) * 100) + '%', background: 'var(--c-' + avatarColor(p.label) + ')' } }))
-          )
-        )
-      )
-    )
-  );
-  // Gasto total de cada persona frente a su presupuesto: lo gastado, lo que queda y el % por usar.
-  const opts2 = { everyone: everyone(todos), base: baseCurrency(), rates: rates() };
-  const presupuestos = storeList('presupuestos');
-  const balTodos = computeBalances(todos);
-  const pagadoTodos = paidByPerson(todos);
-  const quienes = todo ? everyone(todos) : [me()].filter(Boolean);
-  const suyo = quienes
-    .map((p) => ({
-      label: p,
-      saldo: balTodos.get(p) || 0,
-      value: myShareCents(todos, p, opts2) / 100,
-      pagado: (pagadoTodos.find((x) => x.label === p) || { value: 0 }).value,
-      total: Number((presupuestos.find((b) => b.persona === p) || {}).total) || 0,
-    }))
-    .filter((p) => p.value > 0 || p.pagado > 0 || p.total > 0 || p.label === me())
-    .sort((a, b) => b.value - a.value);
-  if (suyo.length) {
-    const maxS = Math.max(0.01, ...suyo.map((p) => p.value));
+  if (todo) {
+    const paid = paidByPerson(items).filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
+    const maxPaid = Math.max(0.01, ...paid.map((p) => p.value));
     frag.append(
       secPleg(
-        'Gasto total por persona',
+        'Quién ha pagado más',
         h(
           'div',
           { class: 'list' },
-          ...suyo.map((p, i) => {
-            const queda = p.total - p.value;
-            const usado = p.total ? Math.round((p.value / p.total) * 100) : 0;
-            const ancho = p.total ? Math.min(100, usado) : Math.round((p.value / maxS) * 100);
-            const color = p.total && p.value > p.total ? 'var(--c-red)' : 'var(--c-' + avatarColor(p.label) + ')';
-            return h(
+          ...paid.map((p, i) =>
+            h(
               'div',
               { class: 'bar-item' + (i ? ' bar-item--sep' : '') },
-              h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, avatar(p.label, 'xs'), p.label), h('span', { class: 'bar-item__val' }, fmtMoney(p.value, baseCurrency()) + (p.total ? ' de ' + fmtMoney(p.total, baseCurrency()) : ''))),
-              h('div', { class: 'bar' }, h('span', { style: { width: ancho + '%', background: color } })),
-              h(
-                'small',
-                { class: 'bar-item__sub' },
-                p.total
-                  ? (queda >= 0 ? 'Queda ' + fmtMoney(queda, baseCurrency()) + ' · ' + Math.max(0, 100 - usado) + ' % por usar' : 'Te pasas ' + fmtMoney(-queda, baseCurrency()) + ' del presupuesto') + ' · ' + usado + ' % gastado'
-                  : 'Sin presupuesto total · ' + (p.label === me() ? 'ponlo en «Mi presupuesto»' : 'aún no lo ha puesto')
-              )
-            );
-          })
-        ),
-        'Lo que le toca según el reparto de cada gasto, frente al presupuesto total que puso cada persona.'
+              h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, avatar(p.label, 'xs'), p.label), h('span', { class: 'bar-item__val' }, fmtMoney(p.value, baseCurrency()))),
+              h('div', { class: 'bar' }, h('span', { style: { width: Math.round((p.value / maxPaid) * 100) + '%', background: 'var(--c-' + avatarColor(p.label) + ')' } }))
+            )
+          )
+        )
       )
     );
   }
-  const pd = gastoPorDia(gastos, total, everyone(items));
+  const pd = gastoPorDia(gastos, total, everyone(items), todo ? null : me());
   if (pd) frag.append(secPleg('Por día', pd));
   return frag;
 }
@@ -1075,7 +1060,7 @@ function linePlot(keys, labels, series, maxD, hoyKey, titleFn) {
 }
 
 // Una sola tarjeta: gasto por día (semanas) o por hora (un día), con chips para ver a todos o a cada persona
-function gastoPorDia(gastos, total, all) {
+function gastoPorDia(gastos, total, all, yo) {
   const base = baseCurrency();
   const hoy = todayISO();
   const horaDe = (g) => {
@@ -1109,14 +1094,16 @@ function gastoPorDia(gastos, total, all) {
       add(personas.get(n), g.fecha, hr, (sg * cents) / 100);
     }
   }
-  if (!todos.dia.size) return null;
-  const series = [todos, ...personas.values()];
-  const activos = new Set(['todos']);
-  const fechas = [...todos.dia.keys()].sort();
+  const mio = yo ? personas.get(yo) || mk(yo, yo, 'var(--accent)') : null;
+  if (!(mio || todos).dia.size) return null;
+  if (mio) total = [...mio.dia.values()].reduce((a, v) => a + v, 0);
+  const series = mio ? [mio] : [todos, ...personas.values()];
+  const activos = new Set([mio ? mio.key : 'todos']);
+  const fechas = [...(mio || todos).dia.keys()].sort();
   const monday = (iso) => addDaysISO(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7));
   const semanas = [];
   for (let m = monday(fechas[0]); m <= monday(fechas[fechas.length - 1]); m = addDaysISO(m, 7)) semanas.push(m);
-  const diasConGasto = fechas.filter((f) => todos.hora.has(f));
+  const diasConGasto = fechas.filter((f) => (mio || todos).hora.has(f));
   let modo = 'dia';
   const paginas = () => (modo === 'dia' ? semanas : diasConGasto);
   const inicio = () => {
@@ -1169,11 +1156,11 @@ function gastoPorDia(gastos, total, all) {
       })
     );
     track.scrollLeft = cur * track.clientWidth;
-    const dias = Math.max(1, todos.dia.size);
+    const dias = Math.max(1, (mio || todos).dia.size);
     foot.textContent =
       modo === 'hora'
         ? sinHora ? sinHora + ' gasto' + (sinHora > 1 ? 's' : '') + ' sin hora no salen aquí' : 'Gasto por hora del día'
-        : ss.length === 1 && ss[0].key === 'todos' ? 'Media: ' + fmtMoney(total / dias, base) + ' por día' : 'Parte que le corresponde a cada persona';
+        : ss.length === 1 && (mio || ss[0].key === 'todos') ? 'Media: ' + fmtMoney(total / dias, base) + ' por día' : 'Parte que le corresponde a cada persona';
   }
   function paintModos() {
     modos.replaceChildren(
@@ -1247,7 +1234,7 @@ function gastoPorDia(gastos, total, all) {
       }
     }).observe(track);
   }
-  return h('div', { class: 'card wdots' }, modos, chips, head, track, h('div', { class: 'wk__bottom' }, foot, pager));
+  return h('div', { class: 'card wdots' }, mio ? null : chips, head, track, h('div', { class: 'wk__bottom' }, foot, pager));
 }
 
 export function subtitle() {
@@ -1257,6 +1244,16 @@ export function subtitle() {
 export function render() {
   const items = gastosVisibles(storeList('gastos'));
   const frag = h('div', {});
+  if (esClaudia())
+    frag.append(
+      h(
+        'div',
+        { class: 'tabs tabs--small vista-claudia' },
+        ...[['mias', 'Mis gastos'], ['todos', 'Gastos de todos']].map(([k, l]) =>
+          h('button', { type: 'button', class: 'tabs__btn' + (vistaClaudia === k ? ' tabs__btn--on' : ''), onClick: () => { vistaClaudia = k; refresh(); } }, l)
+        )
+      )
+    );
   frag.append(summaryCards(items));
   const bc = budgetCard();
   if (bc) frag.append(bc);
