@@ -51,7 +51,7 @@ export function mensajeMomento(now = new Date()) {
   const ciudad = cityForDay(hoy);
   const ayer = cityForDay(addDays(hoy, -1));
   const docs = storeList('documentos');
-  const transporte = docs.find((d) => d.fecha === hoy && (d.tipo === 'Vuelo' || d.tipo === 'Tren'));
+  const transporte = docs.find((d) => d.fecha === hoy && (d.tipo === 'Vuelo' || d.tipo === 'Tren' || d.tipo === 'Bus'));
   const entradas = docs.filter((d) => d.fecha === hoy && d.tipo === 'Entrada').length;
 
   // Noche: mirar a mañana

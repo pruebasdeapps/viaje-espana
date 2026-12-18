@@ -1,11 +1,11 @@
-import { h, openForm, confirmDialog, fmtDate, fmtMoney, toast, attachContextMenu } from '../ui.js';
+import { h, openForm, confirmDialog, fmtDate, fmtMoney, toast, attachContextMenu, openSheet, exitOverlay } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting } from '../settings.js';
 import { section, row, list, empty, badge, chips } from './common.js';
 import { mapUrl, openExternal } from '../platform.js';
 import { uploadFile, signedUrl, downloadFile, removeFile as removeStorageFile } from '../storage.js';
 import { putFile, getFile, deleteFile as deleteCachedFile, listFileKeys } from '../db.js';
-import { openFile } from '../docviewer.js';
+import { openFile, loadPdfJs } from '../docviewer.js';
 import { currentPerson, actionSheet, icon } from '../ui.js';
 import { SYNC_ENABLED } from '../config.js';
 import { currentUser } from '../sync.js';
@@ -16,7 +16,7 @@ import { NOMBRES_AEROLINEA, aerolineaDe, checkinUrl, checkinTexto, pasajerosDe, 
 
 export const meta = { key: 'documentos', label: 'Reservas', icon: 'documentos' };
 
-const TIPOS = ['Entrada', 'Documento', 'Vuelo', 'Hotel', 'Tren', 'Seguro', 'Pasaporte', 'Alquiler auto', 'Otro'];
+const TIPOS = ['Entrada', 'Documento', 'Vuelo', 'Hotel', 'Tren', 'Bus', 'Seguro', 'Pasaporte', 'Alquiler auto', 'Otro'];
 const TYPE_STYLE = {
   Entrada: ['documentos', 'coral'],
   Documento: ['clip', 'teal'],
@@ -121,9 +121,12 @@ function edit(item) {
   });
 }
 
+// El mismo archivo original puede servir a varias reservas (una página para cada persona)
+const archivoCompartido = (d) => !!d.archivo && storeList('documentos').some((x) => x.id !== d.id && x.archivo === d.archivo);
+
 async function removeItem(d) {
   if (await confirmDialog('¿Eliminar «' + d.titulo + '»?', { title: 'Eliminar reserva' })) {
-    if (d.archivo) {
+    if (d.archivo && !archivoCompartido(d)) {
       await removeStorageFile('entradas', d.archivo).catch(() => {});
       await deleteCachedFile(d.archivo).catch(() => {});
     }
@@ -168,6 +171,7 @@ export async function openArchivo(d) {
     await openFile(blob, {
       tipo: d.archivo_tipo,
       nombre: d.archivo_nombre || d.titulo,
+      pagina: d.pagina || 0,
       onWallet: async () => {
         try {
           const url = await signedUrl('entradas', d.archivo);
@@ -255,7 +259,7 @@ function attachFile(d) {
       await uploadFile('entradas', path, file, ct);
       await putFile({ path, blob: file, type: tipo, nombre: file.name }).catch(() => {});
       offline.add(path);
-      await save('documentos', { ...d, archivo: path, archivo_nombre: file.name, archivo_tipo: tipo });
+      await save('documentos', { ...d, archivo: path, archivo_nombre: file.name, archivo_tipo: tipo, pagina: null });
       toast('Archivo adjuntado', 'success');
     } catch (e) {
       toast(e.message, 'error');
@@ -266,9 +270,11 @@ function attachFile(d) {
 async function removeArchivo(d) {
   if (!(await confirmDialog('¿Quitar el archivo adjunto?', { title: 'Quitar archivo', okText: 'Quitar' }))) return;
   try {
-    await removeStorageFile('entradas', d.archivo).catch(() => {});
-    await deleteCachedFile(d.archivo).catch(() => {});
-    await save('documentos', { ...d, archivo: null, archivo_nombre: null, archivo_tipo: null });
+    if (!archivoCompartido(d)) {
+      await removeStorageFile('entradas', d.archivo).catch(() => {});
+      await deleteCachedFile(d.archivo).catch(() => {});
+    }
+    await save('documentos', { ...d, archivo: null, archivo_nombre: null, archivo_tipo: null, pagina: null });
     toast('Archivo quitado', 'success');
   } catch (e) {
     toast(e.message, 'error');
@@ -329,6 +335,114 @@ export function reservaParaArchivo(nombre) {
     }
   }
   return mejor;
+}
+
+// ---- Un PDF original con varias entradas: se sube una vez y cada persona ve su página
+async function leerPaginas(file) {
+  const pdfjs = await loadPdfJs();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+  const paginas = [];
+  const gente = getSetting('people') || [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n);
+    let texto = '';
+    try {
+      const tc = await page.getTextContent();
+      texto = tc.items.map((i) => i.str).join(' ');
+    } catch (_) {
+      /* sin texto */
+    }
+    // El nombre del comprador aparece en todas las páginas: se ignora, vale el del titular
+    const t = norm(texto).replace(/(acheteur|buyer|comprador|purchaser)\s*:?\s*(\S+\s+){1,3}/g, ' ');
+    const halladas = gente.filter((p) => new RegExp('\\b' + norm(p) + '\\b').test(t));
+    const persona = halladas.length === 1 ? halladas[0] : '';
+    let thumb = null;
+    try {
+      const base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: 90 / base.width });
+      const c = h('canvas', { class: 'pxp__thumb' });
+      c.width = Math.floor(vp.width);
+      c.height = Math.floor(vp.height);
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp, background: '#ffffff' }).promise;
+      thumb = c;
+    } catch (_) {
+      /* sin miniatura */
+    }
+    paginas.push({ n, persona, thumb });
+  }
+  return paginas;
+}
+
+export function entradasPorPaginas() {
+  if (!canUpload()) {
+    toast('Inicia sesión para subir archivos', 'error');
+    return;
+  }
+  pickFile('.pdf', async (file) => {
+    toast('Leyendo el PDF…');
+    let paginas;
+    try {
+      paginas = await leerPaginas(file);
+    } catch (e) {
+      console.error(e);
+      toast('No se pudo leer el PDF', 'error');
+      return;
+    }
+    const gente = getSetting('people') || [];
+    const bases = [...new Set(storeList('documentos').filter((d) => !d.archivo && (d.tipo === 'Entrada' || d.tipo === 'Vuelo' || d.tipo === 'Tren')).map((d) => String(d.titulo).split(' · ')[0]))];
+    const dl = h('datalist', { id: 'pxp-bases' }, ...bases.map((b) => h('option', { value: b })));
+    const titulo = h('input', { type: 'text', list: 'pxp-bases', placeholder: 'Louvre, Versalles…', value: bases.find((b) => norm(file.name).includes(norm(b))) || prettyName(file.name).replace(/\s*[-–]\s*.*$/, '') });
+    const sels = paginas.map((p) =>
+      h('select', { 'aria-label': 'Persona de la página ' + p.n }, h('option', { value: '' }, 'No usar'), ...[...gente, 'Todos'].map((g) => h('option', { value: g, selected: g === p.persona }, g)))
+    );
+    const body = h(
+      'div',
+      { class: 'pxp' },
+      dl,
+      h('p', { class: 'muted small' }, 'Se sube el archivo original una sola vez. Cada persona ve en su Cartera solo la página que le toca.'),
+      h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Entrada o reserva'), titulo),
+      h('div', { class: 'list' }, ...paginas.map((p, i) => h('div', { class: 'pxp__row' }, p.thumb || h('span', { class: 'pxp__thumb' }), h('div', { class: 'pxp__who' }, h('b', {}, 'Página ' + p.n), h('small', {}, p.persona ? 'Detectado: ' + p.persona : 'Elige la persona')), sels[i]))),
+      h('button', { class: 'btn btn--primary btn--block', type: 'button', onClick: guardar }, 'Guardar')
+    );
+    const sheet = openSheet({ title: 'Entradas desde un PDF', body, leading: h('button', { class: 'nav-btn', type: 'button', onClick: () => exitOverlay(sheet._overlay) }, 'Cancelar') });
+
+    async function guardar() {
+      const base = titulo.value.trim();
+      const elegidas = paginas.map((p, i) => ({ n: p.n, persona: sels[i].value })).filter((x) => x.persona);
+      if (!base || !elegidas.length) {
+        toast('Pon el nombre de la entrada y elige a quién va cada página', 'error');
+        return;
+      }
+      exitOverlay(sheet._overlay);
+      toast('Subiendo…');
+      try {
+        const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const path = 'pag-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-' + safe;
+        await uploadFile('entradas', path, file, file.type || 'application/pdf');
+        await putFile({ path, blob: file, type: 'pdf', nombre: file.name }).catch(() => {});
+        offline.add(path);
+        let nuevas = 0;
+        let unidas = 0;
+        for (const x of elegidas) {
+          const extra = { archivo: path, archivo_nombre: file.name, archivo_tipo: 'pdf', pagina: x.n };
+          const previa = reservaParaArchivo(base + ' - ' + x.persona + '.pdf');
+          if (previa) {
+            await save('documentos', { ...previa, asignado: previa.asignado || x.persona, ...extra });
+            unidas++;
+          } else {
+            const hermana = storeList('documentos').find((d) => norm(d.titulo).startsWith(norm(base)));
+            await save('documentos', { tipo: hermana ? hermana.tipo : 'Entrada', titulo: base + ' · ' + x.persona, asignado: x.persona, fecha: hermana ? hermana.fecha : '', hora: hermana ? hermana.hora : '', ...extra });
+            nuevas++;
+          }
+        }
+        toast(unidas + nuevas + ' entradas listas' + (nuevas ? ' (' + nuevas + ' nuevas)' : ''), 'success');
+        refresh();
+      } catch (e) {
+        console.error(e);
+        toast(e.message || 'No se pudo subir', 'error');
+      }
+    }
+  });
 }
 
 export function bulkUpload() {
@@ -462,7 +576,8 @@ function renderReservas() {
           : all.some((d) => d.archivo && !offline.has(d.archivo))
           ? h('button', { class: 'btn btn--small', type: 'button', title: 'Guarda los archivos en este móvil para verlos sin conexión', onClick: () => saveOffline(vistaMios && person ? all.filter((d) => esDe(d, person)) : all) }, icon('importar', { size: 16, strokeWidth: 2 }), 'Sin conexión')
           : h('span', { class: 'badge badge--green' }, '✓ Todo sin conexión'),
-        isAdmin() ? h('button', { class: 'btn btn--small', type: 'button', title: 'Asigna cada archivo a una persona según su nombre', onClick: bulkUpload }, icon('clip', { size: 16, strokeWidth: 2 }), 'Subir varios') : null
+        isAdmin() ? h('button', { class: 'btn btn--small', type: 'button', title: 'Asigna cada archivo a una persona según su nombre', onClick: bulkUpload }, icon('clip', { size: 16, strokeWidth: 2 }), 'Subir varios') : null,
+        isAdmin() ? h('button', { class: 'btn btn--small', type: 'button', title: 'Un PDF con varias entradas: se asigna una página a cada persona', onClick: entradasPorPaginas }, icon('documentos', { size: 16, strokeWidth: 2 }), 'Por páginas') : null
       )
     )
   );
@@ -526,7 +641,8 @@ function renderReservas() {
       });
       attachContextMenu(r, () => {
         const items2 = [];
-        if (d.archivo) items2.push({ icon: 'documentos', label: 'Abrir archivo (' + archivoLabel(d.archivo_tipo) + ')', onClick: () => openArchivo(d) });
+        if (d.archivo) items2.push({ icon: 'documentos', label: d.pagina ? 'Abrir mi página' : 'Abrir archivo (' + archivoLabel(d.archivo_tipo) + ')', onClick: () => openArchivo(d) });
+        if (d.archivo && d.pagina) items2.push({ icon: 'documentos', label: 'Abrir el archivo original completo', onClick: () => openArchivo({ ...d, pagina: 0 }) });
         if (d.tipo === 'Vuelo' && checkinUrl(d)) items2.push({ icon: 'avion', label: 'Hacer el check-in (' + (aerolineaDe(d) || 'aerolínea') + ')', onClick: () => openExternal(checkinUrl(d)) });
         if (d.tipo === 'Vuelo') items2.push({ icon: 'avion', label: 'Boarding pass', onClick: () => boardingPass(d) });
         items2.push({ icon: 'clip', label: d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', onClick: () => attachFile(d) });
@@ -537,6 +653,9 @@ function renderReservas() {
         items2.push({ icon: 'papelera', label: 'Eliminar', danger: true, onClick: () => removeItem(d) });
         return items2;
       });
+      if (d.tipo === 'Bus' && d.url) {
+        return h('div', { class: 'vuelo-box' }, r, h('button', { class: 'btn btn--block vuelo-box__checkin', type: 'button', onClick: () => openExternal(d.url) }, icon('tren', { size: 18, strokeWidth: 2 }), 'Comprar billetes de bus'));
+      }
       if (d.tipo === 'Vuelo' && checkinUrl(d)) {
         const box = h('div', { class: 'vuelo-box' }, r, h('button', { class: 'btn btn--block vuelo-box__checkin', type: 'button', onClick: () => openExternal(checkinUrl(d)) }, icon('avion', { size: 18, strokeWidth: 2 }), 'Hacer el check-in · ' + (aerolineaDe(d) || '')));
         return box;

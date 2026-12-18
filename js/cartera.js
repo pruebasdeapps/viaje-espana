@@ -90,7 +90,7 @@ export function openWallet(docs, start = 0) {
       urls.push(u);
       stage.replaceChildren(h('img', { class: 'cartera__img', src: u, alt: nombreEntrada(d) }));
     } else if (tipo === 'pdf') {
-      await renderPdf(blob, my);
+      await renderPdf(blob, my, d.pagina || 0);
     } else {
       stage.replaceChildren(
         h(
@@ -103,7 +103,7 @@ export function openWallet(docs, start = 0) {
     }
   }
 
-  async function renderPdf(blob, my) {
+  async function renderPdf(blob, my, pagina = 0) {
     try {
       const pdfjs = await loadPdfJs();
       const doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
@@ -113,6 +113,7 @@ export function openWallet(docs, start = 0) {
       const cssW = stage.clientWidth || window.innerWidth;
       const dpr = Math.min(window.devicePixelRatio || 1, 3);
       for (let n = 1; n <= doc.numPages; n++) {
+        if (pagina && n !== pagina) continue;
         const page = await doc.getPage(n);
         if (my !== token) return;
         const base = page.getViewport({ scale: 1 });
