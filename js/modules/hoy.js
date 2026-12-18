@@ -12,13 +12,13 @@ import { open as openAsistente } from './asistente.js';
 import { forecast, resolveCoords, cityForMoment, tempAdvice } from '../weather.js';
 import { CITY_COUNTRY } from '../geo.js';
 import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
+import { titulo as tituloSaludo, subtitulo as subtituloSaludo } from '../saludo.js';
 import * as carteraMod from './cartera.js';
 
 export const meta = { key: 'hoy', label: 'Inicio', icon: 'inicio' };
 
 export function subtitle() {
-  const d = fmtDateLong(todayISO());
-  return d.charAt(0).toUpperCase() + d.slice(1);
+  return subtituloSaludo();
 }
 
 function timeToMinutes(t) {
@@ -294,10 +294,7 @@ function configButton() {
 }
 
 export function title() {
-  const p = getSetting('currentPerson');
-  const hr = new Date().getHours();
-  const saludo = hr < 13 ? 'Buenos días' : hr < 20 ? 'Buenas tardes' : 'Buenas noches';
-  return p ? saludo + ', ' + p : saludo;
+  return tituloSaludo();
 }
 
 export function render() {
