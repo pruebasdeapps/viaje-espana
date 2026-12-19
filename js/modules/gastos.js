@@ -301,21 +301,16 @@ function expenseForm(item = {}) {
   const tipoBox = h('div', {});
   const catBox = h('div', {});
   const renderTop = () => {
+    // Sin pestañas: un gasto es un gasto. El reembolso nace en Saldos; la devolución recibida (ingreso) se pide aparte al crear.
+    const etiqueta = state.tipo === 'reembolso' ? 'Reembolso' : state.tipo === 'ingreso' ? 'Devolución recibida' : null;
     tipoBox.replaceChildren(
-      seg(
-        Object.entries(TIPOS),
-        state.tipo,
-        (v) => {
-          const was = state.tipo;
-          state.tipo = v;
-          if (v === 'reembolso') {
-            state.modo = 'iguales';
-            state.participantes = state.participantes.filter((p) => p !== state.pagado_por).slice(0, 1);
-          } else if (was === 'reembolso') state.participantes = [...all];
-          renderTop();
-          renderSplit();
-        }
-      )
+      ...(etiqueta ? [h('div', { class: 'xform__tipo' }, icon(state.tipo === 'ingreso' ? 'ingreso' : 'reembolso', { size: 18, strokeWidth: 2 }), h('b', {}, etiqueta))] : []),
+      ...(!isEdit && state.tipo === 'gasto'
+        ? [h('button', { class: 'link-btn xform__alt', type: 'button', onClick: () => { state.tipo = 'ingreso'; state.participantes = [...all]; renderTop(); renderSplit(); } }, 'Registrar una devolución recibida')]
+        : []),
+      ...(!isEdit && state.tipo === 'ingreso'
+        ? [h('button', { class: 'link-btn xform__alt', type: 'button', onClick: () => { state.tipo = 'gasto'; renderTop(); renderSplit(); } }, 'Es un gasto normal')]
+        : [])
     );
     payerBox.replaceChildren(
       h('div', { class: 'xform__label' }, state.tipo === 'ingreso' ? 'Recibido por' : state.tipo === 'reembolso' ? 'De' : 'Pagado por'),

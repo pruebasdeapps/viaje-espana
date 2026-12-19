@@ -454,6 +454,19 @@ function fieldControl(field, values) {
   });
 }
 
+function iconoSeccion(nombre = '') {
+  const n = nombre.toLowerCase();
+  if (/cu[aá]ndo|fecha/.test(n)) return 'calendario';
+  if (/d[oó]nde|ubicaci/.test(n)) return 'ubicacion';
+  if (/vuelo/.test(n)) return 'avion';
+  if (/opini|recomend/.test(n)) return 'estrella';
+  if (/emergencia/.test(n)) return 'alerta';
+  if (/cobertura/.test(n)) return 'escudo';
+  if (/texto|nota/.test(n)) return 'notas';
+  if (/qu[eé]/.test(n)) return 'etiqueta';
+  return 'info';
+}
+
 function buildForm(fields, values) {
   const form = h('form', { class: 'form', novalidate: true });
   let currentSection = null;
@@ -553,28 +566,63 @@ function buildForm(fields, values) {
     if (field.help) list.append(h('div', { class: 'field__help' }, field.help));
   };
 
+  // Agrupar por sección. La sección con algo obligatorio, o marcada como principal, o la primera, queda abierta en tarjeta;
+  // el resto son desplegables con su valor a la vista.
+  const grupos = [];
   for (const field of fields) {
-    if (field.type === 'people') {
-      addField(field);
+    if (field.type === 'people' || field.type === 'hidden') {
+      grupos.push({ suelto: field });
+      continue;
+    }
+    const sec = field.section || null;
+    const ult = grupos[grupos.length - 1];
+    if (ult && !ult.suelto && ult.section === sec) ult.fields.push(field);
+    else grupos.push({ section: sec, fields: [field] });
+  }
+  const primero = grupos.findIndex((g) => !g.suelto);
+  const resumen = (campos, wrap) => {
+    const vals = campos.map((f) => {
+      const el = form.elements[f.name];
+      if (!el) return '';
+      if (f.type === 'checkbox') return el.checked ? 'Sí' : '';
+      if (f.type === 'date' && el.value) return fmtDate(el.value);
+      if (el.tagName === 'SELECT') return el.selectedOptions[0] && el.value ? el.selectedOptions[0].textContent : '';
+      return (el.value || '').trim();
+    });
+    const lleno = vals.filter(Boolean);
+    if (campos.length === 1) return lleno[0] ? lleno[0].slice(0, 28) : 'Opcional';
+    return lleno.length ? lleno.length + ' de ' + campos.length : 'Opcional';
+  };
+  grupos.forEach((g, i) => {
+    if (g.suelto) {
+      addField(g.suelto);
       list = null;
-      currentSection = null;
-      continue;
+      return;
     }
-    if (field.type === 'hidden') {
-      addField(field);
-      continue;
-    }
-    const section = field.section || null;
-    if (!list || section !== currentSection) {
-      currentSection = section;
+    const abierto = i === primero || g.fields.some((f) => f.required || f.principal);
+    list = h('div', { class: 'list' });
+    if (abierto) {
       const wrap = h('section', { class: 'section' });
-      if (section) wrap.append(h('div', { class: 'section__header' }, section));
-      list = h('div', { class: 'list' });
+      if (g.section) wrap.append(h('div', { class: 'section__header' }, g.section));
       wrap.append(list);
       form.append(wrap);
+      g.fields.forEach(addField);
+      return;
     }
-    addField(field);
-  }
+    g.fields.forEach(addField);
+    const val = h('small', { class: 'opt__val' });
+    const det = h(
+      'details',
+      { class: 'opt' },
+      h('summary', { class: 'opt__head' }, h('span', { class: 'opt__ic' }, icon(iconoSeccion(g.section), { size: 18, strokeWidth: 2 })), h('b', {}, g.section || 'Más datos'), val, icon('chevron', { size: 16, strokeWidth: 2.4 })),
+      h('div', { class: 'opt__body' }, list)
+    );
+    form.append(det);
+    const pintar = () => (val.textContent = resumen(g.fields));
+    det.addEventListener('input', pintar);
+    det.addEventListener('change', pintar);
+    queueMicrotask(pintar);
+  });
   return form;
 }
 
