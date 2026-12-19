@@ -1,4 +1,4 @@
-const CACHE = 'viaje-v111';
+const CACHE = 'viaje-v112';
 const SHARE = 'viaje-share';
 
 const APP_SHELL = [

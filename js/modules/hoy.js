@@ -504,7 +504,6 @@ export function render() {
   }
   fragment.append(nowSection(phase));
   if (entradasHoy.length) fragment.append(entradasSection(entradasHoy));
-  fragment.append(weatherCard(ciudad, hoy));
   if (phase === 'during') {
     const ci = checkinCard(now);
     if (ci) fragment.append(ci);
