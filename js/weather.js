@@ -2,7 +2,7 @@ import { list as storeList } from './store.js';
 import { CITY_COUNTRY } from './geo.js';
 import { wxKind, wxDesc, wxLegacyIcon } from './wxicons.js';
 
-const CACHE_MS = 30 * 60 * 1000;
+const CACHE_MS = 10 * 60 * 1000;
 const STATIC_COORDS = {
   Lima: { lat: -12.0464, lng: -77.0428 },
   Madrid: { lat: 40.4168, lng: -3.7038 },
