@@ -53,7 +53,7 @@ export function chipClima() {
   );
   const pintar = (a, b) => {
     if (!a) return;
-    ico.replaceChildren(wxIcon(a.kind, 26));
+    ico.replaceChildren(wxIcon(a.kind, 30));
     const t0 = a.temp != null ? a.temp : a.tmax;
     tEl.textContent = Math.round(t0) + '°';
     const rango = (x) => (x ? Math.round(x.tmin) + '/' + Math.round(x.tmax) : '—');
