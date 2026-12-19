@@ -1066,3 +1066,10 @@ details[open] > :not(summary) { animation: abrirSuave .26s var(--ease, ease) bot
 /* Resalte al llegar desde un enlace (p. ej. presupuesto desde Inicio) */
 .resalte { animation: resalte 1.1s ease 2; }
 @keyframes resalte { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 40% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); } }
+/* Botón Copiar: colores fijos, que ninguna tarjeta los cambie */
+button.copybtn, button.copybtn:hover, button.copybtn:focus { background: #14161c !important; color: #fff !important; }
+button.copybtn.copybtn--ok { background: #0b7a52 !important; color: #fff !important; }
+button.copybtn > span, button.copybtn > svg { color: inherit !important; font-size: 13px !important; font-weight: 700 !important; opacity: 1 !important; }
+:root[data-theme="dark"] button.copybtn:not(.copybtn--ok) { background: #fff !important; color: #111 !important; }
+.ficha__resrow { justify-content: flex-end; }
+.ficha__res .ficha__resrow { justify-content: flex-start; }
