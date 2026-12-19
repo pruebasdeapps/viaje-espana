@@ -435,7 +435,14 @@ function expenseForm(item = {}) {
 
   const dateInput = h('input', { type: 'date', value: state.fecha });
   const horaInput = h('input', { type: 'time', value: item.hora || (item.id ? '' : new Date().toTimeString().slice(0, 5)) });
-  const metodoSel = h('select', {}, h('option', { value: '' }, '—'), ...metodos().map((m) => h('option', { value: m, selected: m === state.metodo }, m)));
+  const metodoBox = h('div', { class: 'emochips' });
+  const pintarMetodos = () => {
+    metodoBox.replaceChildren(
+      ...metodos().map((m) =>
+        h('button', { type: 'button', class: 'emochip' + (state.metodo === m ? ' emochip--on' : ''), 'aria-pressed': String(state.metodo === m), onClick: () => { state.metodo = state.metodo === m ? '' : m; pintarMetodos(); pintarResumenes(); } }, m)
+      )
+    );
+  };
   const notaInput = h('textarea', { rows: 2, placeholder: 'Notas (opcional)' }, state.nota);
 
   // Cada dato opcional va en su propio desplegable, con su valor a la vista; solo «Para quién» queda siempre abierto.
@@ -448,6 +455,11 @@ function expenseForm(item = {}) {
     );
     det.dataset.vacio = vacio;
     return det;
+  };
+  // Fecha y hora: una fila con el valor y «Cambiar»; el selector nativo del móvil va encima, transparente.
+  const selectorNativo = (titulo, iconName, valEl, input) => {
+    input.classList.add('opt__native');
+    return h('div', { class: 'opt opt--pick' }, h('div', { class: 'opt__head' }, h('span', { class: 'opt__ic' }, icon(iconName, { size: 18, strokeWidth: 2 })), h('b', {}, titulo), valEl, h('span', { class: 'opt__chg' }, 'Cambiar')), input);
   };
   const fechaVal = h('small', { class: 'opt__val' });
   const horaVal = h('small', { class: 'opt__val' });
@@ -463,11 +475,11 @@ function expenseForm(item = {}) {
   const pintarResumenes = () => {
     fechaVal.textContent = dateInput.value ? fmtDate(dateInput.value) : 'Sin indicar';
     horaVal.textContent = horaInput.value || 'Sin indicar';
-    metodoVal.textContent = metodoSel.value || 'Sin indicar';
+    metodoVal.textContent = state.metodo || 'Sin indicar';
     notaVal.textContent = notaInput.value.trim() ? notaInput.value.trim().slice(0, 24) : 'Opcional';
   };
-  [dateInput, horaInput, metodoSel, notaInput].forEach((el) => el.addEventListener('input', pintarResumenes));
-  metodoSel.addEventListener('change', pintarResumenes);
+  [dateInput, horaInput, notaInput].forEach((el) => el.addEventListener('input', pintarResumenes));
+  pintarMetodos();
   pintarResumenes();
   catVal.textContent = state.categoria || 'Sin elegir';
 
@@ -515,7 +527,7 @@ function expenseForm(item = {}) {
       fecha: dateInput.value || todayISO(),
       hora: horaInput.value || '',
       categoria: state.tipo === 'gasto' ? state.categoria || 'Otros' : '',
-      metodo: metodoSel.value,
+      metodo: state.metodo || '',
       nota: notaInput.value.trim(),
     };
     await save('gastos', data);
@@ -535,9 +547,9 @@ function expenseForm(item = {}) {
     justBox,
     receiptBox,
     catDet,
-    opcion('Fecha', 'calendario', fechaVal, dateInput),
-    opcion('Hora', 'reloj', horaVal, horaInput),
-    opcion('Método de pago', 'euro', metodoVal, metodoSel),
+    selectorNativo('Fecha', 'calendario', fechaVal, dateInput),
+    selectorNativo('Hora', 'reloj', horaVal, horaInput),
+    opcion('Método de pago', 'euro', metodoVal, metodoBox),
     opcion('Notas', 'notas', notaVal, notaInput, 'Opcional'),
     isEdit
       ? h(
