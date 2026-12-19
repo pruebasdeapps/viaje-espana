@@ -195,6 +195,9 @@ function updateScrolled() {
   const header = document.getElementById('appbar');
   if (!header) return;
   header.classList.toggle('is-scrolled', window.scrollY > 28);
+  // Progreso continuo (0 → 1) para que el chip del tiempo se encoja poco a poco al hacer scroll.
+  const sp = Math.min(1, Math.max(0, (window.scrollY - 4) / 90));
+  header.style.setProperty('--sp', sp.toFixed(3));
 }
 
 let loginGateActivo = false;

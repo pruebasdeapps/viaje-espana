@@ -985,3 +985,15 @@ details[open] > :not(summary) { animation: abrirSuave .26s var(--ease, ease) bot
 @keyframes tabPop { 0% { transform: scale(.85); } 55% { transform: scale(1.22); } 100% { transform: scale(1.12); } }
 .tab:not(.tab--add):active .tab__ic { transform: scale(.9); transition-duration: .1s; }
 @media (prefers-reduced-motion: reduce) { .tab--active .tab__ic { animation: none; } }
+
+/* Chip del tiempo: se encoge de forma continua con el scroll (--sp de 0 a 1), sin saltos */
+.appbar .clima, .appbar.is-scrolled .clima { flex: calc(1 - var(--sp, 0)) 1 auto !important; min-height: calc(54px - var(--sp, 0) * 12px) !important; padding: 5px 14px 5px 10px !important; transition: background-color .3s ease !important; }
+.appbar .clima__city, .appbar.is-scrolled .clima__city { display: block !important; max-width: calc((1 - var(--sp, 0)) * 60vw) !important; opacity: calc(1 - var(--sp, 0) * 1.6) !important; overflow: hidden; transition: none !important; }
+.appbar .clima__cols, .appbar.is-scrolled .clima__cols { display: flex !important; max-width: calc((1 - var(--sp, 0)) * 40vw) !important; opacity: calc(1 - var(--sp, 0) * 1.6) !important; overflow: hidden; transition: none !important; }
+.appbar .clima__ico, .appbar.is-scrolled .clima__ico { width: calc(30px - var(--sp, 0) * 4px) !important; height: calc(30px - var(--sp, 0) * 4px) !important; transition: none !important; }
+.appbar .clima__t { font-size: calc(25px - var(--sp, 0) * 3px); }
+.appbar .appbar__ttl, .appbar.is-scrolled .appbar__ttl { display: block !important; flex: var(--sp, 0) 1 0; max-width: calc(var(--sp, 0) * 60vw) !important; opacity: calc(var(--sp, 0) * 1.6 - .6) !important; transform: translateX(calc((1 - var(--sp, 0)) * 12px)); transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .appbar__ttl { transform: none !important; } }
+.appbar .clima--2f .clima__cols { max-width: calc((1 - var(--sp, 0)) * 100%) !important; }
+.appbar .appbar__brand { gap: 0 !important; }
+.appbar .appbar__ttl { margin-left: calc(var(--sp, 0) * 10px); }
