@@ -466,13 +466,14 @@ function despuesCard(deHoy, siguiente, nowMin) {
 
 // ---- Botón pequeño hacia la configuración básica del viaje (parpadea hasta que está configurado)
 function configButton() {
-  if (myBudget()) return null;
+  const b = myBudget();
+  if (b && (Number(b.total) > 0 || Number(b.diario) > 0)) return null; // con presupuesto puesto, el aviso desaparece
   return h(
     'button',
     {
       class: 'cfg-btn cfg-btn--blink',
       type: 'button',
-      // Enlace: lleva a Gastos y señala allí la tarjeta del presupuesto.
+      // Enlace: lleva a Gastos y abre allí el formulario del presupuesto.
       onClick: () => {
         try { sessionStorage.setItem('viaje.irPresupuesto', '1'); } catch (_) {}
         location.hash = '#/gastos';
