@@ -384,8 +384,7 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
       dot('var(--accent)', 'Hoy'),
       dot('var(--c-red)', 'Salida'),
       dot('color-mix(in srgb, var(--c-red) 22%, transparent)', 'Regreso', true),
-      dot('color-mix(in srgb, var(--c-sun) 55%, transparent)', 'Cambio de ciudad'),
-      dot('color-mix(in srgb, var(--accent) 24%, transparent)', 'Viaje')
+      dot('color-mix(in srgb, var(--c-sun) 55%, transparent)', 'Cambio de ciudad')
     )
   );
 }

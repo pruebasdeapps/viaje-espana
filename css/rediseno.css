@@ -853,3 +853,16 @@ form > .opt { margin: 0 0 14px; }
 .xform__alt { display: block; margin: 0 auto 12px; font-weight: 700; }
 /* grupos anidados (país > ciudad) */
 .grupo-res__body > .grupo-res { background: var(--surface-2) !important; margin: 0; }
+
+/* Marcado de lo elegido (categoría, método de pago) */
+.emochip--on { background: var(--accent-soft) !important; color: var(--accent) !important; box-shadow: inset 0 0 0 2px var(--accent) !important; }
+/* Fecha y hora: fila con «Cambiar» y selector nativo transparente encima */
+.opt--pick { position: relative; }
+.opt--pick .opt__head { cursor: pointer; }
+.opt__chg { color: var(--accent); font-weight: 700; font-size: 13.5px; }
+.opt__native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; margin: 0; padding: 0; cursor: pointer; font-size: 16px; }
+.opt__native::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+/* Notas desplegadas: mismo aire y esquinas que el resto */
+.opt__body textarea { display: block; min-height: 96px; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--fill); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; margin: 0; }
+.opt__body .field--stack { padding: 0; margin: 0; }
+.opt__body { padding: 4px 14px 14px; }
