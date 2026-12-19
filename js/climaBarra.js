@@ -22,8 +22,10 @@ function ciudadDeAhora() {
 export function chipClima() {
   const { hoy, ciudad } = ciudadDeAhora();
   const ico = h('span', { class: 'clima__ico' });
-  const tEl = h('b', {}, 'Tiempo');
-  const sub = h('span', { class: 'clima__sub' }, h('small', {}, ciudad), h('small', {}, ''));
+  const tEl = h('b', { class: 'clima__t' }, 'Tiempo');
+  const ciudadEl = h('b', { class: 'clima__city' }, ciudad);
+  const hoyEl = h('small', {}, '');
+  const manEl = h('small', {}, '');
   const chip = h(
     'button',
     {
@@ -37,14 +39,15 @@ export function chipClima() {
     },
     ico,
     tEl,
-    sub
+    h('span', { class: 'clima__mid' }, ciudadEl, hoyEl, manEl)
   );
   const pintar = (a, b) => {
     if (!a) return;
-    ico.replaceChildren(wxIcon(a.kind, 24));
+    ico.replaceChildren(wxIcon(a.kind, 30));
     tEl.textContent = Math.round(a.temp != null ? a.temp : a.tmax) + '°';
-    sub.firstChild.textContent = ciudad + ' · hoy ' + Math.round(a.tmax) + '°';
-    sub.lastChild.textContent = b ? 'Mañana ' + Math.round(b.tmin) + '° / ' + Math.round(b.tmax) + '°' : '';
+    const rango = (x) => Math.round(x.tmin) + '°/' + Math.round(x.tmax) + '°';
+    hoyEl.replaceChildren(h('span', { class: 'clima__lb' }, 'Hoy '), document.createTextNode(rango(a)));
+    manEl.replaceChildren(h('span', { class: 'clima__lb' }, 'Mañana '), h('span', { class: 'clima__lbs' }, 'Mañ. '), document.createTextNode(b ? rango(b) : '—'));
     chip.classList.add('clima--ok');
   };
   if (cache && cache.ciudad === ciudad && cache.hoy === hoy) pintar(cache.a, cache.b);
