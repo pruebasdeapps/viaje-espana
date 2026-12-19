@@ -936,3 +936,8 @@ details[open] > :not(summary) { animation: abrirSuave .26s var(--ease, ease) bot
 .tab__ic svg { width: 26px; height: 26px; }
 .tab--active .tab__ic { position: relative; }
 .tab--active .tab__ic::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent); }
+
+/* Más translúcido: cabecera y barra inferior tipo cristal */
+.appbar { background: color-mix(in srgb, var(--bg) 45%, transparent) !important; -webkit-backdrop-filter: saturate(190%) blur(22px) !important; backdrop-filter: saturate(190%) blur(22px) !important; }
+.appbar .nav-btn--icon { background: color-mix(in srgb, var(--surface) 45%, transparent) !important; }
+.tabbar { background: color-mix(in srgb, var(--bg) 50%, transparent) !important; -webkit-backdrop-filter: saturate(190%) blur(22px) !important; backdrop-filter: saturate(190%) blur(22px) !important; box-shadow: none !important; border-top: 0 !important; }
