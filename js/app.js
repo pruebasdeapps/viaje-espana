@@ -695,7 +695,12 @@ async function boot() {
   window.addEventListener('scroll', updateScrolled, { passive: true });
   iniciarIndicadores();
 
+  let authPendiente = false;
   window.addEventListener('viaje:auth', () => {
+    // Varios avisos seguidos se atienden una sola vez.
+    if (authPendiente) return;
+    authPendiente = true;
+    setTimeout(() => (authPendiente = false), 1500);
     if (SYNC_ENABLED && !currentUser()) {
       clearProfile();
       if (!(gated && loginGateActivo)) renderLoginGate(); // si ya está la pantalla de entrada, no la rehagas (se perdería lo escrito)

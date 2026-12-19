@@ -38,10 +38,28 @@ function readSession() {
 export function authToken() {
   const session = readSession();
   if (!session || !session.access_token) return null;
-  if (session.expires_at && Date.now() > session.expires_at - 60000) {
-    ensureFreshSession().catch(() => {});
-  }
+  if (porCaducar(session)) ensureFreshSession().catch(() => {});
   return session.access_token;
+}
+
+// Margen para renovar: 60 s, o la mitad de la vida del token si es más corta.
+function porCaducar(session) {
+  if (!session.expires_at) return false;
+  const vida = session.expires_in ? session.expires_in * 1000 : 3600000;
+  const margen = Math.min(60000, vida / 2);
+  return Date.now() > session.expires_at - margen;
+}
+
+// Tras un intento de renovación (bien o mal), espera antes de volver a intentarlo.
+// Se guarda en localStorage para que valga también entre pestañas.
+const PAUSA_OK = 20000;
+const PAUSA_ERROR = 60000;
+function enPausa() {
+  const hasta = Number(localStorage.getItem('viaje.refreshPausa') || 0);
+  return Date.now() < hasta;
+}
+function pausar(ms) {
+  try { localStorage.setItem('viaje.refreshPausa', String(Date.now() + ms)); } catch (_) {}
 }
 
 let refreshing = null;
@@ -49,21 +67,37 @@ let refreshing = null;
 export async function ensureFreshSession() {
   const session = readSession();
   if (!session || !session.access_token) return null;
-  if (!session.expires_at || Date.now() < session.expires_at - 60000) return session.access_token;
+  if (!porCaducar(session)) return session.access_token;
   if (!session.refresh_token || !navigator.onLine) return session.access_token;
   if (!refreshing) {
-    refreshing = refreshSession(session)
-      .catch((e) => {
-        if (e && e.status && e.status >= 400 && e.status < 500) {
-          // El refresh token ya no sirve: hay que volver a entrar.
-          localStorage.removeItem('viaje.session');
-          setStatus({ state: SYNC_ENABLED ? 'idle' : 'disabled', message: 'La sesión caducó. Vuelve a entrar.' });
-          window.dispatchEvent(new CustomEvent('viaje:auth'));
-        }
-      })
-      .finally(() => {
-        refreshing = null;
-      });
+    if (enPausa()) return session.access_token;
+    pausar(PAUSA_OK);
+    const correr = () =>
+      refreshSession(session)
+        .catch((e) => {
+          const st = e && e.status;
+          // Solo un token rechazado (400/401/403) obliga a volver a entrar.
+          // Un 429 (demasiadas peticiones), un 5xx o un fallo de red no cierran la sesión: se reintenta más tarde.
+          if (st === 400 || st === 401 || st === 403) {
+            const actual = readSession();
+            // Si otra pestaña ya renovó el token, no cerrar la sesión.
+            if (actual && actual.refresh_token !== session.refresh_token) return;
+            localStorage.removeItem('viaje.session');
+            setStatus({ state: SYNC_ENABLED ? 'idle' : 'disabled', message: 'La sesión caducó. Vuelve a entrar.' });
+            window.dispatchEvent(new CustomEvent('viaje:auth'));
+          } else {
+            pausar(PAUSA_ERROR);
+          }
+        });
+    // Un solo intento a la vez también entre pestañas, si el navegador lo permite.
+    const lock = navigator.locks && navigator.locks.request ? navigator.locks.request('viaje-refresh', () => {
+      const ahora = readSession();
+      if (ahora && ahora.refresh_token !== session.refresh_token && !porCaducar(ahora)) return null; // otra pestaña ya lo hizo
+      return correr();
+    }) : correr();
+    refreshing = Promise.resolve(lock).finally(() => {
+      refreshing = null;
+    });
   }
   await refreshing;
   const next = readSession();
@@ -102,6 +136,7 @@ export async function login(email, password) {
   const data = await res.json();
   if (!res.ok) throw new Error(data.error_description || data.msg || 'Credenciales inválidas');
   saveSession(data);
+  try { localStorage.removeItem('viaje.refreshPausa'); } catch (_) {}
   setStatus({ state: 'idle', message: 'Sesión iniciada' });
   return data;
 }
@@ -128,6 +163,7 @@ function saveSession(data) {
   const session = {
     access_token: data.access_token,
     refresh_token: data.refresh_token || prev.refresh_token,
+    expires_in: data.expires_in || 3600,
     expires_at: Date.now() + (data.expires_in || 3600) * 1000,
     user: data.user || prev.user,
   };

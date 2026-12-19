@@ -97,8 +97,21 @@ function isMissingSchema(status, body) {
 }
 
 // Lista pública de nombres para la pantalla de entrada.
+let listaEnCurso = null;
+let listaHora = 0;
 export async function fetchLoginList() {
   if (!SYNC_ENABLED) return [];
+  // Una sola petición a la vez y como mucho una cada 30 s: evita ráfagas si la pantalla se repinta muchas veces.
+  if (listaEnCurso) return listaEnCurso;
+  if (Date.now() - listaHora < 30000 && mode === 'ready') return cachedLoginList();
+  listaEnCurso = pedirLista().finally(() => {
+    listaEnCurso = null;
+    listaHora = Date.now();
+  });
+  return listaEnCurso;
+}
+
+async function pedirLista() {
   try {
     const res = await fetch(base() + '/rest/v1/rpc/perfiles_login', {
       method: 'POST',
