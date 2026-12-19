@@ -87,6 +87,13 @@ function navButton(label, onClick, { iconName, ariaLabel, cls = '' } = {}) {
   );
 }
 
+// Título corto que acompaña a la temperatura cuando se hace scroll.
+function barTitle(key, mod) {
+  if (key === 'lugares') return 'Plan';
+  const t = TABS.find((x) => x.key === key && !x.add);
+  return t ? t.label : pageTitle(mod);
+}
+
 function renderAppbar() {
   const header = document.getElementById('appbar');
   clear(header);
@@ -97,7 +104,7 @@ function renderAppbar() {
   if (SECONDARY.includes(key)) {
     leading.append(navButton('Más', () => (location.hash = '#/mas'), { iconName: 'chevronL', cls: 'nav-btn--back' }));
   } else {
-    leading.append(h('span', { class: 'appbar__brand' }, h('span', { class: 'appbar__logo appbar__logo--img' }, h('img', { src: './img/brujula.svg', alt: '', width: 28, height: 28 })), h('span', { class: 'appbar__brand-text' }, getSetting('tripName') || CONFIG.shortName), chipClima()));
+    leading.append(h('span', { class: 'appbar__brand' }, h('span', { class: 'appbar__logo appbar__logo--img' }, h('img', { src: './img/brujula.svg', alt: '', width: 28, height: 28 })), h('span', { class: 'appbar__brand-text' }, getSetting('tripName') || CONFIG.shortName), chipClima(), h('span', { class: 'appbar__ttl' }, barTitle(key, mod))));
   }
 
   const user = currentUser();
@@ -122,6 +129,7 @@ function renderAppbar() {
   midirBarra();
 }
 
+window.__midirBarra = () => midirBarra();
 // La barra de arriba se mide de verdad (muesca, barra de estado, letra grande…) y el contenido se coloca debajo.
 function midirBarra() {
   const header = document.getElementById('appbar');

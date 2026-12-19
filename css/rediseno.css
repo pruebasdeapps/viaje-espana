@@ -873,22 +873,37 @@ form > .opt { margin: 0 0 14px; }
 .appbar__bar:has(.clima) .appbar__compact { display: none; }
 .appbar__bar:has(.clima) .appbar__leading { justify-self: stretch; grid-column: 1; }
 .appbar__brand { display: flex; width: 100%; max-width: none; overflow: visible; gap: 8px; }
-.clima { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 8px; border: 0; border-radius: 22px; background: #faeeda; color: #412402; font: inherit; text-align: left; cursor: pointer; }
-.clima__ico { display: inline-flex; width: 30px; height: 30px; flex: none; }
-.clima__t { font-size: 22px; font-weight: 800; letter-spacing: -.5px; flex: none; }
-.clima__mid { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
-.clima__city, .clima__mid small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.clima__city { font-size: 14.5px; font-weight: 800; }
-.clima__lbs { display: none; }
-.clima small { font-size: 11.5px; line-height: 1.2; }
-.clima { min-height: 50px; padding-top: 3px; padding-bottom: 3px; }
-.clima small { font-size: 11.5px; font-weight: 600; color: #854f0b; }
-.clima:not(.clima--ok) .clima__ico { display: none; }
-.clima:not(.clima--ok) { padding-left: 14px; }
+.clima { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 50px; padding: 4px 10px 4px 6px; border: 0; border-radius: 22px; background: #faeeda; color: #412402; font: inherit; text-align: left; cursor: pointer; transition: flex .2s; }
+.clima__ico { display: inline-flex; width: 26px; height: 26px; flex: none; color: #ba7517; }
+.clima__t { font-size: 21px; font-weight: 700; letter-spacing: -.5px; line-height: 1; flex: none; }
+.clima__city { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clima__cols { display: flex; gap: 7px; flex: none; }
+.clima__col { display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.clima__col small { font-size: 11px; font-weight: 600; color: #854f0b; }
+.clima__col b { font-size: 12px; font-weight: 700; letter-spacing: -.2px; }
+.clima--cool { background: #e6f1fb; color: #042c53; }
+.clima--cool .clima__col small { color: #185fa5; }
+.clima--night { background: #1e2a55; color: #fff; }
+.clima--night .clima__col small { color: #c3ccf3; }
+.clima:not(.clima--ok) .clima__ico, .clima:not(.clima--ok) .clima__cols { display: none; }
 .clima:not(.clima--ok) .clima__t { font-size: 15px; }
-@media (max-width: 340px) { .clima__lb { display: none; } .clima__lbs { display: inline; } .clima__t { font-size: 19px; } .clima__city { font-size: 13px; } .clima__t { font-size: 19px; } .clima small { font-size: 10.5px; } .clima { gap: 6px; padding-right: 10px; } }
-:root[data-theme="dark"] .clima { background: #4a3413; color: #ffe7bd; }
-:root[data-theme="dark"] .clima small { color: #f0c27a; }
+.clima:not(.clima--ok) .clima__city { font-size: 15px; }
+.appbar__ttl { display: none; flex: 1; min-width: 0; font-size: 17px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: center; }
+/* Al hacer scroll: solo icono y temperatura, y a su lado el título de la página */
+.appbar.is-scrolled .clima { flex: none; min-height: 40px; padding: 3px 12px 3px 8px; }
+.appbar.is-scrolled .clima__city, .appbar.is-scrolled .clima__cols { display: none; }
+.appbar.is-scrolled .clima__ico { width: 26px; height: 26px; }
+.appbar.is-scrolled .appbar__ttl { display: block; }
+/* Si el nombre de la ciudad no cabe, dos filas: arriba icono, temperatura y ciudad; abajo hoy y mañana */
+.appbar__bar:has(.clima--2f) { height: auto; min-height: var(--nav-h); padding-top: 4px; padding-bottom: 4px; }
+.clima--2f { flex-wrap: wrap; row-gap: 1px; padding-top: 5px; padding-bottom: 5px; }
+.clima--2f .clima__city { flex: 1 1 auto; overflow: visible; text-overflow: clip; }
+.clima--2f .clima__cols { flex: 0 0 100%; justify-content: flex-end; gap: 16px; }
+.clima--2f .clima__col { flex-direction: row; gap: 4px; align-items: baseline; }
+.appbar.is-scrolled .clima--2f { flex-wrap: nowrap; }
+.appbar__bar:has(.clima--2f) { }
+:root[data-theme="dark"] .clima:not(.clima--cool):not(.clima--night) { background: #4a3413; color: #ffe7bd; }
+:root[data-theme="dark"] .clima:not(.clima--cool):not(.clima--night) .clima__col small { color: #f0c27a; }
 .wk__sel { margin: 0 0 10px; }
 .wk__sel .wk__chips { padding: 4px 14px 14px; flex-wrap: wrap; overflow: visible; margin: 0; }
 .wk__sel .ppick-sel__head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
