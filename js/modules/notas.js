@@ -11,7 +11,7 @@ const mias = () => storeList('notas').filter((n) => !n.autor || n.autor === yo()
 
 const FIELDS = [
   { name: 'titulo', label: 'Título', required: true, section: 'Nota privada' },
-  { name: 'contenido', label: 'Escribe aquí', type: 'textarea', section: 'Texto' },
+  { name: 'contenido', label: 'Escribe aquí', type: 'textarea', section: 'Texto', principal: true },
   { name: 'fecha', label: 'Fecha', type: 'date', section: 'Más' },
   { name: 'id', type: 'hidden' },
 ];

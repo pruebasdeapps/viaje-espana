@@ -846,3 +846,8 @@ html, body { overscroll-behavior-y: none; }
 .opt__body .field { margin: 0; }
 .opt__body .emochips { margin: 0; }
 .opt__body textarea { width: 100%; box-sizing: border-box; }
+.opt__body > .list { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; }
+.opt__body > .list .row, .opt__body > .list .field { padding-left: 0; padding-right: 0; }
+form > .opt { margin: 0 0 14px; }
+.xform__tipo { display: flex; align-items: center; gap: 8px; padding: 6px 2px 10px; color: var(--accent); font-size: 15px; }
+.xform__alt { display: block; margin: 0 auto 12px; font-weight: 700; }
