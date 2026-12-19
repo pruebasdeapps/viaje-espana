@@ -69,9 +69,9 @@ function renderTabbar() {
     inner.append(
       h(
         'a',
-        { class: 'tab' + (on ? ' tab--active' : ''), href: '#/' + item.key, 'aria-current': on ? 'page' : null },
+        { class: 'tab' + (on ? ' tab--active' : ''), href: '#/' + item.key, 'aria-label': item.label, 'aria-current': on ? 'page' : null },
         h('span', { class: 'tab__ic' }, icon(item.icon, { size: 23, strokeWidth: on ? 2.2 : 1.8 })),
-        h('span', { class: 'tab__label' }, item.label)
+        null
       )
     );
   }

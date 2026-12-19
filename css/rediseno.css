@@ -929,3 +929,10 @@ details[open] > :not(summary) { animation: abrirSuave .26s var(--ease, ease) bot
 /* Cambio de página: entrada más suave */
 .page--enter { animation: pageIn .32s cubic-bezier(.2, .8, .2, 1) both; }
 @media (prefers-reduced-motion: reduce) { details[open] > :not(summary), .page--enter { animation: none; } .clima, .clima__city, .clima__cols, .appbar__ttl { transition: none; } }
+
+/* Barra inferior solo con iconos */
+.tab__label { display: none !important; }
+.tab { justify-content: center; }
+.tab__ic svg { width: 26px; height: 26px; }
+.tab--active .tab__ic { position: relative; }
+.tab--active .tab__ic::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent); }
