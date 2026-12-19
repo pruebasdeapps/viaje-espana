@@ -1319,7 +1319,20 @@ export function render() {
   const bc0 = budgetCard();
   // Con presupuesto puesto, va en un desplegable cerrado (dentro conserva el botón «Editar»).
   const bc = bc0 && !bc0.classList.contains('budget--empty') ? grupoPlegable({ clave: 'mi-presupuesto', titulo: 'Mi presupuesto', iconName: 'grafica', hijos: [bc0] }) : bc0;
-  if (bc) frag.append(bc);
+  if (bc) {
+    frag.append(bc);
+    let ir = false;
+    try { ir = sessionStorage.getItem('viaje.irPresupuesto') === '1'; sessionStorage.removeItem('viaje.irPresupuesto'); } catch (_) {}
+    if (ir) {
+      setTimeout(() => {
+        if (!bc.isConnected) return;
+        if (bc.tagName === 'DETAILS') bc.open = true;
+        bc.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        bc.classList.add('resalte');
+        setTimeout(() => bc.classList.remove('resalte'), 2200);
+      }, 250);
+    }
+  }
   frag.append(
     h(
       'div',
