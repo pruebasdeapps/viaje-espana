@@ -83,7 +83,18 @@ function minutesOf(hora) {
   return (hh || 0) * 60 + (mm || 0);
 }
 
+// Ciudad de salida de un traslado del día («Vuelo Madrid → Lima (LA1603)» → Madrid). Sirve para días sin alojamiento.
+export function origenDelDia(fecha) {
+  for (const a of storeList('itinerario').filter((i) => i.fecha === fecha)) {
+    const m = /^(?:Vuelo|Tren|Bus)\s+(.+?)\s*(?:→|->)\s*(.+?)(?:\s*\(.*)?$/i.exec(a.titulo || '');
+    if (m) return m[1].trim();
+  }
+  return null;
+}
+
 function cityFromItinerario(fecha) {
+  const origen = origenDelDia(fecha);
+  if (origen) return origen;
   const acts = storeList('itinerario').filter((i) => i.fecha === fecha);
   for (const a of acts) {
     const text = (a.lugar || '') + ' ' + (a.direccion || '');

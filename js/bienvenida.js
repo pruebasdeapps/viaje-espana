@@ -13,14 +13,14 @@ const FRASES = {
   florencia: { t: 'Benvenute in Toscana!', c: ['#7a2e1d', '#d98b3a'] },
   pisa: { t: 'Benvenute in Toscana!', c: ['#7a2e1d', '#d98b3a'] },
   paris: { t: 'Ooh là là, bienvenues à Paris !', c: ['#1d2f7a', '#e0457b'] },
-  barcelona: { t: 'Bienvenidas a Barcelona: hoy conoces la Sagrada Familia', c: ['#0f5d8c', '#f0a030'] },
-  granada: { t: 'Bienvenidas a la tierra de Andalucía: hoy, la Alhambra', c: ['#7a1f1f', '#c9822b'] },
+  barcelona: { t: 'Bienvenidas a Barcelona: os espera la Sagrada Familia', c: ['#0f5d8c', '#f0a030'] },
+  granada: { t: 'Bienvenidas a la tierra de Andalucía y a la Alhambra', c: ['#7a1f1f', '#c9822b'] },
 };
 const VUELTA = { t: (c) => 'De vuelta en ' + c, c: ['#2f5bff', '#5b7cff'] };
 
 // Devuelve { ciudad, texto, colores, clave } si hoy toca banner, o null.
 export function bannerDeHoy(hoy, tripStart, tripEnd) {
-  if (!tripStart || hoy < tripStart || (tripEnd && hoy > tripEnd)) return null;
+  if (!tripStart || hoy < tripStart || (tripEnd && hoy >= tripEnd)) return null;
   const yo = getSetting('currentPerson');
   if (yo === 'Sebastian') return null;
   let ciudad = hoy === tripStart ? 'Madrid' : cityForDay(hoy);

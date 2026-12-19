@@ -5,7 +5,7 @@ import { get as getSetting, set as setSetting } from '../settings.js';
 import { section, row, list, empty, placeActions, checkEl, mapButton, chips, progressRing } from './common.js';
 import { planSeg } from './common.js';
 import { icon } from '../ui.js';
-import { forecast, coordsForCity, cityForDay } from '../weather.js';
+import { forecast, coordsForCity, cityForDay, origenDelDia } from '../weather.js';
 import { wxIcon } from '../wxicons.js';
 
 export const meta = { key: 'itinerario', label: 'Itinerario', icon: 'calendario' };
@@ -55,6 +55,7 @@ function prepararCiudades() {
     if (m.get(f)) return;
     let c = null;
     for (let j = i + 1; j < fechas.length && !c; j++) c = m.get(fechas[j]);
+    if (!c) c = origenDelDia(f); // último día, sin alojamiento: donde sale el traslado (Madrid → Lima)
     for (let j = i - 1; j >= 0 && !c; j--) c = m.get(fechas[j]);
     m.set(f, c);
   });
