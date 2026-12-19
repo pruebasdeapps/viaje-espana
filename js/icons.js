@@ -30,6 +30,7 @@ const PATHS = {
   buscar: '<circle cx="11" cy="11" r="7"/><path d="M20.5 20.5 16 16"/>',
   refrescar: '<path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.7 4.5v4.2h-4.2"/>',
   check: '<path d="M5 12.6l4.4 4.4L19 7.4"/>',
+  copiar: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 5.5v-.5A2 2 0 0 0 13.5 3H5a2 2 0 0 0-2 2v8.5a2 2 0 0 0 2 2h.5"/>',
   cerrar: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   persona: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
   estrella: '<path d="M12 3.6l2.5 5.1 5.6.8-4.1 4 1 5.6L12 16.4 7 19.1l1-5.6-4.1-4 5.6-.8L12 3.6Z"/>',

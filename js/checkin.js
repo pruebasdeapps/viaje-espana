@@ -30,6 +30,57 @@ export function aerolineaChip(d) {
   return h('span', { class: 'aero-chip', style: 'background:' + e.bg + ';color:' + e.fg }, h('b', {}, e.code || icon('avion', { size: 14 })), n);
 }
 
+// Copia un texto al portapapeles; con respaldo para navegadores sin la API moderna.
+export function copiarTexto(texto) {
+  const viejo = () => {
+    const t = document.createElement('textarea');
+    t.value = texto;
+    t.setAttribute('readonly', '');
+    t.style.cssText = 'position:fixed;top:-100px;opacity:0';
+    document.body.appendChild(t);
+    t.select();
+    t.setSelectionRange(0, texto.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+    t.remove();
+    return ok;
+  };
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(texto).then(() => true, () => viejo());
+  return Promise.resolve(viejo());
+}
+
+// Botón con contraste para copiar un código de reserva; muestra «Copiado» un momento.
+export function botonCopiar(texto, etiqueta = 'código') {
+  const lbl = h('span', {}, 'Copiar');
+  const b = h(
+    'button',
+    {
+      class: 'copybtn',
+      type: 'button',
+      'aria-label': 'Copiar ' + etiqueta + ' ' + texto,
+      onClick: (e) => {
+        e.stopPropagation();
+        copiarTexto(String(texto)).then((ok) => {
+          if (!ok) return void toast('No se pudo copiar', 'error');
+          b.classList.add('copybtn--ok');
+          b.replaceChildren(icon('check', { size: 15, strokeWidth: 2.6 }), h('span', {}, 'Copiado'));
+          toast(texto + ' copiado', 'success');
+          setTimeout(() => { b.classList.remove('copybtn--ok'); b.replaceChildren(icon('copiar', { size: 15, strokeWidth: 2.2 }), lbl); }, 1800);
+        });
+      },
+    },
+    icon('copiar', { size: 15, strokeWidth: 2.2 }),
+    lbl
+  );
+  return b;
+}
+
+// Abre el check-in copiando antes el código de reserva, para pegarlo sin volver a la app.
+export function abrirCheckinCopiando(d, url) {
+  if (d.numero) copiarTexto(String(d.numero)).then((ok) => ok && toast('Código ' + d.numero + ' copiado: pégalo en la aerolínea', 'success'));
+  openExternal(url);
+}
+
 // Ficha clara de un vuelo: aerolínea, reserva, número de vuelo y horario
 export function fichaVuelo(d) {
   const filas = [
@@ -42,7 +93,15 @@ export function fichaVuelo(d) {
     'div',
     { class: 'ficha' },
     aerolineaChip(d),
-    h('div', { class: 'ficha__grid' }, ...filas.map(([k, v]) => h('div', {}, h('small', {}, k), h('b', { class: k === 'Reserva' ? 'ficha__code' : '' }, String(v)))))
+    h(
+      'div',
+      { class: 'ficha__grid' },
+      ...filas.map(([k, v]) =>
+        k === 'Reserva'
+          ? h('div', { class: 'ficha__res' }, h('small', {}, k), h('span', { class: 'ficha__resrow' }, h('b', { class: 'ficha__code' }, String(v)), botonCopiar(v, 'código de reserva')))
+          : h('div', {}, h('small', {}, k), h('b', {}, String(v)))
+      )
+    )
   );
 }
 
@@ -67,7 +126,7 @@ export function abrirCheckins() {
           h(
             'div',
             { class: 'checkin__btns' },
-            url ? h('button', { class: 'btn btn--primary btn--small', type: 'button', onClick: () => openExternal(url) }, icon('avion', { size: 16, strokeWidth: 2 }), 'Hacer el check-in') : null,
+            url ? h('button', { class: 'btn btn--primary btn--small', type: 'button', onClick: () => abrirCheckinCopiando(d, url) }, icon('avion', { size: 16, strokeWidth: 2 }), 'Hacer el check-in') : null,
             h(
               'button',
               {

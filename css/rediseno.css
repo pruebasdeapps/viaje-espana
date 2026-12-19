@@ -1032,3 +1032,11 @@ details[open] > :not(summary) { animation: abrirSuave .26s var(--ease, ease) bot
 .gas-dia { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 4px 6px; font-size: 13px; }
 .gas-dia span::first-letter { text-transform: uppercase; }
 .gas-dia small { color: var(--ink-2); font-weight: 700; text-transform: none; }
+
+/* Botón para copiar el código de reserva */
+.ficha__res { grid-column: 1 / -1; }
+.ficha__resrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.copybtn { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: var(--ink); color: var(--bg); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), background-color .2s ease; }
+.copybtn:active { transform: scale(.94); }
+.copybtn--ok { background: var(--c-teal, #0f9d75); color: #fff; }
+:root[data-theme="dark"] .copybtn:not(.copybtn--ok) { background: #fff; color: #111; }

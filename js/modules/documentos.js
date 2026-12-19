@@ -12,7 +12,7 @@ import { currentUser } from '../sync.js';
 import { isAdmin } from '../profiles.js';
 import * as hospedajes from './hospedajes.js';
 import * as seguro from './seguro.js';
-import { fichaVuelo } from '../checkin.js';
+import { fichaVuelo, abrirCheckinCopiando } from '../checkin.js';
 import { NOMBRES_AEROLINEA, aerolineaDe, checkinUrl, checkinTexto, pasajerosDe, esDe } from '../aerolineas.js';
 
 export const meta = { key: 'documentos', label: 'Reservas', icon: 'documentos' };
@@ -660,7 +660,7 @@ function renderReservas() {
         const items2 = [];
         if (d.archivo) items2.push({ icon: 'documentos', label: d.pagina ? 'Abrir mi página' : 'Abrir archivo (' + archivoLabel(d.archivo_tipo) + ')', onClick: () => openArchivo(d) });
         if (d.archivo && d.pagina) items2.push({ icon: 'documentos', label: 'Abrir el archivo original completo', onClick: () => openArchivo({ ...d, pagina: 0 }) });
-        if (d.tipo === 'Vuelo' && checkinUrl(d)) items2.push({ icon: 'avion', label: 'Hacer el check-in (' + (aerolineaDe(d) || 'aerolínea') + ')', onClick: () => openExternal(checkinUrl(d)) });
+        if (d.tipo === 'Vuelo' && checkinUrl(d)) items2.push({ icon: 'avion', label: 'Hacer el check-in (' + (aerolineaDe(d) || 'aerolínea') + ')', onClick: () => abrirCheckinCopiando(d, checkinUrl(d)) });
         if (d.tipo === 'Vuelo') items2.push({ icon: 'avion', label: 'Boarding pass', onClick: () => boardingPass(d) });
         if (isAdmin()) items2.push({ icon: 'clip', label: d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', onClick: () => attachFile(d) });
         if (isAdmin() && d.archivo) items2.push({ icon: 'tache', label: 'Quitar archivo', danger: true, onClick: () => removeArchivo(d) });
@@ -679,7 +679,7 @@ function renderReservas() {
       if (d.archivo) cuerpo.append(h('p', { class: 'doc-card__line' }, 'Archivo adjunto (' + archivoLabel(d.archivo_tipo) + (offline.has(d.archivo) ? ', sin conexión' : '') + ')'));
       const acciones = h('div', { class: 'doc-card__acts' });
       if (d.archivo) acciones.append(btn('documentos', d.pagina ? 'Abrir mi página' : 'Abrir archivo', () => openArchivo(d), 'btn--primary'));
-      if (d.tipo === 'Vuelo' && checkinUrl(d)) acciones.append(btn('avion', 'Check-in · ' + (aerolineaDe(d) || ''), () => openExternal(checkinUrl(d)), d.archivo ? '' : 'btn--primary'));
+      if (d.tipo === 'Vuelo' && checkinUrl(d)) acciones.append(btn('avion', 'Check-in · ' + (aerolineaDe(d) || ''), () => abrirCheckinCopiando(d, checkinUrl(d)), d.archivo ? '' : 'btn--primary'));
       if (d.tipo === 'Bus' && d.url) acciones.append(btn('tren', 'Comprar billetes de bus', () => openExternal(d.url), 'btn--primary'));
       if (d.ubicacion) acciones.append(btn('mapa', 'Mapa', () => openExternal(mapUrl({ nombre: d.ubicacion, direccion: d.ubicacion }))));
       if (isAdmin()) acciones.append(btn('clip', d.archivo ? 'Cambiar archivo' : 'Adjuntar archivo', () => attachFile(d)));

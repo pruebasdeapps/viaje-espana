@@ -5,6 +5,7 @@ import { h, icon, toast, enterOverlay, closeTopOverlay, fmtDate } from './ui.js'
 import { getArchivoBlob } from './modules/documentos.js';
 import { openFile, loadPdfJs } from './docviewer.js';
 import { checkinUrl, checkinTexto } from './aerolineas.js';
+import { abrirCheckinCopiando } from './checkin.js';
 import { openExternal } from './platform.js';
 
 export const nombreEntrada = (d) => (/^entrada/i.test(d.titulo || '') ? d.titulo : (d.tipo === 'Entrada' ? 'Entrada ' : '') + (d.titulo || ''));
@@ -72,7 +73,7 @@ export function openWallet(docs, start = 0) {
     const d = items[i];
     title.textContent = nombreEntrada(d);
     count.textContent = [diaLabel(d.fecha), d.hora, items.length > 1 ? i + 1 + ' de ' + items.length : ''].filter(Boolean).join(' · ');
-    acciones.replaceChildren(...(d.tipo === 'Vuelo' && checkinUrl(d) ? [h('button', { class: 'btn btn--small', type: 'button', title: checkinTexto(d), onClick: () => openExternal(checkinUrl(d)) }, 'Check-in')] : []));
+    acciones.replaceChildren(...(d.tipo === 'Vuelo' && checkinUrl(d) ? [h('button', { class: 'btn btn--small', type: 'button', title: checkinTexto(d), onClick: () => abrirCheckinCopiando(d, checkinUrl(d)) }, 'Check-in')] : []));
     dots.replaceChildren(...items.map((_, k) => h('i', { class: k === i ? 'on' : '' })));
     stage.scrollTop = 0;
     stage.replaceChildren(h('div', { class: 'cartera__msg' }, 'Abriendo…'));

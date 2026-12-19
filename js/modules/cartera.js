@@ -5,7 +5,7 @@ import { section, row, list, empty, badge } from './common.js';
 import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
 import { esDe, aerolineaDe, checkinUrl, checkinTexto } from '../aerolineas.js';
 import { openExternal } from '../platform.js';
-import { fichaVuelo } from '../checkin.js';
+import { fichaVuelo, botonCopiar, abrirCheckinCopiando } from '../checkin.js';
 import { isAdmin } from '../profiles.js';
 
 export const meta = { key: 'cartera', label: 'Cartera', icon: 'museo' };
@@ -40,8 +40,8 @@ export function detalle(d) {
       { class: 'docdet' },
       h('p', { class: 'checkins__hint' }, 'El archivo todavía no está subido. Cuando el administrador lo suba, se abrirá aquí a pantalla completa.'),
       d.tipo === 'Vuelo' ? fichaVuelo(d) : null,
-      ...filas.filter(([k]) => d.tipo !== 'Vuelo' || !['Día', 'Vuelo', 'Llegada', 'Reserva o número'].includes(k)).map(([k, v]) => h('div', { class: 'docdet__row' }, h('span', {}, k), h('b', {}, String(v)))),
-      url ? h('button', { class: 'btn btn--primary btn--block', type: 'button', onClick: () => openExternal(url) }, 'Hacer el check-in · ' + checkinTexto(d)) : null,
+      ...filas.filter(([k]) => d.tipo !== 'Vuelo' || !['Día', 'Vuelo', 'Llegada', 'Reserva o número'].includes(k)).map(([k, v]) => h('div', { class: 'docdet__row' }, h('span', {}, k), k === 'Reserva o número' ? h('span', { class: 'ficha__resrow' }, h('b', {}, String(v)), botonCopiar(v, 'número de reserva')) : h('b', {}, String(v)))),
+      url ? h('button', { class: 'btn btn--primary btn--block', type: 'button', onClick: () => abrirCheckinCopiando(d, url) }, 'Hacer el check-in · ' + checkinTexto(d)) : null,
       isAdmin() ? h('button', { class: 'btn btn--block btn--outline', type: 'button', onClick: () => { closeSheet(); location.hash = '#/documentos'; } }, 'Gestionar en Reservas (adjuntar, editar, borrar)') : null
     ),
   });
