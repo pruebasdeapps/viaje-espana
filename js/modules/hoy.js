@@ -469,7 +469,15 @@ function configButton() {
   if (myBudget()) return null;
   return h(
     'button',
-    { class: 'cfg-btn cfg-btn--blink', type: 'button', onClick: openBudgetForm },
+    {
+      class: 'cfg-btn cfg-btn--blink',
+      type: 'button',
+      // Enlace: lleva a Gastos y señala allí la tarjeta del presupuesto.
+      onClick: () => {
+        try { sessionStorage.setItem('viaje.irPresupuesto', '1'); } catch (_) {}
+        location.hash = '#/gastos';
+      },
+    },
     icon('euro', { size: 18, strokeWidth: 2 }),
     h('span', {}, 'Configura tu presupuesto'),
     icon('chevron', { size: 16, strokeWidth: 2.4 })
