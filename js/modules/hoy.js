@@ -16,6 +16,7 @@ import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
 import { titulo as tituloSaludo, subtitulo as subtituloSaludo } from '../saludo.js';
 import * as carteraMod from './cartera.js';
 import { esDe } from '../aerolineas.js';
+import { bannerDeHoy, mostrarBienvenida } from '../bienvenida.js';
 const detalleBillete = (d) => carteraMod.detalle(d);
 
 export const meta = { key: 'hoy', label: 'Inicio', icon: 'inicio' };
@@ -510,6 +511,7 @@ export function render() {
     const ci = checkinCard(now);
     if (ci) fragment.append(ci);
   }
+  if (phase === 'during') mostrarBienvenida(bannerDeHoy(hoy, tripStart, tripEnd));
   const cfg = configButton();
   if (cfg) fragment.append(cfg);
 
