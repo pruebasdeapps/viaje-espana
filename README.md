@@ -1,174 +1,138 @@
 # Viaje a España — PWA offline
 
 Aplicación web progresiva (PWA) para organizar el viaje familiar. Funciona **sin conexión**,
-guarda todo en el dispositivo (IndexedDB) y permite **sincronizar entre teléfonos** con Supabase.
+guarda todo en el dispositivo (IndexedDB) y **sincroniza entre teléfonos** con Supabase.
+Se publica en Vercel desde la rama `main`.
 
-## Módulos
+## Pantallas
 
-| Módulo | Para qué sirve |
+Barra inferior: **Inicio · Plan · Añadir · Gastos · Más**.
+
+| Pantalla | Para qué sirve |
 |---|---|
-| 🗓️ Itinerario | Actividades por día con hora, lugar, costo y botón a Google Maps |
-| 📍 Lugares | Restaurantes y sitios agrupados por ciudad, con valoración y deep link a Maps |
-| 💶 Gastos | Registro de gastos con conversión de moneda (EUR/PEN) |
-| 📄 Reservas | Vuelos, hoteles, seguros y documentos con referencia y enlace |
-| 🧳 Equipaje | Checklist con progreso, categorías y responsable |
-| 📝 Notas | Notas privadas: cada persona ve solo las suyas |
-| 🔗 Recursos | Enlaces útiles (Renfe, AEMET, museos…) |
-| ⚙️ Ajustes | Cuenta, sincronización, exportar/importar y borrar datos |
+| Inicio | Resumen del día: agenda, entradas de hoy, tiempo y avisos |
+| Plan | Itinerario por día, Lugares (por ciudad) y Mapa de rutas (abre Google Maps) |
+| Gastos | Gastos compartidos, saldos, reembolsos, resumen, presupuesto personal e informe PDF |
+| Más → Mis entradas y billetes (Cartera) | Entradas y billetes a pantalla completa, también sin conexión |
+| Más → Hacer el check-in | Vuelos pendientes de check-in, con enlace a la aerolínea |
+| Más → Seguro | Póliza y teléfono de asistencia 24 h |
+| Más → Reservas y alojamientos | Vuelos, trenes, hoteles, alquiler de auto y otros documentos |
+| Más → Frases útiles | Inglés e italiano, sin conexión |
+| Más → Recordatorios | Avisos automáticos (vuelos, check-in, actividades) y recordatorios personales; sirven también para «comprar X antes del viaje». Se pasan al calendario del móvil con alarma |
+| Más → Notas | Notas privadas: cada persona ve solo las suyas |
+| Más → Recursos | Enlaces y teléfonos útiles (solo administrador) |
+| Más → Configuración / Mi perfil | Viaje, familia, sincronización, monedas, exportar/importar y tema |
+
+La búsqueda (lupa de la barra superior) cubre itinerario, lugares, gastos, reservas, hospedaje, notas y recursos.
 
 ## Estructura
 
 ```
-Viaje/
 ├─ index.html              # Shell de la app
-├─ manifest.webmanifest    # Metadatos PWA (nombre, íconos, colores)
-├─ sw.js                   # Service Worker: cachea la app para uso offline
-├─ css/styles.css          # Estilos (modo claro/oscuro, móvil primero)
+├─ manifest.webmanifest    # Metadatos PWA
+├─ sw.js                   # Service Worker (caché offline; sube CACHE al cambiar archivos de la app)
+├─ vercel.json             # Cabeceras de seguridad y CSP
+├─ css/                    # Estilos
 ├─ js/
 │  ├─ app.js               # Arranque, router por hash, navegación
-│  ├─ config.js            # ← CONFIGURA AQUÍ Supabase y monedas
-│  ├─ db.js                # IndexedDB
-│  ├─ store.js             # Estado local + exportar/importar
+│  ├─ config.js            # Supabase, monedas y colecciones
+│  ├─ db.js, store.js      # IndexedDB y estado local
 │  ├─ sync.js              # Cliente REST de Supabase + auth
-│  ├─ ui.js                # Componentes y modales
-│  ├─ seed.js              # Datos de ejemplo
-│  └─ modules/             # Un módulo por funcionalidad
-├─ icons/                  # Íconos PNG (192/512/maskable/apple)
-└─ supabase/schema.sql     # Tabla y políticas (RLS)
+│  ├─ weather.js           # Tiempo con Open-Meteo
+│  ├─ split.js, fx.js      # Reparto de gastos y tipo de cambio
+│  └─ modules/             # Una pantalla por archivo
+├─ supabase/               # SQL, migraciones y funciones (acceso, admin-usuarios, ai, tipo-cambio)
+├─ tests/                  # Pruebas con Node
+└─ vendor/                 # Librerías incluidas (sin CDN)
 ```
 
-## 1. Probar en local
+## Probar en local
 
-Los módulos ES y el Service Worker necesitan un servidor (no abrir el archivo directo).
+Los módulos ES y el Service Worker necesitan un servidor (no abrir el archivo directo):
 
-```powershell
-cd C:\Users\sebastian.canal\Desktop\Viaje
-python -m http.server 8123
+```bash
+python3 -m http.server 8123
 ```
 
-Abre `http://localhost:8123`.
+Abre `http://localhost:8123`. Pruebas: `node tests/split.test.mjs` y `node tests/wx.test.mjs`.
 
-## 2. Activar sincronización (Supabase)
+## Puesta en marcha en Supabase (una sola vez)
 
-1. Crea un proyecto gratis en https://supabase.com.
-2. En **SQL Editor**, pega y ejecuta el contenido de `supabase/schema.sql`.
-3. En **Project Settings → API** copia:
-   - `Project URL`
-   - `anon public` key
-4. Pega ambos valores en `js/config.js`:
-
-```js
-export const CONFIG = {
-  ...
-  supabaseUrl: 'https://xxxx.supabase.co',
-  supabaseAnonKey: 'eyJhbGciOi...',
-};
-```
-
-5. (Opcional) En **Authentication → Providers → Email**, desactiva
-   "Confirm email" si quieres que la familia entre sin verificar correo.
-6. Abre la app → **Ajustes → Crear cuenta**. Cada miembro entra con su
-   correo y contraseña y todos ven el mismo viaje.
-
-> Sin configurar Supabase la app funciona igual en modo **solo local**.
-
-## 2b. Puesta en marcha en Supabase (una sola vez)
-
-1. **SQL:** en *SQL Editor* pega y ejecuta `supabase/setup_completo.sql`
+1. **SQL:** en *SQL Editor* ejecuta `supabase/setup_completo.sql`
    (tablas, perfiles, códigos de acceso, dispositivos y permisos solo para miembros).
-2. **Funciones** (con la CLI de Supabase, desde la carpeta del proyecto):
+2. **Funciones** (CLI de Supabase, desde la carpeta del proyecto):
    ```bash
    supabase login
-   supabase link --project-ref rcpdyrhskvtliiuobvar
+   supabase link --project-ref <ref-del-proyecto>
    supabase functions deploy admin-usuarios
    supabase functions deploy acceso
    supabase functions deploy tipo-cambio --no-verify-jwt
    supabase functions deploy ai
-   supabase secrets set DEEPSEEK_API_KEY=sk-...     # para Papacito
+   supabase secrets set DEEPSEEK_API_KEY=sk-...     # para el asistente
    ```
-3. **Auth → Sign In / Providers → Email:** desactiva *Allow new users to sign up*.
-4. Entra en la app con tu cuenta (Sebastian) y confirma que eres el admin.
-5. **Configuración → Familia y accesos:**
-   - Genera tu propio código de acceso y autoriza tu móvil.
-   - Toca *Crear* en Claudia, Marcela, Leonor y Roberto: pon su contraseña y
-     apunta el **código de acceso** que aparece (solo lo ve el admin).
-   - *Descargar códigos (.local.json)* guarda una copia en tu ordenador
-     (está en `.gitignore`, no se sube).
+3. Pega la URL del proyecto y la clave `anon public` en `js/config.js`.
+4. **Auth → Sign In / Providers → Email:** desactiva *Allow new users to sign up*.
+5. Entra con la cuenta de administrador y, en **Configuración → Familia y accesos**:
+   genera tu código de acceso, autoriza tu móvil y crea los perfiles de la familia
+   (el código de cada uno solo lo ve el administrador).
 6. Cada persona: toca su nombre → contraseña → la primera vez en cada móvil, su código.
+
+Sin configurar Supabase la app funciona igual en modo **solo local**.
 
 ### Seguridad
 
-- Solo los perfiles creados por el admin pueden entrar (registro público desactivado).
+- Solo los perfiles creados por el administrador pueden entrar (registro público desactivado).
 - Cada móvil debe autorizarse con el código personal; la base de datos rechaza
   peticiones de móviles no autorizados aunque tengan la contraseña.
-- 5 intentos fallidos de código → bloqueo de 15 minutos. El admin puede revocar móviles.
-- Cabeceras de seguridad en `vercel.json` (CSP estricta, anti-iframe, HSTS…).
+- 5 intentos fallidos de código → bloqueo de 15 minutos. El administrador puede revocar móviles.
+- Cabeceras de seguridad y CSP estricta en `vercel.json`. Si se añade un servicio externo,
+  hay que permitir su dominio en `connect-src`.
 - Ninguna clave secreta en el navegador: la de IA y la de servicio viven en Supabase.
+
+## Tiempo
+
+Datos de [Open-Meteo](https://open-meteo.com) (abierto, sin clave): previsión de 16 días,
+temperatura actual y geocodificación de ciudades. Cada consulta se guarda **10 minutos**
+(`CACHE_MS` en `js/weather.js`); sin conexión se usa el último dato guardado.
 
 ## Documentos, pases y PDF sin conexión
 
-- Los **.pkpass** (tarjetas de embarque, entradas) se leen dentro de la app: se
-  muestran con su código QR/PDF417/Aztec listo para escanear, sin internet.
+- Los **.pkpass** (tarjetas de embarque, entradas) se leen dentro de la app y se muestran
+  con su código QR/PDF417/Aztec listo para escanear, sin internet.
 - Los **PDF** se ven completos, página a página, con zoom.
 - En **Reservas → Sin conexión** se descargan todos los archivos al móvil; además,
   cada persona guarda automáticamente los suyos al sincronizar.
+- Los archivos compartidos desde otras apps (*Compartir → Viaje*) llegan a **Archivos recibidos**,
+  donde se decide si son entrada, reserva, seguro o recibo.
 
 ## Gastos compartidos
 
 Gastos · Saldos · Resumen. Reparto a partes iguales, por partes o por importes,
 reembolsos («Marcar como pagado»), ingresos y tipo de cambio guardado en cada gasto.
-Pruebas del cálculo: `node tests/split.test.mjs`.
+El informe PDF se genera en el móvil, sin servidor.
 
-## 3. Publicar en GitHub Pages
+## Mapas
 
-```powershell
-cd C:\Users\sebastian.canal\Desktop\Viaje
-git init
-git add .
-git commit -m "App de viaje PWA"
-git branch -M main
-git remote add origin https://github.com/TU_USUARIO/TU_REPO.git
-git push -u origin main
-```
+La app no descarga mapas: guarda las coordenadas y abre **Google Maps**. Para tener mapas sin conexión:
+Google Maps → tu perfil → **Mapas sin conexión** → **Seleccionar mapa propio**, y descarga la zona.
 
-Luego en GitHub: **Settings → Pages → Source: Deploy from a branch → main / (root)**.
-La URL será `https://TU_USUARIO.github.io/TU_REPO/`.
+## Publicar
 
-> Importante: la app **debe** servirse por HTTPS para que el Service Worker y la
-> instalación funcionen. GitHub Pages ya lo hace.
+Cada merge a `main` se despliega solo en Vercel; las demás ramas generan una vista previa.
+La app **debe** servirse por HTTPS para que el Service Worker y la instalación funcionen.
+Al cambiar archivos de la app, sube la versión de `CACHE` en `sw.js` para que los móviles
+con la app instalada recojan los cambios.
 
-## 4. Instalar en iPhone
+## Instalar en el móvil
 
-1. Abre la URL **en Safari** (obligatorio).
-2. Botón **Compartir** → **Añadir a pantalla de inicio**.
-3. Se abre a pantalla completa con su ícono.
+- **iPhone:** abre la URL en **Safari** → **Compartir** → **Añadir a pantalla de inicio**.
+- **Android/Chrome:** aparece un aviso de instalación.
 
-En Android/Chrome aparece un aviso de instalación automático.
+iOS puede borrar el almacenamiento de una PWA poco usada: antes de viajar, haz
+**Configuración → Exportar** (respaldo JSON).
 
-## 5. Mapas sin conexión
+## Monedas
 
-La app **no descarga tiles de Google** (no está permitido). En su lugar guarda
-coordenadas y abre el **Google Maps nativo** con el botón 🗺️. Google Maps sí
-permite mapas offline:
-
-1. Google Maps → tu perfil → **Mapas sin conexión** → **Seleccionar mapa propio**.
-2. Encuadra la zona (p. ej. Madrid, Barcelona, Sevilla) y descarga.
-3. Al tocar 🗺️ en la app, la navegación funciona aunque no tengas datos.
-
-## Advertencias en iOS
-
-- iOS puede borrar el almacenamiento de una PWA poco usada. Por eso existe
-  **Ajustes → Exportar** (respaldo JSON). Hazlo antes de volar.
-- Las notificaciones push solo funcionan desde iOS 16.4+ y no son necesarias aquí.
-- Usa Safari para instalar; Chrome en iOS no permite añadir a pantalla de inicio.
-
-## Cómo modificar monedas o tipo de cambio
-
-Edita `js/config.js`:
-
-```js
-baseCurrency: 'EUR',
-rates: { EUR: 1, USD: 1.08, COP: 4300, GBP: 0.85 },
-```
-
-`rates` es cuántas unidades de esa moneda equivalen a 1 unidad de `baseCurrency`.
+La moneda base y las tasas se editan en **Configuración → Editar tasas de cambio**
+(valores iniciales en `js/config.js`). `rates` es cuántas unidades de esa moneda
+equivalen a 1 unidad de la moneda base.

@@ -28,7 +28,7 @@ export function saludoHora(hr = new Date().getHours()) {
 const RECORDATORIOS = [
   'Lleva agua y el cargador del móvil',
   'Calzado cómodo: hoy se camina mucho',
-  'Pasaporte y seguro a mano',
+  'Seguro y entradas a mano en la Cartera',
   'Guarda una copia de las entradas en la Cartera',
   'Cuidado con los bolsillos en sitios con mucha gente',
   'Apunta los gastos al momento, así no se olvidan',
@@ -65,7 +65,7 @@ export function mensajeMomento(now = new Date()) {
     return bienvenida() + ' a ' + ciudad + (deHoy[0] ? ' · Hoy toca ' + deHoy[0].titulo : '');
   }
   if (transporte && (mins(transporte.hora) ?? 0) >= nowMin) {
-    return (transporte.tipo === 'Vuelo' ? 'Hoy tienes vuelo' : 'Hoy tienes tren') + (transporte.hora ? ' a las ' + transporte.hora : '') + ' · Pasaporte y billete a mano';
+    return (transporte.tipo === 'Vuelo' ? 'Hoy tienes vuelo' : 'Hoy tienes tren') + (transporte.hora ? ' a las ' + transporte.hora : '') + ' · Billete a mano';
   }
   const prox = deHoy.find((i) => !i.hecho && (mins(i.hora) ?? nowMin) >= nowMin - 30);
   if (prox) {
