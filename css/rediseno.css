@@ -820,3 +820,29 @@ html, body { overscroll-behavior-y: none; }
 .bienv__t { display: block; font-size: clamp(26px, 8vw, 34px); font-weight: 800; line-height: 1.12; letter-spacing: -.6px; text-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
 @keyframes bienvLatido { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
 @media (prefers-reduced-motion: reduce) { .bienv { transition: opacity .3s; transform: none; } .bienv--on { animation: none; } }
+
+/* Quién pagó: fila desplegable con la persona marcada */
+.ppick__item--on { background: var(--accent-soft) !important; color: var(--accent) !important; box-shadow: inset 0 0 0 2px var(--accent) !important; }
+.ppick-sel { background: var(--surface); border: 1px solid var(--line-2); border-radius: 16px; overflow: hidden; }
+.ppick-sel__head { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 14px; cursor: pointer; list-style: none; }
+.ppick-sel__head::-webkit-details-marker { display: none; }
+.ppick-sel__head b { flex: 1; font-size: 16px; font-weight: 700; }
+.ppick-sel__head small { color: var(--accent); font-weight: 700; font-size: 13px; }
+.ppick-sel__head > svg { color: var(--ink-3); transition: transform .2s; }
+.ppick-sel[open] .ppick-sel__head > svg { transform: rotate(90deg); }
+.ppick-sel .ppick { margin: 0; padding: 4px 14px 14px; flex-wrap: wrap; overflow: visible; }
+
+/* Datos opcionales del gasto: un desplegable por dato, con su valor a la vista */
+.opt { background: var(--surface); border: 1px solid var(--line-2); border-radius: 16px; overflow: hidden; margin-top: 10px; }
+.opt[hidden] { display: none; }
+.opt__head { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 14px; cursor: pointer; list-style: none; }
+.opt__head::-webkit-details-marker { display: none; }
+.opt__ic { width: 34px; height: 34px; flex: none; border-radius: 10px; display: grid; place-items: center; background: var(--s-sea); color: var(--c-sea); }
+.opt__head b { flex: 1; font-size: 15.5px; font-weight: 700; }
+.opt__val { color: var(--ink-2); font-weight: 600; font-size: 13.5px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opt__head > svg { color: var(--ink-3); flex: none; transition: transform .2s; }
+.opt[open] > .opt__head > svg { transform: rotate(90deg); }
+.opt__body { padding: 2px 14px 14px; }
+.opt__body .field { margin: 0; }
+.opt__body .emochips { margin: 0; }
+.opt__body textarea { width: 100%; box-sizing: border-box; }

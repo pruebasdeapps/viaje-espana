@@ -172,14 +172,24 @@ function expenseForm(item = {}) {
       ...options.map(([v, l]) => h('button', { type: 'button', class: 'tabs__btn' + (v === value ? ' tabs__btn--on' : ''), onClick: () => onPick(v) }, l))
     );
 
-  const personPicker = (value, onPick) =>
-    h(
+  // Quién pagó: una fila con la persona marcada; al tocarla se despliega la lista para cambiarla.
+  const personPicker = (value, onPick) => {
+    const lista = h(
       'div',
       { class: 'ppick' },
       ...all.map((p) =>
-        h('button', { type: 'button', class: 'ppick__item' + (p === value ? ' ppick__item--on' : ''), onClick: () => onPick(p) }, avatar(p, 'sm'), h('span', {}, p))
+        h('button', { type: 'button', class: 'ppick__item' + (p === value ? ' ppick__item--on' : ''), 'aria-pressed': String(p === value), onClick: () => onPick(p) }, avatar(p, 'sm'), h('span', {}, p), p === value ? icon('check', { size: 14, strokeWidth: 3 }) : null)
       )
     );
+    const det = h(
+      'details',
+      { class: 'ppick-sel' },
+      h('summary', { class: 'ppick-sel__head' }, value ? avatar(value, 'sm') : null, h('b', {}, value ? value + (value === me() ? ' (yo)' : '') : 'Elige quién pagó'), h('small', {}, 'Cambiar'), icon('chevron', { size: 16, strokeWidth: 2.4 })),
+      lista
+    );
+    if (!value) det.open = true;
+    return det;
+  };
 
   const renderSplit = () => {
     const isTransfer = state.tipo === 'reembolso';
@@ -319,7 +329,6 @@ function expenseForm(item = {}) {
     catBox.replaceChildren(
       ...(state.tipo === 'gasto'
         ? [
-            h('div', { class: 'xform__label' }, 'Categoría'),
             h(
               'div',
               { class: 'emochips' },
@@ -342,6 +351,10 @@ function expenseForm(item = {}) {
           ]
         : [])
     );
+    if (typeof catDet !== 'undefined') {
+      catDet.hidden = state.tipo !== 'gasto';
+      catVal.textContent = state.categoria || 'Sin elegir';
+    }
   };
 
   const receiptBox = h('div', { class: 'receipt' });
@@ -430,6 +443,39 @@ function expenseForm(item = {}) {
   const metodoSel = h('select', {}, h('option', { value: '' }, '—'), ...metodos().map((m) => h('option', { value: m, selected: m === state.metodo }, m)));
   const notaInput = h('textarea', { rows: 2, placeholder: 'Notas (opcional)' }, state.nota);
 
+  // Cada dato opcional va en su propio desplegable, con su valor a la vista; solo «Para quién» queda siempre abierto.
+  const opcion = (titulo, iconName, valEl, contenido, vacio = 'Sin indicar') => {
+    const det = h(
+      'details',
+      { class: 'opt' },
+      h('summary', { class: 'opt__head' }, h('span', { class: 'opt__ic' }, icon(iconName, { size: 18, strokeWidth: 2 })), h('b', {}, titulo), valEl, icon('chevron', { size: 16, strokeWidth: 2.4 })),
+      h('div', { class: 'opt__body' }, contenido)
+    );
+    det.dataset.vacio = vacio;
+    return det;
+  };
+  const fechaVal = h('small', { class: 'opt__val' });
+  const horaVal = h('small', { class: 'opt__val' });
+  const metodoVal = h('small', { class: 'opt__val' });
+  const notaVal = h('small', { class: 'opt__val' });
+  const catVal = h('small', { class: 'opt__val' });
+  const catDet = h(
+    'details',
+    { class: 'opt' },
+    h('summary', { class: 'opt__head' }, h('span', { class: 'opt__ic' }, icon('etiqueta', { size: 18, strokeWidth: 2 })), h('b', {}, 'Categoría'), catVal, icon('chevron', { size: 16, strokeWidth: 2.4 })),
+    h('div', { class: 'opt__body' }, catBox)
+  );
+  const pintarResumenes = () => {
+    fechaVal.textContent = dateInput.value ? fmtDate(dateInput.value) : 'Sin indicar';
+    horaVal.textContent = horaInput.value || 'Sin indicar';
+    metodoVal.textContent = metodoSel.value || 'Sin indicar';
+    notaVal.textContent = notaInput.value.trim() ? notaInput.value.trim().slice(0, 24) : 'Opcional';
+  };
+  [dateInput, horaInput, metodoSel, notaInput].forEach((el) => el.addEventListener('input', pintarResumenes));
+  metodoSel.addEventListener('change', pintarResumenes);
+  pintarResumenes();
+  catVal.textContent = state.categoria || 'Sin elegir';
+
   amountInput.addEventListener('input', () => {
     updateConv();
     refreshAmounts();
@@ -493,21 +539,11 @@ function expenseForm(item = {}) {
     splitBox,
     justBox,
     receiptBox,
-    h(
-      'details',
-      { class: 'xform__details', open: isEdit },
-      h('summary', {}, 'Más opciones'),
-      h('p', { class: 'xform__hint' }, 'Categoría, fecha, hora, método y nota'),
-      catBox,
-      h(
-        'div',
-        { class: 'list xform__more' },
-        h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Fecha'), dateInput),
-        h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Hora'), horaInput),
-        h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Método'), metodoSel),
-        h('label', { class: 'field field--stack' }, notaInput)
-      )
-    ),
+    catDet,
+    opcion('Fecha', 'calendario', fechaVal, dateInput),
+    opcion('Hora', 'reloj', horaVal, horaInput),
+    opcion('Método de pago', 'euro', metodoVal, metodoSel),
+    opcion('Notas', 'notas', notaVal, notaInput, 'Opcional'),
     isEdit
       ? h(
           'button',
