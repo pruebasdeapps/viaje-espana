@@ -880,3 +880,6 @@ form > .opt { margin: 0 0 14px; }
 .appbar.is-scrolled .clima__sub { display: none; }
 :root[data-theme="dark"] .clima { background: #4a3413; color: #ffe7bd; }
 :root[data-theme="dark"] .clima small { color: #f0c27a; }
+.wk__sel { margin: 0 0 10px; }
+.wk__sel .wk__chips { padding: 4px 14px 14px; flex-wrap: wrap; overflow: visible; margin: 0; }
+.wk__sel .ppick-sel__head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

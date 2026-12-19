@@ -1148,6 +1148,14 @@ function gastoPorDia(gastos, total, all, yo) {
   const track = h('div', { class: 'wdots__track-wrap' });
   const head = h('div', { class: 'wk__head' });
   const chips = h('div', { class: 'wk__chips' });
+  // Quién se ve en la gráfica: una fila con la selección; al tocarla se despliegan los nombres.
+  const selTxt = h('b', {}, 'Todos');
+  const chipsDet = h(
+    'details',
+    { class: 'ppick-sel wk__sel' },
+    h('summary', { class: 'ppick-sel__head' }, h('span', { class: 'opt__ic' }, icon('personas', { size: 18, strokeWidth: 2 })), selTxt, h('small', {}, 'Cambiar'), icon('chevron', { size: 16, strokeWidth: 2.4 })),
+    chips
+  );
   const modos = h('div', { class: 'wk__modo', role: 'group', 'aria-label': 'Ver por' });
   const pager = h('div', { class: 'wdots__pager' });
   const foot = h('div', { class: 'wk__foot muted small' });
@@ -1201,6 +1209,7 @@ function gastoPorDia(gastos, total, all, yo) {
     );
   }
   function paintChips() {
+    selTxt.textContent = activos.has('todos') ? 'Todos' : series.filter((x) => activos.has(x.key)).map((x) => x.name).join(', ') || 'Todos';
     chips.replaceChildren(
       ...series.map((s) =>
         h(
@@ -1258,7 +1267,7 @@ function gastoPorDia(gastos, total, all, yo) {
       }
     }).observe(track);
   }
-  return h('div', { class: 'card wdots' }, mio ? null : chips, head, track, h('div', { class: 'wk__bottom' }, foot, pager));
+  return h('div', { class: 'card wdots' }, mio ? null : chipsDet, head, track, h('div', { class: 'wk__bottom' }, foot, pager));
 }
 
 export function subtitle() {
