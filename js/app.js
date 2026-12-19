@@ -6,6 +6,7 @@ import { verComo, setVerComo, loadMyProfile, myProfile, fetchLoginList, cachedLo
 import { persistStorage } from './db.js';
 import { h, clear, toast, icon, ensurePerson, onViewCleanup, runViewCleanup, avatar, overlayOpen, closeTopOverlay } from './ui.js';
 import { openSearch } from './modules/buscar.js';
+import { chipClima } from './climaBarra.js';
 
 import * as hoy from './modules/hoy.js';
 import * as itinerario from './modules/itinerario.js';
@@ -96,7 +97,7 @@ function renderAppbar() {
   if (SECONDARY.includes(key)) {
     leading.append(navButton('Más', () => (location.hash = '#/mas'), { iconName: 'chevronL', cls: 'nav-btn--back' }));
   } else {
-    leading.append(h('span', { class: 'appbar__brand' }, h('span', { class: 'appbar__logo appbar__logo--img' }, h('img', { src: './img/brujula.svg', alt: '', width: 28, height: 28 })), h('span', { class: 'appbar__brand-text' }, getSetting('tripName') || CONFIG.shortName)));
+    leading.append(h('span', { class: 'appbar__brand' }, h('span', { class: 'appbar__logo appbar__logo--img' }, h('img', { src: './img/brujula.svg', alt: '', width: 28, height: 28 })), h('span', { class: 'appbar__brand-text' }, getSetting('tripName') || CONFIG.shortName), chipClima()));
   }
 
   const user = currentUser();

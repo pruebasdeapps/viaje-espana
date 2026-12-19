@@ -228,7 +228,7 @@ a { color: inherit; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 40vw;
+  max-width: 62vw;
 }
 .appbar__logo {
   width: 28px;
