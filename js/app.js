@@ -7,6 +7,7 @@ import { persistStorage } from './db.js';
 import { h, clear, toast, icon, ensurePerson, onViewCleanup, runViewCleanup, avatar, overlayOpen, closeTopOverlay } from './ui.js';
 import { openSearch } from './modules/buscar.js';
 import { chipClima } from './climaBarra.js';
+import { iniciarIndicadores } from './indicador.js';
 
 import * as hoy from './modules/hoy.js';
 import * as itinerario from './modules/itinerario.js';
@@ -197,7 +198,7 @@ function updateScrolled() {
   header.classList.toggle('is-scrolled', window.scrollY > 28);
   // Progreso continuo (0 → 1) para que el chip del tiempo se encoja poco a poco al hacer scroll.
   const sp = Math.min(1, Math.max(0, (window.scrollY - 4) / 90));
-  header.style.setProperty('--sp', sp.toFixed(3));
+  document.documentElement.style.setProperty('--sp', sp.toFixed(3));
 }
 
 let loginGateActivo = false;
@@ -692,6 +693,7 @@ async function boot() {
     updateScrolled();
   });
   window.addEventListener('scroll', updateScrolled, { passive: true });
+  iniciarIndicadores();
 
   window.addEventListener('viaje:auth', () => {
     if (SYNC_ENABLED && !currentUser()) {

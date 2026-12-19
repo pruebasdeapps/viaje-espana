@@ -359,8 +359,15 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
     svgBox.innerHTML = `<svg viewBox="0 0 308 ${36 + Math.ceil((primero + nd) / 7) * 34 - 12}" width="100%" role="img" aria-label="Calendario de ${MESES[m]}">${g}</svg>`;
   }
   function ir(i) {
-    cur = Math.max(0, Math.min(meses.length - 1, i));
+    const nuevo = Math.max(0, Math.min(meses.length - 1, i));
+    if (nuevo === cur) return;
+    const dir = nuevo > cur ? 'sig' : 'ant';
+    cur = nuevo;
     pintar();
+    // El mes nuevo entra deslizándose desde el lado hacia el que se avanza.
+    svgBox.classList.remove('cal2--sig', 'cal2--ant');
+    void svgBox.offsetWidth;
+    svgBox.classList.add('cal2--' + dir);
   }
   let x0 = null;
   svgBox.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });

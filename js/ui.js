@@ -158,7 +158,7 @@ function removeOverlayEl(el) {
   };
   if (el.classList && el.classList.contains('sheet-overlay') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     el.classList.add('is-closing');
-    setTimeout(done, 200);
+    setTimeout(done, 300);
   } else {
     done();
   }

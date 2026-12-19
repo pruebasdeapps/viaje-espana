@@ -997,3 +997,35 @@ details[open] > :not(summary) { animation: abrirSuave .26s var(--ease, ease) bot
 .appbar .clima--2f .clima__cols { max-width: calc((1 - var(--sp, 0)) * 100%) !important; }
 .appbar .appbar__brand { gap: 0 !important; }
 .appbar .appbar__ttl { margin-left: calc(var(--sp, 0) * 10px); }
+
+/* ===== Animaciones coherentes en toda la app ===== */
+/* 1. Título grande: se desvanece al bajar, a la vez que el chip del tiempo encoge */
+.large-title-wrap { opacity: calc(1 - var(--sp, 0) * 1.1); transform: translateY(calc(var(--sp, 0) * -8px)); will-change: opacity, transform; }
+/* 2. Pestañas con indicador que se desliza */
+.tabs { position: relative; }
+.tabs > .tabs__btn { position: relative; z-index: 1; transition: color .25s ease; }
+.tabs__ind { position: absolute; top: 3px; bottom: 3px; left: 0; z-index: 0; border-radius: 10px; background: var(--surface); box-shadow: 0 1px 3px rgba(16, 24, 40, .12); transition: left .32s cubic-bezier(.3, 1.2, .4, 1), width .32s cubic-bezier(.3, 1.2, .4, 1); pointer-events: none; }
+.tabs.has-ind > .tabs__btn--on { background: transparent !important; box-shadow: none !important; }
+.tabs--main > .tabs__ind { top: auto; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); box-shadow: none; }
+.tabs--main.has-ind > .tabs__btn--on::after { display: none; }
+:root[data-theme="dark"] .tabs:not(.tabs--main) > .tabs__ind { background: rgba(255, 255, 255, .16); }
+/* 3. Calendario: el mes entra deslizándose */
+.cal2__svg { overflow: hidden; }
+.cal2--sig svg { animation: calSig .32s cubic-bezier(.2, .8, .2, 1) both; }
+.cal2--ant svg { animation: calAnt .32s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes calSig { from { opacity: 0; transform: translateX(28px); } }
+@keyframes calAnt { from { opacity: 0; transform: translateX(-28px); } }
+/* 4. Fichas y botones: pequeño encogimiento al tocarlos */
+.row--link, .grupo-res__head, .opt__head, .ppick-sel__head, .hm-tile, .hm-bill, .hm-after__row, .daystrip__day, .emochip, .ppick__item, .btn, .clima, .title-add { transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), background-color .2s ease; }
+.row--link:active, .grupo-res__head:active, .opt__head:active, .ppick-sel__head:active, .hm-tile:active, .hm-bill:active, .hm-after__row:active, .daystrip__day:active, .emochip:active, .ppick__item:active, .btn:active, .clima:active, .title-add:active { transform: scale(.97); }
+/* 5. Hojas: cierran bajando con la misma curva con la que se abren */
+.sheet-overlay.is-closing { animation: fadeOut .3s ease forwards !important; }
+.sheet-overlay.is-closing .sheet, .sheet-overlay.is-closing .action-sheet { animation: sheetBaja .3s cubic-bezier(.4, 0, .9, .6) forwards !important; }
+@keyframes sheetBaja { to { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .large-title-wrap { opacity: 1; transform: none; }
+  .tabs__ind { transition: none; }
+  .cal2--sig svg, .cal2--ant svg { animation: none; }
+  .sheet-overlay.is-closing .sheet, .sheet-overlay.is-closing .action-sheet { animation: none !important; }
+}
+.appbar .clima:not(.clima--ok) .clima__cols, .appbar .clima:not(.clima--ok) .clima__ico { display: none !important; }
