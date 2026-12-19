@@ -907,3 +907,25 @@ form > .opt { margin: 0 0 14px; }
 .wk__sel { margin: 0 0 10px; }
 .wk__sel .wk__chips { padding: 4px 14px 14px; flex-wrap: wrap; overflow: visible; margin: 0; }
 .wk__sel .ppick-sel__head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Cabecera translúcida, sin líneas blancas */
+.appbar { background: color-mix(in srgb, var(--bg) 70%, transparent) !important; -webkit-backdrop-filter: saturate(170%) blur(18px); backdrop-filter: saturate(170%) blur(18px); box-shadow: none !important; border: 0 !important; }
+.appbar.is-scrolled { box-shadow: none !important; }
+.appbar .nav-btn--icon { background: color-mix(in srgb, var(--surface) 60%, transparent) !important; box-shadow: none !important; border: 0 !important; }
+.appbar .clima { box-shadow: none; border: 0; }
+
+/* Transiciones suaves: chip del tiempo al hacer scroll */
+.clima__city, .clima__cols { transition: opacity .22s ease, max-width .3s ease; max-width: 60vw; opacity: 1; }
+.appbar.is-scrolled .clima__city, .appbar.is-scrolled .clima__cols { display: flex; max-width: 0; opacity: 0; overflow: hidden; }
+.appbar.is-scrolled .clima__city { display: block; }
+.clima { transition: flex-grow .3s ease, min-height .25s ease, padding .25s ease, background-color .3s ease; }
+.clima__ico { transition: width .25s ease, height .25s ease; }
+.appbar__ttl { display: block !important; max-width: 0; opacity: 0; transition: opacity .25s ease .05s, max-width .3s ease; }
+.appbar.is-scrolled .appbar__ttl { max-width: 60vw; opacity: 1; }
+/* Desplegables: el contenido entra suave al abrir */
+details[open] > :not(summary) { animation: abrirSuave .26s var(--ease, ease) both; }
+@keyframes abrirSuave { from { opacity: 0; transform: translateY(-6px); } }
+.grupo-res__head > svg:last-child, .opt__head > svg, .ppick-sel__head > svg { transition: transform .25s var(--ease, ease); }
+/* Cambio de página: entrada más suave */
+.page--enter { animation: pageIn .32s cubic-bezier(.2, .8, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { details[open] > :not(summary), .page--enter { animation: none; } .clima, .clima__city, .clima__cols, .appbar__ttl { transition: none; } }

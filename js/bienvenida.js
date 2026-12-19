@@ -3,6 +3,7 @@
 import { h, addDaysISO } from './ui.js';
 import { cityForDay } from './weather.js';
 import { get as getSetting } from './settings.js';
+import { list as storeList } from './store.js';
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 
@@ -18,6 +19,15 @@ const FRASES = {
 };
 const VUELTA = { t: (c) => 'De vuelta en ' + c, c: ['#2f5bff', '#5b7cff'] };
 
+const NOMBRE = { madrid: 'Madrid', toledo: 'Toledo', roma: 'Roma', florencia: 'Florencia', pisa: 'Pisa', paris: 'París', barcelona: 'Barcelona', granada: 'Granada' };
+
+// Excursión de un día (Toledo, Pisa, Florencia…): ciudad con frase propia que sale en el plan de hoy y no es donde dormís.
+function excursionDe(hoy, ciudad) {
+  const texto = norm(storeList('itinerario').filter((i) => i.fecha === hoy).map((i) => (i.titulo || '') + ' ' + (i.lugar || '') + ' ' + (i.ciudad || '')).join(' '));
+  for (const k of Object.keys(FRASES)) if (k !== norm(ciudad) && new RegExp('\\b' + k + '\\b').test(texto)) return NOMBRE[k];
+  return null;
+}
+
 // Devuelve { ciudad, texto, colores, clave } si hoy toca banner, o null.
 export function bannerDeHoy(hoy, tripStart, tripEnd) {
   if (!tripStart || hoy < tripStart || (tripEnd && hoy >= tripEnd)) return null;
@@ -26,7 +36,12 @@ export function bannerDeHoy(hoy, tripStart, tripEnd) {
   let ciudad = hoy === tripStart ? 'Madrid' : cityForDay(hoy);
   if (!ciudad) return null;
   const ayer = hoy === tripStart ? null : cityForDay(addDaysISO(hoy, -1)) || (addDaysISO(hoy, -1) === tripStart ? 'Madrid' : null);
-  if (ayer && norm(ayer) === norm(ciudad)) return null;
+  if (ayer && norm(ayer) === norm(ciudad)) {
+    const exc = excursionDe(hoy, ciudad);
+    if (!exc) return null;
+    const f = FRASES[norm(exc)];
+    return { ciudad: exc, texto: f.t, colores: f.c, clave: 'viaje.bienv.' + hoy + '.' + norm(exc) };
+  }
   // ¿Ya estuvo antes en esta ciudad durante el viaje? Entonces es una vuelta.
   let vuelta = false;
   for (let d = tripStart; d < hoy; d = addDaysISO(d, 1)) {
