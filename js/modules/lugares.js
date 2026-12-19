@@ -41,7 +41,6 @@ const CAT_STYLE = {
   Otro: ['lugares', 'gray'],
 };
 let filtro = '';
-let ciudadFiltro = 'Todas';
 
 function styleFor(cat) {
   const [iconName, iconColor] = CAT_STYLE[cat] || CAT_STYLE.Otro;
@@ -141,7 +140,6 @@ function renderInner() {
   let items = term
     ? all.filter((l) => [l.nombre, l.ciudad, l.categoria, l.nota, l.direccion].join(' ').toLowerCase().includes(term))
     : all;
-  if (ciudadFiltro !== 'Todas') items = items.filter((l) => l.ciudad === ciudadFiltro);
 
   const fragment = h('div', {});
 
@@ -166,27 +164,6 @@ function renderInner() {
       },
     });
     fragment.append(h('div', { class: 'search-wrap search-wrap--row' }, search));
-    const ciudades = new Map();
-    for (const l of all) if (l.ciudad) ciudades.set(l.ciudad, (ciudades.get(l.ciudad) || 0) + 1);
-    if (ciudadFiltro !== 'Todas' && !ciudades.has(ciudadFiltro)) ciudadFiltro = 'Todas';
-    if (ciudades.size > 1) {
-      const ordered = [...ciudades.keys()].sort((a, b) => {
-        const ia = CITY_ORDER.indexOf(a);
-        const ib = CITY_ORDER.indexOf(b);
-        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
-      });
-      fragment.append(
-        chips(
-          [{ value: 'Todas', label: 'Todas', count: all.length }, ...ordered.map((c) => ({ value: c, label: c, count: ciudades.get(c) }))],
-          ciudadFiltro,
-          (v) => {
-            ciudadFiltro = v;
-            window.dispatchEvent(new HashChangeEvent('hashchange'));
-          },
-          { className: 'chips--scroll' }
-        )
-      );
-    }
   }
 
   if (!items.length) {
@@ -244,10 +221,11 @@ function renderInner() {
         attachContextMenu(r, () => actionsFor(l), { button: false });
         return r;
       });
-      return grupoPlegable({ clave: 'lug:' + ciudad, titulo: ciudad, iconName: 'lugares', extra: pais, cuenta: rows.length, abierto: !!term, hijos: [list(...rows)] });
+      return grupoPlegable({ clave: 'lug:' + pais + ':' + ciudad, titulo: ciudad, iconName: 'lugares', cuenta: rows.length, abierto: !!term, hijos: [list(...rows)] });
     });
 
-    fragment.append(...cityBlocks);
+    const total = [...byCity.values()].reduce((n, a) => n + a.length, 0);
+    fragment.append(grupoPlegable({ clave: 'lugp:' + pais, titulo: pais, iconName: 'mapa', extra: byCity.size + (byCity.size === 1 ? ' ciudad' : ' ciudades'), cuenta: total, abierto: !!term, hijos: cityBlocks }));
   }
   return fragment;
 }
