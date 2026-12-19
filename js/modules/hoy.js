@@ -3,7 +3,7 @@ import { openExternal, telUrl, directionsUrl } from '../platform.js';
 import { list as storeList } from '../store.js';
 import { get as getSetting } from '../settings.js';
 import { section, row, list } from './common.js';
-import { budgetCard, myBudget, openBudgetForm } from './presupuesto.js';
+import { myBudget } from './presupuesto.js';
 import { allReminders, reminderRow } from './recordatorios.js';
 import { openDay } from './itinerario.js';
 import { openArchivo, archivoLabel } from './documentos.js';
@@ -530,7 +530,5 @@ export function render() {
 
   const prox = allReminders().filter((r) => r.alert.getTime() - Date.now() < 48 * 3600000).slice(0, 3);
   if (prox.length) fragment.append(section('Próximos avisos', list(...prox.map((r) => reminderRow(r, { compact: true }))), null, { label: 'Ver todos', onClick: () => (location.hash = '#/recordatorios') }));
-  const bc = myBudget() ? budgetCard({ compact: true }) : null;
-  if (bc) fragment.append(h('section', { class: 'section' }, bc));
   return fragment;
 }
