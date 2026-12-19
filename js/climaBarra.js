@@ -22,7 +22,7 @@ function ciudadDeAhora() {
 export function chipClima() {
   const { hoy, ciudad } = ciudadDeAhora();
   const ico = h('span', { class: 'clima__ico' });
-  const tEl = h('b', {}, '—');
+  const tEl = h('b', {}, 'Tiempo');
   const sub = h('span', { class: 'clima__sub' }, h('small', {}, ciudad), h('small', {}, ''));
   const chip = h(
     'button',
