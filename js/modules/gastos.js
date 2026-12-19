@@ -813,19 +813,47 @@ function expenseRow(g) {
   return r;
 }
 
+// Lunes de la semana de una fecha ISO (las semanas van siempre de lunes a domingo).
+function lunesDe(iso) {
+  const d = new Date(iso + 'T12:00:00');
+  const dia = (d.getDay() + 6) % 7; // 0 = lunes
+  return addDaysISO(iso, -dia);
+}
+const MES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function tituloSemana(lunes) {
+  const dom = addDaysISO(lunes, 6);
+  const [, m1, d1] = lunes.split('-').map(Number);
+  const [, m2, d2] = dom.split('-').map(Number);
+  return 'Semana del ' + d1 + (m1 !== m2 ? ' ' + MES_CORTO[m1 - 1] : '') + ' al ' + d2 + ' ' + MES_CORTO[m2 - 1];
+}
+
 function gastosView(all) {
   const frag = h('div', {});
-  const items = all;
-  const groups = new Map();
-  for (const g of items) {
-    const k = g.fecha || 'Sin fecha';
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(g);
+  const semanas = new Map();
+  const sinFecha = [];
+  for (const g of all) {
+    if (!g.fecha) { sinFecha.push(g); continue; }
+    const k = lunesDe(g.fecha);
+    if (!semanas.has(k)) semanas.set(k, []);
+    semanas.get(k).push(g);
   }
-  for (const [fecha, gs] of [...groups.entries()].sort((a, b) => b[0].localeCompare(a[0]))) {
-    const dayTotal = gs.filter((g) => g.tipo !== 'reembolso').reduce((s, g) => s + (g.tipo === 'ingreso' ? -1 : 1) * baseOf(g), 0);
-    frag.append(grupoPlegable({ clave: 'gas:' + fecha, titulo: dayLabel(fecha), iconName: 'calendario', extra: fmtMoney(dayTotal, baseCurrency()), cuenta: gs.length, hijos: [list(...gs.map(expenseRow))] }));
+  const total = (gs) => gs.filter((g) => g.tipo !== 'reembolso').reduce((s, g) => s + (g.tipo === 'ingreso' ? -1 : 1) * baseOf(g), 0);
+  const orden = (a, b) => ((b.fecha || '') + (b.hora || '')).localeCompare((a.fecha || '') + (a.hora || ''));
+  for (const [lunes, gs] of [...semanas.entries()].sort((a, b) => b[0].localeCompare(a[0]))) {
+    gs.sort(orden);
+    // Dentro de la semana, cada día con su encabezado, del más reciente al más antiguo.
+    const hijos = [];
+    let dia = null;
+    let filas = [];
+    const cerrar = () => { if (dia) hijos.push(h('div', { class: 'day-title gas-dia' }, h('span', {}, dayLabel(dia)), h('small', {}, fmtMoney(total(filas), baseCurrency()))), list(...filas.map(expenseRow))); };
+    for (const g of gs) {
+      if (g.fecha !== dia) { cerrar(); dia = g.fecha; filas = []; }
+      filas.push(g);
+    }
+    cerrar();
+    frag.append(grupoPlegable({ clave: 'gsem:' + lunes, titulo: tituloSemana(lunes), iconName: 'calendario', extra: fmtMoney(total(gs), baseCurrency()), cuenta: gs.length, hijos }));
   }
+  if (sinFecha.length) frag.append(grupoPlegable({ clave: 'gsem:sin', titulo: 'Sin fecha', iconName: 'calendario', extra: fmtMoney(total(sinFecha), baseCurrency()), cuenta: sinFecha.length, hijos: [list(...sinFecha.map(expenseRow))] }));
   return frag;
 }
 

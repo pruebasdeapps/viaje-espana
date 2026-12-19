@@ -1029,3 +1029,6 @@ details[open] > :not(summary) { animation: abrirSuave .26s var(--ease, ease) bot
   .sheet-overlay.is-closing .sheet, .sheet-overlay.is-closing .action-sheet { animation: none !important; }
 }
 .appbar .clima:not(.clima--ok) .clima__cols, .appbar .clima:not(.clima--ok) .clima__ico { display: none !important; }
+.gas-dia { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 4px 6px; font-size: 13px; }
+.gas-dia span::first-letter { text-transform: uppercase; }
+.gas-dia small { color: var(--ink-2); font-weight: 700; text-transform: none; }
