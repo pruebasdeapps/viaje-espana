@@ -757,7 +757,7 @@ html, body { overscroll-behavior-y: none; }
 
 /* Cuenta atrás con calendario */
 .hm-count--cal { display: block; padding: 12px 14px 14px; cursor: default; }
-.hm-count__top { display: flex; align-items: center; gap: 16px; width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; padding: 2px 4px; cursor: pointer; }
+.hm-count__top { display: flex; align-items: center; gap: 16px; width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; padding: 2px 4px; cursor: default; }
 .hm-count__top > svg { color: var(--accent); flex: none; }
 .cal2 { margin-top: 10px; }
 .cal2__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
