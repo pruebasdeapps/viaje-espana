@@ -97,7 +97,7 @@ export function openSearch() {
           'div',
           { class: 'search-hint' },
           icon('buscar', { size: 30, strokeWidth: 1.6 }),
-          h('p', {}, 'Escribe al menos 2 letras. Busco en todo el viaje: itinerario, lugares, gastos, reservas, hospedaje, equipaje, notas y recursos.')
+          h('p', {}, 'Escribe al menos 2 letras. Busco en todo el viaje: itinerario, lugares, gastos, reservas, hospedaje, notas y recursos.')
         )
       );
       return;

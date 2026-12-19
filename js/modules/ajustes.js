@@ -904,9 +904,7 @@ export function render() {
     section(
       'Ayuda',
       list(
-        row({ iconName: 'info', iconColor: 'sea', title: 'Ver la guía de la app', sub: 'Recorrido rápido por todas las secciones', chevron: true, onClick: () => import('../tour.js').then((m) => m.startTour()) }),
-        row({ iconName: 'documentos', iconColor: 'plum', title: 'Informe PDF de gastos', sub: isAdmin() || get('currentPerson') === 'Claudia' ? 'Totales, saldos y todos los movimientos' : 'Tus gastos y tu saldo', chevron: true, onClick: () => import('./informe.js').then((m) => m.downloadExpenseReport({ completo: isAdmin() || get('currentPerson') === 'Claudia' })) }),
-        row({ iconName: 'grafica', iconColor: 'olive', title: 'Mi presupuesto', sub: 'Total del viaje y por día', chevron: true, onClick: () => import('./presupuesto.js').then((m) => m.openBudgetForm()) })
+        row({ iconName: 'info', iconColor: 'sea', title: 'Ver la guía de la app', sub: 'Recorrido rápido por todas las secciones', chevron: true, onClick: () => import('../tour.js').then((m) => m.startTour()) })
       )
     )
   );

@@ -16,7 +16,6 @@ import * as gastos from './modules/gastos.js';
 import * as hospedajes from './modules/hospedajes.js';
 import * as mas from './modules/mas.js';
 import * as documentos from './modules/documentos.js';
-import * as checklist from './modules/checklist.js';
 import * as notas from './modules/notas.js';
 import * as enlaces from './modules/enlaces.js';
 import * as ajustes from './modules/ajustes.js';
@@ -34,7 +33,7 @@ import { maybeStartTour } from './tour.js';
 import { autoSaveMine } from './modules/documentos.js';
 import { refreshFx, onFx } from './fx.js';
 
-const MODULES = { hoy, itinerario, lugares, gastos, hospedajes, mas, documentos, checklist, notas, enlaces, ajustes, recordatorios, mapa, seguro, cartera, frases, compartido };
+const MODULES = { hoy, itinerario, lugares, gastos, hospedajes, mas, documentos, notas, enlaces, ajustes, recordatorios, mapa, seguro, cartera, frases, compartido };
 
 const TABS = [
   { key: 'hoy', label: 'Inicio', icon: 'inicio' },
@@ -44,7 +43,7 @@ const TABS = [
   { key: 'mas', label: 'Más', icon: 'mas' },
 ];
 
-const SECONDARY = ['documentos', 'checklist', 'notas', 'enlaces', 'hospedajes', 'ajustes', 'recordatorios', 'seguro'];
+const SECONDARY = ['documentos', 'notas', 'enlaces', 'hospedajes', 'ajustes', 'recordatorios', 'seguro'];
 
 function currentRoute() {
   const key = (location.hash.replace(/^#\/?/, '') || 'hoy').split('/')[0];

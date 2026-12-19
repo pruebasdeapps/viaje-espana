@@ -1,4 +1,4 @@
-const CACHE = 'viaje-v130';
+const CACHE = 'viaje-v131';
 const SHARE = 'viaje-share';
 
 const APP_SHELL = [
@@ -69,7 +69,6 @@ const APP_SHELL = [
   './js/modules/anadir.js',
   './js/modules/conexion.js',
   './js/modules/documentos.js',
-  './js/modules/checklist.js',
   './js/modules/notas.js',
   './js/modules/enlaces.js',
   './js/modules/ajustes.js',

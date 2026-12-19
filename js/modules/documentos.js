@@ -17,7 +17,7 @@ import { NOMBRES_AEROLINEA, aerolineaDe, checkinUrl, checkinTexto, pasajerosDe, 
 
 export const meta = { key: 'documentos', label: 'Reservas', icon: 'documentos' };
 
-const TIPOS = ['Entrada', 'Documento', 'Vuelo', 'Hotel', 'Tren', 'Bus', 'Seguro', 'Pasaporte', 'Alquiler auto', 'Otro'];
+const TIPOS = ['Entrada', 'Documento', 'Vuelo', 'Hotel', 'Tren', 'Bus', 'Seguro', 'Alquiler auto', 'Otro'];
 const TYPE_STYLE = {
   Entrada: ['documentos', 'coral'],
   Documento: ['clip', 'teal'],
@@ -25,7 +25,6 @@ const TYPE_STYLE = {
   Hotel: ['casa', 'plum'],
   Tren: ['tren', 'teal'],
   Seguro: ['candado', 'olive'],
-  Pasaporte: ['persona', 'red'],
   'Alquiler auto': ['navegar', 'sun'],
   Otro: ['info', 'gray'],
 };
@@ -624,7 +623,7 @@ function renderReservas() {
 
   const groups = new Map();
   for (const d of items) {
-    const key = d.tipo || 'Otro';
+    const key = TIPOS.includes(d.tipo) ? d.tipo : 'Otro';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(d);
   }

@@ -19,8 +19,6 @@ const plural = (n, one, many) => (n === 0 ? 'Sin ' + many : n === 1 ? '1 ' + one
 export function render() {
   const fragment = h('div', {});
   const n = (c) => storeList(c).length;
-  const check = storeList('checklist');
-  const listos = check.filter((c) => c.hecho).length;
   const go = (key) => () => (location.hash = '#/' + key);
   const fila = (iconName, iconColor, title, sub, onClick) => row({ iconName, iconColor, title, sub, chevron: true, onClick });
 
@@ -43,8 +41,7 @@ export function render() {
     section(
       'Lo mío del viaje',
       list(
-        fila('museo', 'indigo', 'Mis entradas', ent ? plural(ent, 'entrada', 'entradas') : 'Sin entradas', go('cartera')),
-        fila('avion', 'teal', 'Mis billetes', bil ? plural(bil, 'billete o reserva', 'billetes y reservas') : 'Sin billetes', go('cartera')),
+        fila('museo', 'indigo', 'Mis entradas y billetes', [ent ? plural(ent, 'entrada', 'entradas') : '', bil ? plural(bil, 'billete', 'billetes') : ''].filter(Boolean).join(' · ') || 'Nada todavía', go('cartera')),
         fila('avion', 'orange', 'Hacer el check-in', pend ? pend + (pend === 1 ? ' vuelo pendiente' : ' vuelos pendientes') : 'Todo hecho', abrirCheckins),
         fila('candado', 'tint', 'Seguro', 'Póliza y asistencia 24 h', go('seguro')),
         fila('documentos', 'plum', 'Reservas y alojamientos', plural(n('documentos') + n('hospedajes'), 'reserva', 'reservas'), go('documentos'))
