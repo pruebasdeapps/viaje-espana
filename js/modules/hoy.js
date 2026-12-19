@@ -403,11 +403,10 @@ function countdownCard({ tripStart, tripEnd, hoy }) {
     'div',
     { class: 'hm-count hm-count--cal' },
     h(
-      'button',
-      { class: 'hm-count__top', type: 'button', onClick: () => (location.hash = '#/itinerario') },
+      'div',
+      { class: 'hm-count__top' },
       ringBox,
-      h('div', { class: 'hm-count__txt' }, h('b', {}, days === 1 ? 'día para el viaje' : 'días para el viaje'), tripEnd ? h('small', {}, icon('calendario', { size: 15, strokeWidth: 2 }), fmtDate(tripStart) + ' → ' + fmtDate(tripEnd)) : null),
-      icon('chevron', { size: 20, strokeWidth: 2.4 })
+      h('div', { class: 'hm-count__txt' }, h('b', {}, days === 1 ? 'día para el viaje' : 'días para el viaje'), tripEnd ? h('small', {}, icon('calendario', { size: 15, strokeWidth: 2 }), fmtDate(tripStart) + ' → ' + fmtDate(tripEnd)) : null)
     ),
     calendarioCuentaAtras({ tripStart, tripEnd, hoy })
   );
