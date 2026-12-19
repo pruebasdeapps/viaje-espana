@@ -866,3 +866,17 @@ form > .opt { margin: 0 0 14px; }
 .opt__body textarea { display: block; min-height: 96px; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--fill); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; margin: 0; }
 .opt__body .field--stack { padding: 0; margin: 0; }
 .opt__body { padding: 4px 14px 14px; }
+
+/* Temperatura en la cabecera, en lugar del nombre de la app */
+.appbar__brand-text { display: none; }
+.appbar__brand { overflow: visible; gap: 8px; }
+.clima { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px 0 6px; border: 0; border-radius: 18px; background: #faeeda; color: #412402; font: inherit; cursor: pointer; white-space: nowrap; }
+.clima b { font-size: 15px; font-weight: 800; }
+.clima__sub { display: flex; flex-direction: column; line-height: 1.15; text-align: left; }
+.clima small { font-size: 11px; font-weight: 600; color: #854f0b; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
+.clima__ico { display: inline-flex; width: 24px; height: 24px; }
+.clima:not(.clima--ok) .clima__ico { display: none; }
+.clima:not(.clima--ok) { padding-left: 12px; }
+.appbar.is-scrolled .clima__sub { display: none; }
+:root[data-theme="dark"] .clima { background: #4a3413; color: #ffe7bd; }
+:root[data-theme="dark"] .clima small { color: #f0c27a; }
