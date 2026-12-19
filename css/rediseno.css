@@ -971,3 +971,17 @@ details[open] > :not(summary) { animation: abrirSuave .26s var(--ease, ease) bot
 @keyframes tabPop { 0% { transform: scale(.85); } 60% { transform: scale(1.2); } 100% { transform: scale(1.12); } }
 .tab:not(.tab--add):active .tab__ic { transform: scale(.9); transition-duration: .12s; }
 @media (prefers-reduced-motion: reduce) { .tab--active .tab__ic { animation: none; } }
+
+/* Difuminado más suave en cabecera y barra inferior */
+.appbar, .tabbar { -webkit-backdrop-filter: saturate(160%) blur(10px) !important; backdrop-filter: saturate(160%) blur(10px) !important; }
+.appbar { background: color-mix(in srgb, var(--bg) 55%, transparent) !important; }
+.tabbar { background: color-mix(in srgb, var(--bg) 60%, transparent) !important; }
+/* Botón elegido: misma gama que la barra, más intensa, con zoom con rebote */
+.tab:not(.tab--add):not(.tab--active) { opacity: .6; filter: none; }
+.tab--active .tab__ic { background: color-mix(in srgb, var(--ink) 12%, var(--bg)) !important; color: var(--ink) !important; box-shadow: 0 4px 14px rgba(16, 24, 40, .14), inset 0 1px 0 rgba(255, 255, 255, .7); transform: scale(1.12); animation: tabPop .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+.tab--active .tab__ic svg { color: var(--ink) !important; stroke: currentColor; }
+:root[data-theme="dark"] .tab--active .tab__ic { background: rgba(255, 255, 255, .18) !important; color: #fff !important; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+:root[data-theme="dark"] .tab--active .tab__ic svg { color: #fff !important; }
+@keyframes tabPop { 0% { transform: scale(.85); } 55% { transform: scale(1.22); } 100% { transform: scale(1.12); } }
+.tab:not(.tab--add):active .tab__ic { transform: scale(.9); transition-duration: .1s; }
+@media (prefers-reduced-motion: reduce) { .tab--active .tab__ic { animation: none; } }
