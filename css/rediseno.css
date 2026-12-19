@@ -851,3 +851,5 @@ html, body { overscroll-behavior-y: none; }
 form > .opt { margin: 0 0 14px; }
 .xform__tipo { display: flex; align-items: center; gap: 8px; padding: 6px 2px 10px; color: var(--accent); font-size: 15px; }
 .xform__alt { display: block; margin: 0 auto 12px; font-weight: 700; }
+/* grupos anidados (país > ciudad) */
+.grupo-res__body > .grupo-res { background: var(--surface-2) !important; margin: 0; }
