@@ -1330,6 +1330,7 @@ export function render() {
         bc.scrollIntoView({ behavior: 'smooth', block: 'center' });
         bc.classList.add('resalte');
         setTimeout(() => bc.classList.remove('resalte'), 2200);
+        setTimeout(() => location.hash.startsWith('#/gastos') && openBudgetForm(), 450);
       }, 250);
     }
   }
