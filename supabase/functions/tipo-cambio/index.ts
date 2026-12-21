@@ -5,11 +5,20 @@
 // Despliegue:  supabase functions deploy tipo-cambio --no-verify-jwt
 // (es un dato público, no necesita sesión)
 
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-device-token',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
-};
+// CORS: solo la app (producción, sus vistas previas y localhost). Más orígenes: secreto ORIGENES_PERMITIDOS (separados por comas).
+const ORIGENES = ['https://viaje-espana-ashy.vercel.app', 'http://localhost:8123', 'http://127.0.0.1:8123', ...(Deno.env.get('ORIGENES_PERMITIDOS') ?? '').split(',').map((s) => s.trim()).filter(Boolean)];
+const PREVIEW = /^https:\/\/viaje-espana-[a-z0-9-]+-cbs-56be\.vercel\.app$/;
+function corsFor(req: Request, methods: string) {
+  const origin = req.headers.get('Origin') ?? '';
+  const h: Record<string, string> = {
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-device-token',
+    'Access-Control-Allow-Methods': methods,
+    Vary: 'Origin',
+  };
+  if (ORIGENES.includes(origin) || PREVIEW.test(origin)) h['Access-Control-Allow-Origin'] = origin;
+  return h;
+}
+const jsonWith = (cors: Record<string, string>) => (obj: unknown, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 const MESES: Record<string, string> = {
   jan: '01', ene: '01', feb: '02', mar: '03', apr: '04', abr: '04', may: '05', jun: '06',
@@ -31,7 +40,9 @@ function parsePeriod(name: string) {
 let cache: { at: number; body: unknown } | null = null;
 
 Deno.serve(async (req) => {
+  const cors = corsFor(req, 'GET, OPTIONS');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'GET') return new Response(JSON.stringify({ error: 'Método no permitido' }), { status: 405, headers: { ...cors, 'Content-Type': 'application/json' } });
   try {
     if (cache && Date.now() - cache.at < 60 * 60 * 1000) {
       return new Response(JSON.stringify(cache.body), { headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -57,6 +68,7 @@ Deno.serve(async (req) => {
     cache = { at: Date.now(), body };
     return new Response(JSON.stringify(body), { headers: { ...cors, 'Content-Type': 'application/json' } });
   } catch (e) {
-    return new Response(JSON.stringify({ error: String((e as Error)?.message ?? e) }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
+    console.error('tipo-cambio', e);
+    return new Response(JSON.stringify({ error: 'No se pudo obtener el tipo de cambio' }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
   }
 });

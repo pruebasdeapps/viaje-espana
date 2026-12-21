@@ -21,15 +21,23 @@ const ANON = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const DOMINIO = Deno.env.get('FAMILIA_EMAIL_DOMAIN') ?? 'familia.viaje-espana.app';
 
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-device-token',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
-
-function json(obj: unknown, status = 200) {
-  return new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+// CORS: solo la app (producción, sus vistas previas y localhost). Más orígenes: secreto ORIGENES_PERMITIDOS (separados por comas).
+const ORIGENES = ['https://viaje-espana-ashy.vercel.app', 'http://localhost:8123', 'http://127.0.0.1:8123', ...(Deno.env.get('ORIGENES_PERMITIDOS') ?? '').split(',').map((s) => s.trim()).filter(Boolean)];
+const PREVIEW = /^https:\/\/viaje-espana-[a-z0-9-]+-cbs-56be\.vercel\.app$/;
+function corsFor(req: Request, methods: string) {
+  const origin = req.headers.get('Origin') ?? '';
+  const h: Record<string, string> = {
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-device-token',
+    'Access-Control-Allow-Methods': methods,
+    Vary: 'Origin',
+  };
+  if (ORIGENES.includes(origin) || PREVIEW.test(origin)) h['Access-Control-Allow-Origin'] = origin;
+  return h;
 }
+const jsonWith = (cors: Record<string, string>) => (obj: unknown, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MIN_PASSWORD = 8;
 
 // Código legible de 8 caracteres sin letras confusas (0/O, 1/I/L)
 function newCode() {
@@ -54,6 +62,8 @@ function slug(nombre: string) {
 }
 
 Deno.serve(async (req) => {
+  const cors = corsFor(req, 'POST, OPTIONS');
+  const json = jsonWith(cors);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
 
@@ -90,8 +100,8 @@ Deno.serve(async (req) => {
       const nombre = String(body.nombre ?? '').trim();
       const password = String(body.password ?? '');
       const rol = body.rol === 'admin' ? 'admin' : 'miembro';
-      if (!nombre) return json({ error: 'Falta el nombre' }, 400);
-      if (password.length < 6) return json({ error: 'La contraseña debe tener al menos 6 caracteres' }, 400);
+      if (!nombre || nombre.length > 40) return json({ error: 'El nombre es obligatorio (máximo 40 caracteres)' }, 400);
+      if (password.length < MIN_PASSWORD || password.length > 72) return json({ error: `La contraseña debe tener entre ${MIN_PASSWORD} y 72 caracteres` }, 400);
       const { data: dup } = await admin.from('profiles').select('user_id').ilike('nombre', nombre).maybeSingle();
       if (dup) return json({ error: 'Ya existe un perfil con ese nombre' }, 409);
 
@@ -116,7 +126,8 @@ Deno.serve(async (req) => {
 
     if (accion === 'contrasena') {
       const password = String(body.password ?? '');
-      if (password.length < 6) return json({ error: 'La contraseña debe tener al menos 6 caracteres' }, 400);
+      if (password.length < MIN_PASSWORD || password.length > 72) return json({ error: `La contraseña debe tener entre ${MIN_PASSWORD} y 72 caracteres` }, 400);
+      if (!UUID.test(String(body.user_id ?? ''))) return json({ error: 'Usuario no válido' }, 400);
       const { error } = await admin.auth.admin.updateUserById(String(body.user_id), { password });
       if (error) return json({ error: error.message }, 400);
       return json({ ok: true });
@@ -124,6 +135,7 @@ Deno.serve(async (req) => {
 
     if (accion === 'eliminar') {
       const id = String(body.user_id ?? '');
+      if (!UUID.test(id)) return json({ error: 'Usuario no válido' }, 400);
       if (id === who.user.id) return json({ error: 'No puedes eliminar tu propio perfil' }, 400);
       const { error } = await admin.auth.admin.deleteUser(id);
       if (error) return json({ error: error.message }, 400);
@@ -139,6 +151,7 @@ Deno.serve(async (req) => {
 
     if (accion === 'nuevo_codigo') {
       const id = String(body.user_id ?? '');
+      if (!UUID.test(id)) return json({ error: 'Usuario no válido' }, 400);
       const code = newCode();
       const { error } = await admin.from('access_codes').upsert({ user_id: id, code, updated_at: new Date().toISOString() });
       if (error) return json({ error: error.message }, 400);
@@ -153,6 +166,7 @@ Deno.serve(async (req) => {
     }
 
     if (accion === 'revocar_dispositivo') {
+      if (!/^\d{1,12}$/.test(String(body.id ?? '')) && !UUID.test(String(body.id ?? ''))) return json({ error: 'Dispositivo no válido' }, 400);
       const { error } = await admin.from('devices').delete().eq('id', String(body.id ?? ''));
       if (error) return json({ error: error.message }, 400);
       return json({ ok: true });
@@ -160,6 +174,7 @@ Deno.serve(async (req) => {
 
     return json({ error: 'Acción desconocida' }, 400);
   } catch (e) {
-    return json({ error: String((e as Error)?.message ?? e) }, 500);
+    console.error('admin-usuarios', e);
+    return json({ error: 'Error interno' }, 500);
   }
 });

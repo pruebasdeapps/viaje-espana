@@ -205,7 +205,7 @@ export async function adminCall(accion, payload = {}) {
 
 // Cada persona puede cambiar su propia contraseña.
 export async function changeMyPassword(password) {
-  if (!password || password.length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres');
+  if (!password || password.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres');
   const res = await fetch(base() + '/auth/v1/user', {
     method: 'PUT',
     headers: await headers(),

@@ -252,7 +252,7 @@ function passwordForm({ title, nombreFijo, onSubmit }) {
   const fields = [];
   if (!nombreFijo) fields.push({ name: 'nombre', label: 'Nombre', required: true, section: 'Perfil', type: 'combobox', options: FAMILIA_PREDETERMINADA });
   fields.push(
-    { name: 'password', label: 'Contraseña', type: 'password', required: true, section: 'Acceso', attrs: { autocomplete: 'new-password', minlength: 6 } },
+    { name: 'password', label: 'Contraseña', type: 'password', required: true, section: 'Acceso', attrs: { autocomplete: 'new-password', minlength: 8 } },
     { name: 'password2', label: 'Repetir', type: 'password', required: true, section: 'Acceso', attrs: { autocomplete: 'new-password' } }
   );
   openForm({
@@ -260,7 +260,7 @@ function passwordForm({ title, nombreFijo, onSubmit }) {
     fields,
     submitText: 'Guardar',
     onSubmit: async (data) => {
-      if (data.password.length < 6) throw new Error('Mínimo 6 caracteres');
+      if (data.password.length < 8) throw new Error('Mínimo 8 caracteres');
       if (data.password !== data.password2) throw new Error('Las contraseñas no coinciden');
       await onSubmit({ nombre: nombreFijo || data.nombre, password: data.password });
     },
