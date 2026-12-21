@@ -15,8 +15,12 @@ function headers(extra = {}) {
   };
 }
 
+// Mismo límite que el bucket «entradas» en Supabase (25 MB).
+export const MAX_ARCHIVO = 25 * 1024 * 1024;
+
 export async function uploadFile(bucket, path, file, contentType) {
   if (!SYNC_ENABLED) throw new Error('Sincronización no configurada');
+  if (file && file.size > MAX_ARCHIVO) throw new Error('El archivo pesa más de 25 MB');
   await ensureFreshSession();
   const res = await fetch(`${base()}/storage/v1/object/${bucket}/${path}`, {
     method: 'POST',
@@ -31,7 +35,7 @@ export async function uploadFile(bucket, path, file, contentType) {
   return path;
 }
 
-export async function signedUrl(bucket, path, expiresIn = 3600) {
+export async function signedUrl(bucket, path, expiresIn = 300) {
   await ensureFreshSession();
   const res = await fetch(`${base()}/storage/v1/object/sign/${bucket}/${path}`, {
     method: 'POST',

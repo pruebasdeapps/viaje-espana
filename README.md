@@ -41,7 +41,7 @@ La búsqueda (lupa de la barra superior) cubre itinerario, lugares, gastos, rese
 │  ├─ weather.js           # Tiempo con Open-Meteo
 │  ├─ split.js, fx.js      # Reparto de gastos y tipo de cambio
 │  └─ modules/             # Una pantalla por archivo
-├─ supabase/               # SQL, migraciones y funciones (acceso, admin-usuarios, ai, tipo-cambio)
+├─ supabase/               # SQL, migraciones y funciones (acceso, admin-usuarios, tipo-cambio)
 ├─ tests/                  # Pruebas con Node
 └─ vendor/                 # Librerías incluidas (sin CDN)
 ```
@@ -67,8 +67,6 @@ Abre `http://localhost:8123`. Pruebas: `node tests/split.test.mjs` y `node tests
    supabase functions deploy admin-usuarios
    supabase functions deploy acceso
    supabase functions deploy tipo-cambio --no-verify-jwt
-   supabase functions deploy ai
-   supabase secrets set DEEPSEEK_API_KEY=sk-...     # para el asistente
    ```
 3. Pega la URL del proyecto y la clave `anon public` en `js/config.js`.
 4. **Auth → Sign In / Providers → Email:** desactiva *Allow new users to sign up*.
@@ -81,13 +79,24 @@ Sin configurar Supabase la app funciona igual en modo **solo local**.
 
 ### Seguridad
 
-- Solo los perfiles creados por el administrador pueden entrar (registro público desactivado).
-- Cada móvil debe autorizarse con el código personal; la base de datos rechaza
-  peticiones de móviles no autorizados aunque tengan la contraseña.
-- 5 intentos fallidos de código → bloqueo de 15 minutos. El administrador puede revocar móviles.
-- Cabeceras de seguridad y CSP estricta en `vercel.json`. Si se añade un servicio externo,
-  hay que permitir su dominio en `connect-src`.
-- Ninguna clave secreta en el navegador: la de IA y la de servicio viven en Supabase.
+- **Acceso:** solo entran los perfiles creados por el administrador (registro público desactivado).
+  Contraseñas de 8 caracteres o más, guardadas con hash por Supabase Auth. Cada móvil debe
+  autorizarse con un código personal; 5 fallos → bloqueo de 15 minutos; el administrador puede revocar móviles.
+- **Base de datos:** RLS activo en todas las tablas y en el bucket privado `entradas`
+  (archivos de hasta 25 MB, enlaces firmados de 5 minutos). `access_codes` y `access_attempts`
+  no tienen políticas: solo las funciones del servidor las leen.
+- **Claves:** el navegador solo tiene la clave pública (`sb_publishable_…`). La de servicio vive en Supabase.
+  No hay secretos en el repositorio ni en su historial; `.gitignore` excluye `.env*`, `*.key` y `*.local.js`.
+- **Servidor:** las funciones validan y limitan lo que reciben, aceptan peticiones solo desde la app
+  (CORS restringido a producción, sus vistas previas y localhost; más orígenes con el secreto
+  `ORIGENES_PERMITIDOS`) y no devuelven detalles internos en los errores.
+- **Navegador:** CSP estricta sin scripts en línea, HTTPS forzado (HSTS), anti-iframe, `nosniff`,
+  política de referrer y de recursos entre orígenes en `vercel.json`. Si se añade un servicio
+  externo, hay que permitir su dominio en `connect-src`. No se usan cookies, así que no aplica CSRF.
+- **Dependencias:** librerías incluidas en `vendor/` (pdf.js 4.10, jsPDF 4.2, Leaflet 1.9.4, fflate, bwip-js).
+  Al actualizarlas, comprobar sus avisos de seguridad.
+- **Pendiente en el panel de Supabase:** activar *Leaked password protection* (Auth → Providers → Email)
+  y, si alguna vez se usó, revocar la clave de DeepSeek.
 
 ## Tiempo
 

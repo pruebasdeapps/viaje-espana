@@ -11,12 +11,20 @@ const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const MAX_FALLOS = 5;
 const VENTANA_MIN = 15;
 
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-device-token',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
-const json = (obj: unknown, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+// CORS: solo la app (producción, sus vistas previas y localhost). Más orígenes: secreto ORIGENES_PERMITIDOS (separados por comas).
+const ORIGENES = ['https://viaje-espana-ashy.vercel.app', 'http://localhost:8123', 'http://127.0.0.1:8123', ...(Deno.env.get('ORIGENES_PERMITIDOS') ?? '').split(',').map((s) => s.trim()).filter(Boolean)];
+const PREVIEW = /^https:\/\/viaje-espana-[a-z0-9-]+-cbs-56be\.vercel\.app$/;
+function corsFor(req: Request, methods: string) {
+  const origin = req.headers.get('Origin') ?? '';
+  const h: Record<string, string> = {
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-device-token',
+    'Access-Control-Allow-Methods': methods,
+    Vary: 'Origin',
+  };
+  if (ORIGENES.includes(origin) || PREVIEW.test(origin)) h['Access-Control-Allow-Origin'] = origin;
+  return h;
+}
+const jsonWith = (cors: Record<string, string>) => (obj: unknown, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 async function sha256(text: string) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -35,6 +43,8 @@ function sameText(a: string, b: string) {
 const normalize = (c: string) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 Deno.serve(async (req) => {
+  const cors = corsFor(req, 'POST, OPTIONS');
+  const json = jsonWith(cors);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
   try {
@@ -46,7 +56,8 @@ Deno.serve(async (req) => {
     const admin = createClient(URL, SERVICE, { auth: { persistSession: false } });
     const body = await req.json().catch(() => ({}));
     const token = String(body.device_token ?? '');
-    if (token.length < 32) return json({ error: 'Dispositivo no válido' }, 400);
+    if (token.length < 32 || token.length > 200) return json({ error: 'Dispositivo no válido' }, 400);
+    if (String(body.codigo ?? '').length > 40) return json({ error: 'Código no válido' }, 400);
 
     const desde = new Date(Date.now() - VENTANA_MIN * 60000).toISOString();
     const { count } = await admin.from('access_attempts').select('id', { count: 'exact', head: true }).eq('user_id', uid).eq('ok', false).gte('created_at', desde);
@@ -69,6 +80,7 @@ Deno.serve(async (req) => {
     if (error) throw error;
     return json({ ok: true });
   } catch (e) {
-    return json({ error: String((e as Error)?.message ?? e) }, 500);
+    console.error('acceso', e);
+    return json({ error: 'Error interno' }, 500);
   }
 });
