@@ -1097,3 +1097,12 @@ button.copybtn > span, button.copybtn > svg { color: inherit !important; font-si
 .catdet__yolista { margin-top: 6px; }
 .catdet__yolista .catdet__fila { border-color: color-mix(in srgb, var(--accent) 20%, transparent); }
 .catdet__fila > [class*="avatar"] { flex: none !important; }
+
+/* Barra inferior: deslizar el dedo entre botones, el que está bajo el dedo crece */
+#tabbar { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.tabbar--arrastre .tab:not(.tab--add) { opacity: .55; }
+.tabbar--arrastre .tab.tab--hover { opacity: 1; }
+.tab.tab--hover:not(.tab--add) .tab__ic { transform: scale(1.28) translateY(-4px); background: color-mix(in srgb, var(--ink) 12%, var(--bg)) !important; color: var(--ink) !important; box-shadow: 0 6px 16px rgba(16, 24, 40, .16); transition: transform .2s cubic-bezier(.2, 1.4, .4, 1), background-color .15s ease; animation: none; }
+.tab.tab--hover:not(.tab--add) .tab__ic svg { color: var(--ink) !important; }
+.tab--add.tab--hover .tab__plus { transform: scale(1.15); transition: transform .2s cubic-bezier(.2, 1.4, .4, 1); }
+:root[data-theme="dark"] .tab.tab--hover:not(.tab--add) .tab__ic { background: rgba(255, 255, 255, .2) !important; color: #fff !important; }

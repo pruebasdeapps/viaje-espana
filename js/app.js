@@ -9,6 +9,7 @@ import { openSearch } from './modules/buscar.js';
 import { chipClima } from './climaBarra.js';
 import { iniciarIndicadores } from './indicador.js';
 import { iniciarPlegado } from './plegado.js';
+import { iniciarTabDeslizar } from './tabdeslizar.js';
 
 import * as hoy from './modules/hoy.js';
 import * as itinerario from './modules/itinerario.js';
@@ -695,6 +696,7 @@ async function boot() {
   window.addEventListener('scroll', updateScrolled, { passive: true });
   iniciarIndicadores();
   iniciarPlegado();
+  iniciarTabDeslizar();
 
   let authPendiente = false;
   window.addEventListener('viaje:auth', () => {
