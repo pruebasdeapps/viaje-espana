@@ -48,7 +48,7 @@ const TABS = [
   { key: 'mas', label: 'Más', icon: 'mas' },
 ];
 
-const SECONDARY = ['documentos', 'notas', 'enlaces', 'hospedajes', 'ajustes', 'recordatorios', 'seguro'];
+const SECONDARY = ['documentos', 'notas', 'enlaces', 'hospedajes', 'ajustes', 'recordatorios', 'seguro', 'cartera', 'frases', 'compartido'];
 
 function currentRoute() {
   const key = (location.hash.replace(/^#\/?/, '') || 'hoy').split('/')[0];
@@ -173,6 +173,10 @@ function renderView() {
   const keepScroll = lastRenderedKey === key ? window.scrollY : 0;
   const animate = lastRenderedKey !== key;
   lastRenderedKey = key;
+  // Desplegables sin memoria propia: si la misma pantalla se redibuja, siguen como estaban.
+  const SUELTOS = 'details.more-settings, details.wk__sel';
+  const clave = (d) => d.querySelector('summary').textContent.replace(/\d+/g, '').slice(0, 12);
+  const abiertos = animate ? [] : [...view.querySelectorAll(SUELTOS)].filter((d) => d.open).map((d) => (d.matches('.wk__sel') ? 'wk' : clave(d)));
   clear(view);
 
   const titleWrap = h(
@@ -193,6 +197,7 @@ function renderView() {
     content = h('div', { class: 'empty' }, h('p', {}, 'No se pudo mostrar esta sección. Vuelve a intentarlo.'));
   }
   view.append(h('div', { class: 'page' + (animate ? ' page--enter' : '') + ' page--' + key }, titleWrap, content));
+  if (abiertos.length) for (const d of view.querySelectorAll(SUELTOS)) if (abiertos.includes(d.matches('.wk__sel') ? 'wk' : clave(d))) d.open = true;
   if (keepScroll) window.scrollTo({ top: keepScroll });
 }
 
@@ -405,6 +410,16 @@ function applyTheme() {
 }
 
 let renderQueued = false;
+// Si llegan datos de otra persona mientras se escribe en la pantalla, se espera a que termine para no borrarle el texto.
+function escribiendo() {
+  const a = document.activeElement;
+  return !!a && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea') && !!a.closest('#view');
+}
+function alLlegarDatos(remoto) {
+  if (remoto && escribiendo()) document.activeElement.addEventListener('blur', () => queueRender(), { once: true });
+  else queueRender();
+}
+
 function queueRender() {
   if (renderQueued) return;
   renderQueued = true;
@@ -483,7 +498,7 @@ function setupSwipeNav() {
       y0 = e.touches[0].clientY;
       edge = !IOS && (x0 < 24 || x0 > window.innerWidth - 24);
       const t = e.target;
-      ok = !(t.closest && t.closest('input, textarea, select, .chips--scroll, .daystrip, .tour, .cam, .docview, .sheet-overlay'));
+      ok = !(t.closest && t.closest('input, textarea, select, .chips--scroll, .daystrip, .tour, .cam, .docview, .sheet-overlay, #tabbar'));
       if (edge) ok = true;
     },
     { passive: true }
@@ -606,7 +621,7 @@ async function boot() {
   }
   updateScrolled();
 
-  subscribe(queueRender);
+  subscribe(alLlegarDatos);
   onFx(() => queueRender());
   startReminderLoop();
   window.addEventListener('online', () => flushUploads().catch(() => {}));

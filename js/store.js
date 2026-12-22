@@ -5,15 +5,6 @@ import { get as getSetting } from './settings.js';
 const listeners = new Set();
 let cache = new Map();
 let syncHook = null;
-let version = 0;
-
-export function getVersion() {
-  return version;
-}
-
-function bump() {
-  version++;
-}
 
 async function loadSeed() {
   let data = [];
@@ -41,8 +32,8 @@ export function subscribe(fn) {
   return () => listeners.delete(fn);
 }
 
-function emit() {
-  for (const fn of listeners) fn();
+function emit(remoto = false) {
+  for (const fn of listeners) fn(remoto);
 }
 
 function notify(item) {
@@ -84,7 +75,7 @@ const DEDUPE_KEYS = {
   hospedajes: (x) => [x.nombre, x.fecha_in].join('|'),
   checklist: (x) => [x.titulo, x.categoria].join('|'),
   enlaces: (x) => [x.titulo, x.url].join('|'),
-  notas: (x) => [x.fecha, x.titulo].join('|'),
+  notas: (x) => [x.fecha, x.titulo, x.contenido || '', x.autor || ''].join('|'),
   documentos: (x) => [x.tipo, x.titulo, x.fecha, x.asignado || '', x.numero || ''].join('|'),
 };
 
@@ -106,7 +97,8 @@ export async function dedupeLocal() {
   const removed = [];
   for (const list of groups.values()) {
     if (list.length < 2) continue;
-    list.sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+    // El desempate por id hace que todos los móviles conserven la misma copia.
+    list.sort((a, b) => (a.created_at || '').localeCompare(b.created_at || '') || a.id.localeCompare(b.id));
     for (let i = 1; i < list.length; i++) {
       const del = { ...list[i], deleted: true, updated_at: new Date().toISOString() };
       cache.set(del.id, del);
@@ -116,7 +108,6 @@ export async function dedupeLocal() {
   }
   lastDedupeCount = removed.length;
   if (removed.length) {
-    bump();
     for (const it of removed) notify(it);
     emit();
   }
@@ -164,10 +155,16 @@ export function allLocal() {
   return [...cache.values()];
 }
 
+// Hora de la edición: siempre posterior a la versión que se está cambiando, aunque el reloj de otro móvil vaya adelantado.
+function horaEdicion(previo) {
+  const antes = previo && previo.updated_at ? new Date(previo.updated_at).getTime() : 0;
+  return new Date(Math.max(Date.now(), (antes || 0) + 1)).toISOString();
+}
+
 export async function save(collection, data) {
-  const now = new Date().toISOString();
   const id = data.id || uid();
   const existing = cache.get(id) || {};
+  const now = horaEdicion(existing);
   const item = {
     ...existing,
     ...data,
@@ -181,7 +178,6 @@ export async function save(collection, data) {
   if (!existing.created_by && !data.created_by) item.created_by = item.updated_by;
   cache.set(id, item);
   await putItem(item);
-  bump();
   notify(item);
   emit();
   return item;
@@ -190,10 +186,9 @@ export async function save(collection, data) {
 export async function remove(id) {
   const existing = cache.get(id);
   if (!existing) return;
-  const item = { ...existing, deleted: true, updated_at: new Date().toISOString() };
+  const item = { ...existing, deleted: true, updated_at: horaEdicion(existing) };
   cache.set(id, item);
   await putItem(item);
-  bump();
   notify(item);
   emit();
 }
@@ -214,7 +209,7 @@ export async function applyRemote(remoteItems) {
   }
   if (toStore.length) {
     await putItems(toStore);
-    emit();
+    emit(true);
   }
   return changed;
 }
@@ -246,8 +241,7 @@ export async function importJSON(text) {
   }));
   await putItems(normalized);
   for (const item of normalized) cache.set(item.id, item);
-  bump();
-  if (normalized.length) notify(normalized[0]);
+  for (const item of normalized) notify(item);
   emit();
   return normalized.length;
 }
@@ -260,6 +254,5 @@ export async function resetAll() {
     await seed(data);
     for (const item of cache.values()) notify(item);
   }
-  bump();
   emit();
 }
