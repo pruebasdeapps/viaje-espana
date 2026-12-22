@@ -19,4 +19,5 @@ export function aplicarCristal(nivel = nivelCristal()) {
   r.setProperty('--lg-tarj', (1 - 0.5 * t).toFixed(3));
   r.setProperty('--lg-fondo', (0.3 + 0.7 * t).toFixed(3));
   document.documentElement.setAttribute('data-glass', t < 0.34 ? 'baja' : t < 0.7 ? 'media' : 'alta');
+  window.dispatchEvent(new Event('viaje:cristal'));
 }
