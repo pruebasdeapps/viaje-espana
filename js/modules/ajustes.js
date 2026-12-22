@@ -614,6 +614,18 @@ export function render() {
                 { value: 'dark', label: 'Oscuro' },
               ],
               onChange: (v) => set('theme', v),
+            }),
+            pickerRow({
+              iconName: 'tema',
+              iconColor: 'tint',
+              title: 'Transparencia',
+              value: get('transparencia') || 'media',
+              options: [
+                { value: 'baja', label: 'Baja' },
+                { value: 'media', label: 'Media' },
+                { value: 'alta', label: 'Alta' },
+              ],
+              onChange: (v) => set('transparencia', v),
             })
           )
         )
@@ -645,6 +657,18 @@ export function render() {
             { value: 'dark', label: 'Oscuro' },
           ],
           onChange: (v) => set('theme', v),
+        }),
+        pickerRow({
+          iconName: 'tema',
+          iconColor: 'tint',
+          title: 'Transparencia',
+          value: get('transparencia') || 'media',
+          options: [
+            { value: 'baja', label: 'Baja' },
+            { value: 'media', label: 'Media' },
+            { value: 'alta', label: 'Alta' },
+          ],
+          onChange: (v) => set('transparencia', v),
         }),
         textRow({
           iconName: 'casa',

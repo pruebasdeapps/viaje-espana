@@ -1106,3 +1106,18 @@ button.copybtn > span, button.copybtn > svg { color: inherit !important; font-si
 .tab.tab--hover:not(.tab--add) .tab__ic svg { color: var(--ink) !important; }
 .tab--add.tab--hover .tab__plus { transform: scale(1.15); transition: transform .2s cubic-bezier(.2, 1.4, .4, 1); }
 :root[data-theme="dark"] .tab.tab--hover:not(.tab--add) .tab__ic { background: rgba(255, 255, 255, .2) !important; color: #fff !important; }
+
+/* ===== Nivel de transparencia (Configuración → Transparencia) ===== */
+:root, :root[data-glass="media"] { --glass-mix: 58%; --glass-blur: 10px; --glass-hoja: 94%; --glass-tarj: 100%; }
+:root[data-glass="baja"] { --glass-mix: 94%; --glass-blur: 6px; --glass-hoja: 100%; --glass-tarj: 100%; }
+:root[data-glass="alta"] { --glass-mix: 34%; --glass-blur: 16px; --glass-hoja: 82%; --glass-tarj: 86%; }
+.appbar { background: color-mix(in srgb, var(--bg) var(--glass-mix), transparent) !important; -webkit-backdrop-filter: saturate(160%) blur(var(--glass-blur)) !important; backdrop-filter: saturate(160%) blur(var(--glass-blur)) !important; }
+.tabbar { background: color-mix(in srgb, var(--bg) calc(var(--glass-mix) + 4%), transparent) !important; -webkit-backdrop-filter: saturate(160%) blur(var(--glass-blur)) !important; backdrop-filter: saturate(160%) blur(var(--glass-blur)) !important; }
+.appbar .nav-btn--icon { background: color-mix(in srgb, var(--surface) calc(var(--glass-mix) - 10%), transparent) !important; }
+/* Hojas (formularios, detalles): el mismo cristal, más suave para que se lea bien */
+.sheet { background: color-mix(in srgb, var(--bg) var(--glass-hoja), transparent) !important; -webkit-backdrop-filter: saturate(160%) blur(calc(var(--glass-blur) * 2)); backdrop-filter: saturate(160%) blur(calc(var(--glass-blur) * 2)); }
+/* Tarjetas: solo se vuelven translúcidas con transparencia alta */
+:root[data-glass="alta"] .list, :root[data-glass="alta"] .grupo-res, :root[data-glass="alta"] .hm-tile, :root[data-glass="alta"] .hm-count, :root[data-glass="alta"] .opt, :root[data-glass="alta"] .catdet__pago {
+  background: color-mix(in srgb, var(--surface) var(--glass-tarj), transparent) !important;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
