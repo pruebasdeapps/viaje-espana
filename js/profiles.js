@@ -33,10 +33,6 @@ function write(key, value) {
 function emit() {
   for (const fn of listeners) fn(myProfile());
 }
-export function onProfile(fn) {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
 
 export function profilesMode() {
   return mode;
@@ -175,17 +171,6 @@ export async function loadMyProfile() {
 export function clearProfile() {
   write(KEY_ME, null);
   emit();
-}
-
-export async function claimAdmin(nombre) {
-  const res = await fetch(base() + '/rest/v1/rpc/reclamar_admin', {
-    method: 'POST',
-    headers: await headers(),
-    body: JSON.stringify({ p_nombre: nombre }),
-  });
-  const body = await res.json().catch(() => null);
-  if (!res.ok) throw new Error((body && (body.message || body.msg)) || 'No se pudo configurar el administrador');
-  return loadMyProfile();
 }
 
 // Llamadas de administrador (función de servidor con la clave de servicio).

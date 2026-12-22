@@ -3,7 +3,7 @@ import { grupoPlegable } from '../plegable.js';
 import { h, openForm, confirmDialog, fmtDate, fmtMoney, toast, attachContextMenu, todayISO } from '../ui.js';
 import { openExternal } from '../platform.js';
 import { list as storeList, save, remove } from '../store.js';
-import { section, row, list, empty, placeActions } from './common.js';
+import { row, list, empty, placeActions } from './common.js';
 
 export const meta = { key: 'hospedajes', label: 'Hospedaje', icon: 'casa' };
 

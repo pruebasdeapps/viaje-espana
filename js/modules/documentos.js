@@ -1,7 +1,7 @@
 import { h, openForm, confirmDialog, fmtDate, fmtMoney, toast, attachContextMenu, openSheet, exitOverlay } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting } from '../settings.js';
-import { section, row, list, empty, badge, chips } from './common.js';
+import { section, row, list, empty, badge } from './common.js';
 import { mapUrl, openExternal } from '../platform.js';
 import { uploadFile, signedUrl, downloadFile, removeFile as removeStorageFile } from '../storage.js';
 import { putFile, getFile, deleteFile as deleteCachedFile, listFileKeys } from '../db.js';
@@ -13,7 +13,7 @@ import { isAdmin } from '../profiles.js';
 import * as hospedajes from './hospedajes.js';
 import * as seguro from './seguro.js';
 import { fichaVuelo, abrirCheckinCopiando } from '../checkin.js';
-import { NOMBRES_AEROLINEA, aerolineaDe, checkinUrl, checkinTexto, pasajerosDe, esDe } from '../aerolineas.js';
+import { NOMBRES_AEROLINEA, aerolineaDe, checkinUrl, pasajerosDe, esDe } from '../aerolineas.js';
 
 export const meta = { key: 'documentos', label: 'Reservas', icon: 'documentos' };
 
@@ -30,7 +30,7 @@ const TYPE_STYLE = {
 };
 const FILE_LABEL = { pdf: 'PDF', pkpass: 'Pass', imagen: 'Imagen', otro: 'Archivo' };
 
-let tipoFilter = '';
+let tipoInicial = '';
 const gruposAbiertos = new Set(); // por defecto todos los grupos van plegados
 const tarjetasAbiertas = new Set();
 let vistaMios = null; // null = según el perfil (miembros ven primero lo suyo)
@@ -88,7 +88,7 @@ export function create() {
   if (!isAdmin()) return void toast('Solo el administrador cambia las reservas, fechas y vuelos', 'info');
   openForm({
     title: 'Nueva reserva',
-    values: { tipo: tipoFilter || '' },
+    values: { tipo: tipoInicial || '' },
     fields: FIELDS(),
     onSubmit: async (data) => {
       const saved = await save('documentos', data);
@@ -542,17 +542,9 @@ export function render() {
         section('Póliza adjunta', list(...pol.map((d) => row({ iconName: 'candado', iconColor: 'olive', title: d.titulo, sub: d.numero ? 'Ref ' + d.numero : null, accessory: d.archivo ? badge((offline.has(d.archivo) ? '✓ ' : '') + archivoLabel(d.archivo_tipo), offline.has(d.archivo) ? 'green' : 'sea') : null, chevron: true, onClick: () => (d.archivo ? openArchivo(d) : edit(d)) }))))
       );
     }
-    frag.append(h('button', { class: 'btn btn--block', type: 'button', style: { marginTop: '12px' }, onClick: () => { tipoFilter = 'Seguro'; create(); tipoFilter = ''; } }, icon('clip', { size: 18, strokeWidth: 2 }), 'Adjuntar PDF de la póliza'));
+    frag.append(h('button', { class: 'btn btn--block', type: 'button', style: { marginTop: '12px' }, onClick: () => { tipoInicial = 'Seguro'; create(); tipoInicial = ''; } }, icon('clip', { size: 18, strokeWidth: 2 }), 'Adjuntar PDF de la póliza'));
   } else frag.append(renderReservas());
   return frag;
-}
-
-export function openEntradas() {
-  grupo = 'reservas';
-  tipoFilter = 'Entrada';
-  vistaMios = false;
-  if ((location.hash || '').startsWith('#/documentos')) refresh();
-  else location.hash = '#/documentos';
 }
 
 function renderReservas() {
@@ -588,32 +580,12 @@ function renderReservas() {
       )
     )
   );
-  const tipoCounts = new Map();
-  for (const d of all) tipoCounts.set(d.tipo || 'Otro', (tipoCounts.get(d.tipo || 'Otro') || 0) + 1);
-  if (tipoFilter && !tipoCounts.has(tipoFilter)) {
-    if (tipoFilter !== 'Entrada') tipoFilter = '';
-  }
-  if (false && (tipoCounts.size > 1 || tipoFilter)) {
-    fragment.append(
-      chips(
-        [{ value: '', label: 'Todo', count: all.length }, ...TIPOS.filter((t) => tipoCounts.has(t) || t === tipoFilter).map((t) => ({ value: t, label: t, count: tipoCounts.get(t) || 0 }))],
-        tipoFilter,
-        (v) => {
-          tipoFilter = v;
-          refresh();
-        },
-        { className: 'chips--scroll' }
-      )
-    );
-  }
-
   if (!all.length) {
     fragment.append(empty('documentos', 'Guarda aquí vuelos, hoteles y entradas.', 'Añadir reserva', create));
     return fragment;
   }
 
   let items = all;
-  if (tipoFilter) items = items.filter((d) => (d.tipo || 'Otro') === tipoFilter);
   if (vistaMios && person) items = items.filter((d) => esDe(d, person));
 
   if (!items.length) {

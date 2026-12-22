@@ -7,10 +7,6 @@ export function isIOS() {
   );
 }
 
-export function isAndroid() {
-  return /Android/.test(navigator.userAgent);
-}
-
 const q = (s) => encodeURIComponent(String(s == null ? '' : s).trim());
 
 function coords(lugar) {
@@ -78,14 +74,6 @@ export function photosUrl(lugar) {
   return `https://www.google.com/search?tbm=isch&q=${name}`;
 }
 
-export function searchUrl(query) {
-  return `https://www.google.com/search?q=${q(query)}`;
-}
-
-export function mapsSearchUrl(query) {
-  return `https://www.google.com/maps/search/?api=1&query=${q(query)}`;
-}
-
 export function telUrl(phone) {
   return `tel:${String(phone).replace(/[^\d+]/g, '')}`;
 }
@@ -137,17 +125,6 @@ function icsEvent(act) {
     reminder ? 'END:VALARM' : '',
     'END:VEVENT',
   ].filter((l) => l !== '').join('\r\n');
-}
-
-export function ics(act) {
-  return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Brujula//ES',
-    'CALSCALE:GREGORIAN',
-    icsEvent(act),
-    'END:VCALENDAR',
-  ].join('\r\n');
 }
 
 export function icsExport(acts) {

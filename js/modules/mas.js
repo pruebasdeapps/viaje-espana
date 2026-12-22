@@ -1,9 +1,8 @@
-import { h, icon, todayISO, fmtDate } from '../ui.js';
+import { h, todayISO, fmtDate } from '../ui.js';
 import { list as storeList } from '../store.js';
 import { currentUser } from '../sync.js';
 import { SYNC_ENABLED } from '../config.js';
 import { section, row, list } from './common.js';
-import { startTour } from '../tour.js';
 import { isAdmin } from '../profiles.js';
 import { misDocumentos, detalle } from './cartera.js';
 import { abrirCheckins, checkinsPendientes } from '../checkin.js';

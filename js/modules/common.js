@@ -1,4 +1,4 @@
-import { h, icon, toast, fmtMoney } from '../ui.js';
+import { h, icon, toast } from '../ui.js';
 import { mapUrl, directionsUrl, streetViewUrl, photosUrl, telUrl, share, calendarUrl, openExternal } from '../platform.js';
 import { get as getSetting } from '../settings.js';
 
@@ -124,17 +124,6 @@ export function checkEl(checked, onChange, label = 'Marcar como hecho') {
   return btn;
 }
 
-export function statTile({ iconName, color = 'sea', label, value, sub, onClick }) {
-  return h(
-    onClick ? 'button' : 'div',
-    { class: 'stat stat--' + color + (onClick ? ' stat--link' : ''), type: onClick ? 'button' : null, onClick },
-    h('span', { class: 'stat__ic' }, icon(iconName, { size: 18, strokeWidth: 2 })),
-    h('span', { class: 'stat__value' }, value),
-    h('span', { class: 'stat__label' }, label),
-    sub ? h('span', { class: 'stat__sub' }, sub) : null
-  );
-}
-
 export function chips(options, active, onPick, { className = '' } = {}) {
   return h(
     'div',
@@ -151,19 +140,6 @@ export function chips(options, active, onPick, { className = '' } = {}) {
       );
     })
   );
-}
-
-export function progressRing(pct, size = 34) {
-  const r = 15.5;
-  const c = 2 * Math.PI * r;
-  const svg = `<svg viewBox="0 0 36 36" width="${size}" height="${size}" aria-hidden="true"><circle cx="18" cy="18" r="${r}" class="ring__track"/><circle cx="18" cy="18" r="${r}" class="ring__bar" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct / 100)}"/></svg>`;
-  return h('span', { class: 'ring' + (pct >= 100 ? ' ring--done' : ''), html: svg + `<b>${pct >= 100 ? '✓' : Math.round(pct) + ''}</b>` });
-}
-
-export function stars(rating) {
-  const n = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
-  if (!n) return null;
-  return h('span', { class: 'stars' }, ...Array.from({ length: 5 }, (_, i) => icon(i < n ? 'estrellaLlena' : 'estrella', { size: 13, fill: i < n })));
 }
 
 export function empty(iconName, message, actionLabel, action) {
@@ -214,23 +190,6 @@ export function placeActions(lugar, { calendarItem, extra = [] } = {}) {
   return [...items, ...extra];
 }
 
-export function mapButton(lugar) {
-  return h(
-    'button',
-    {
-      class: 'icon-btn',
-      title: 'Abrir en Google Maps',
-      type: 'button',
-      'aria-label': 'Abrir en Google Maps',
-      onClick: (e) => {
-        e.stopPropagation();
-        openExternal(mapUrl(lugar));
-      },
-    },
-    icon('navegar', { size: 20, strokeWidth: 1.9 })
-  );
-}
-
 export function switchEl(checked, onChange, label = 'Activar o desactivar') {
   return h(
     'label',
@@ -238,24 +197,6 @@ export function switchEl(checked, onChange, label = 'Activar o desactivar') {
     h('input', { type: 'checkbox', role: 'switch', 'aria-label': label, checked: !!checked, onChange: (e) => onChange(e.target.checked) }),
     h('span', {})
   );
-}
-
-export function barChart(items, { currency = 'EUR' } = {}) {
-  const max = Math.max(...items.map((i) => i.value), 0.01);
-  const wrap = h('div', { class: 'chart' });
-  for (const it of items) {
-    const pct = Math.max(5, Math.round((it.value / max) * 100));
-    wrap.append(
-      h(
-        'div',
-        { class: 'chart__col' },
-        h('span', { class: 'chart__val' }, fmtMoney(it.value, currency)),
-        h('div', { class: 'chart__track' }, h('div', { class: 'chart__bar' + (it.colorClass ? ' chart__bar--' + it.colorClass : ''), style: { height: pct + '%', background: it.color || null } })),
-        h('span', { class: 'chart__label' }, it.label)
-      )
-    );
-  }
-  return wrap;
 }
 
 // Selector del grupo «Plan»: Itinerario · Mapa · Lugares.

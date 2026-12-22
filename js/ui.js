@@ -112,12 +112,6 @@ export function addDaysISO(iso, n) {
   return localISO(d);
 }
 
-export function escapeHTML(str) {
-  return String(str == null ? '' : str).replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[c]));
-}
-
 let toastTimer = null;
 export function toast(message, kind = 'info') {
   let box = document.querySelector('.toast');
@@ -245,7 +239,6 @@ function attachSwipeDown(sheet, overlay) {
   let dragging = false;
   let armed = false;
   let t0 = 0;
-  const body = sheet.querySelector('.sheet__body') || sheet;
   const onStart = (e) => {
     if (e.touches.length !== 1) return;
     const inHandle = e.target.closest && e.target.closest('.sheet__grabber, .sheet__nav, .action-sheet__title');
@@ -530,7 +523,6 @@ function iconoSeccion(nombre = '') {
 
 function buildForm(fields, values) {
   const form = h('form', { class: 'form', novalidate: true });
-  let currentSection = null;
   let list = null;
 
   const addField = (field) => {
@@ -778,42 +770,6 @@ export function openForm({ title, fields, values = {}, onSubmit, submitText = 'G
   const first = sheet.querySelector('input:not([type=hidden]),select,textarea');
   if (first && window.innerWidth >= 640) setTimeout(() => first.focus(), 120);
   return form;
-}
-
-export function mapsUrl(lugar) {
-  const { lat = '', lng = '', direccion = '', nombre = '' } = lugar || {};
-  const hasCoords = lat !== '' && lng !== '' && lat != null && lng != null;
-  const query = hasCoords ? `${lat},${lng}` : `${nombre} ${direccion} España`.trim();
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-}
-
-export function emptyState(iconName, message, actionLabel, action) {
-  return h(
-    'div',
-    { class: 'empty' },
-    icon(iconName || 'mapa', { size: 44, strokeWidth: 1.4, cls: 'empty__icon' }),
-    h('p', {}, message),
-    actionLabel ? h('button', { class: 'btn btn--primary', onClick: action }, actionLabel) : null
-  );
-}
-
-export function openDocViewer(blob, { type = 'pdf', nombre = '' } = {}) {
-  const url = URL.createObjectURL(blob);
-  const overlay = h('div', { class: 'docview' });
-  const head = h(
-    'div',
-    { class: 'docview__head' },
-    h('button', { class: 'nav-btn docview__close', onClick: () => { URL.revokeObjectURL(url); closeTopOverlay(); } }, '‹ Volver'),
-    h('div', { class: 'docview__title' }, nombre || 'Documento')
-  );
-  const content = type === 'imagen'
-    ? h('img', { class: 'docview__img', src: url, alt: nombre || '' })
-    : h('iframe', { class: 'docview__frame', src: url });
-  overlay.append(head, content);
-  document.body.append(overlay);
-  lockScroll();
-  enterOverlay(overlay);
-  return overlay;
 }
 
 export function initials(name) {

@@ -6,15 +6,13 @@ import { currentUser } from './sync.js';
 
 const STEPS = [
   { title: '¡Hola{name}!', text: 'Te enseño la app en un minuto. Puedes saltar la guía cuando quieras y repetirla desde Configuración.' },
-  { route: 'hoy', target: '.hero-card', title: 'Tu viaje de un vistazo', text: 'Cuenta atrás, fechas, ruta y el clima del sitio donde estés. Durante el viaje verás el día en el que vais.' },
-  { route: 'hoy', target: '.qa', title: 'Accesos rápidos', text: 'Apunta un gasto, abre la calculadora de soles, mira el mapa o tus entradas con un toque.' },
-  { route: 'hoy', target: '.tabbar__inner', title: 'Las secciones', text: 'Hoy, Itinerario, Lugares y Gastos. En «Más» están Reservas, Recordatorios, Notas privadas y Configuración.' },
-  { route: 'gastos', target: '.tc-summary-wrap', title: 'Gastos como en Tricount', text: 'Lo que te corresponde a ti, el total del grupo y si debes o te deben. Debajo, cuánto es en soles.' },
-  { route: 'gastos', target: '.tabs--main', title: 'Saldos y cómo saldar', text: 'En «Saldos» verás quién debe a quién y podrás marcar un pago como hecho. En «Resumen» está el informe PDF.' },
-  { route: 'gastos', target: '.fab', title: 'Añadir un gasto', text: 'Con el botón + apuntas un gasto: a partes iguales, por partes o por importes, y con la foto del recibo.' },
-  { route: 'documentos', target: '.toolbar', title: 'Tus reservas', text: 'Toca una reserva para ver la tarjeta de embarque o la entrada. Con «Sin conexión» quedan guardadas en el móvil para el aeropuerto.' },
+  { route: 'hoy', target: '.hm-count', title: 'La cuenta atrás', text: 'Los días que faltan y el calendario del viaje. Toca un día marcado para ver qué hay previsto.' },
+  { route: 'hoy', target: '.clima', title: 'El tiempo', text: 'La temperatura de la ciudad donde estés, con la mínima y la máxima de hoy y de mañana.' },
+  { route: 'hoy', target: '.tabbar__inner', title: 'Las secciones', text: 'Inicio, Plan, Gastos y Más. Pulsa o desliza el dedo por la barra. Con el + añades cualquier cosa.' },
+  { route: 'gastos', target: '.tabs--main', title: 'Tus gastos', text: 'En «Gastos» están ordenados por semanas, en «Saldos» ves a quién debes o quién te debe, y en «Resumen» tienes las categorías y tu informe PDF.' },
+  { route: 'mas', target: '.list', title: 'Entradas y check-in', text: 'Tus entradas y billetes, el check-in de los vuelos y el seguro. Las entradas guardadas se abren también sin conexión.' },
   { route: 'hoy', target: 'button[aria-label="Buscar en el viaje"]', title: 'Buscar', text: 'Encuentra cualquier actividad, lugar, gasto o reserva escribiendo una palabra.' },
-  { title: '¡Listo!', text: 'Todo lo que guardes lo ve la familia al momento. ¡Buen viaje!' },
+  { title: '¡Listo!', text: 'Tus cambios se guardan solos en todos tus dispositivos. ¡Buen viaje!' },
 ];
 
 const key = () => 'viaje.tourDone.' + ((currentUser() && currentUser().id) || getSetting('currentPerson') || 'local');
@@ -62,9 +60,11 @@ export function startTour() {
       const r = el.getBoundingClientRect();
       const pad = 6;
       Object.assign(spot.style, { display: 'block', top: r.top - pad + 'px', left: r.left - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
-      const below = r.bottom + 200 < window.innerHeight;
-      card.style.top = below ? r.bottom + 16 + 'px' : '';
-      card.style.bottom = below ? '' : Math.max(16, window.innerHeight - r.top + 16) + 'px';
+      // Debajo si cabe, encima si cabe, y si no, pegada al borde inferior: nunca se corta.
+      const alto = card.offsetHeight;
+      const top = r.bottom + 16 + alto < window.innerHeight - 16 ? r.bottom + 16 : r.top - 16 - alto > 16 ? r.top - 16 - alto : window.innerHeight - alto - 16;
+      card.style.top = Math.max(16, top) + 'px';
+      card.style.bottom = '';
       card.classList.remove('tour__card--center');
       root.classList.remove('tour--dim');
     } else {

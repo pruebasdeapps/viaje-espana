@@ -115,18 +115,6 @@ export function onStatus(fn) {
   return () => listeners.delete(fn);
 }
 
-export async function signup(email, password) {
-  const res = await fetch(`${baseUrl()}/auth/v1/signup`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ email, password }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.msg || data.error_description || 'No se pudo registrar');
-  if (data.access_token) saveSession(data);
-  return data;
-}
-
 export async function login(email, password) {
   const res = await fetch(`${baseUrl()}/auth/v1/token?grant_type=password`, {
     method: 'POST',

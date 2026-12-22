@@ -10,14 +10,3 @@ export const CONFIG = {
 
 export const SYNC_ENABLED = Boolean(CONFIG.supabaseUrl && CONFIG.supabaseAnonKey);
 
-export const COLLECTIONS = {
-  itinerario: { label: 'Itinerario', icon: '🗓️', order: 1 },
-  lugares: { label: 'Lugares', icon: '📍', order: 2 },
-  gastos: { label: 'Gastos', icon: '💶', order: 3 },
-  hospedajes: { label: 'Hospedaje', icon: '🏨', order: 4 },
-  documentos: { label: 'Reservas', icon: '📄', order: 5 },
-  checklist: { label: 'Equipaje', icon: '🧳', order: 6 },
-  notas: { label: 'Notas', icon: '📝', order: 7 },
-  enlaces: { label: 'Recursos', icon: '🔗', order: 8 },
-  seguro: { label: 'Seguro', icon: '🛡️', order: 9 },
-};

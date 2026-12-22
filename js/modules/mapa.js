@@ -1,7 +1,7 @@
 // Ruta del día: lista de paradas con botones que abren directamente Google Maps
 // (sin mapa incrustado ni widgets).
 import { get as getSetting } from '../settings.js';
-import { h, icon, fmtDate, fmtDateLong, todayISO } from '../ui.js';
+import { h, icon, fmtDateLong, todayISO } from '../ui.js';
 import { list as storeList } from '../store.js';
 import { openExternal, directionsUrl, routeUrl } from '../platform.js';
 import { section, empty, chips } from './common.js';

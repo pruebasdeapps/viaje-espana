@@ -103,12 +103,3 @@ export function subscribe(fn) {
   return () => listeners.delete(fn);
 }
 
-export function reset() {
-  cache = { ...DEFAULTS, rates: { ...DEFAULTS.rates } };
-  persist();
-  emit();
-}
-
-export function defaults() {
-  return { ...DEFAULTS, rates: { ...DEFAULTS.rates } };
-}

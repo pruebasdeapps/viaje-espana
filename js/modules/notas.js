@@ -1,6 +1,6 @@
 import { h, icon, openForm, confirmDialog, fmtDate, toast, attachContextMenu, todayISO } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
-import { section, row, list, empty } from './common.js';
+import { empty } from './common.js';
 import { get as getSetting } from '../settings.js';
 
 export const meta = { key: 'notas', label: 'Notas', icon: 'notas' };
