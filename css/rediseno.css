@@ -1073,3 +1073,27 @@ button.copybtn > span, button.copybtn > svg { color: inherit !important; font-si
 :root[data-theme="dark"] button.copybtn:not(.copybtn--ok) { background: #fff !important; color: #111 !important; }
 .ficha__resrow { justify-content: flex-end; }
 .ficha__res .ficha__resrow { justify-content: flex-start; }
+
+/* Detalle de una categoría de gasto */
+.bar-item--tap { display: block; width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.bar-item--tap .bar-item__val { display: inline-flex; align-items: center; gap: 4px; }
+.bar-item--tap .bar-item__val svg { color: var(--ink-3); }
+.catdet__resumen { padding: 4px 14px; margin-bottom: 14px; }
+.catdet__fila { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line-2); }
+.catdet__fila:last-child { border-bottom: 0; }
+.catdet__fila span { flex: 1; font-weight: 600; }
+.catdet__pago { background: var(--surface); border: 1px solid var(--line-2); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
+.catdet__cab { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.catdet__cab b { font-size: 15.5px; }
+.catdet__cab span { font-weight: 700; white-space: nowrap; }
+.catdet__meta { display: block; color: var(--ink-2); margin: 2px 0 8px; }
+.catdet__partes { display: flex; flex-wrap: wrap; gap: 6px; }
+.catdet__parte { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 16px; background: var(--fill); font-size: 13px; }
+.catdet__parte b { font-weight: 700; }
+.catdet__parte--yo { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.catdet__yo { background: var(--accent-soft); border-radius: 16px; padding: 12px 14px; margin-bottom: 14px; }
+.catdet__yotit { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-weight: 700; }
+.catdet__yotit b { font-size: 18px; color: var(--accent); }
+.catdet__yolista { margin-top: 6px; }
+.catdet__yolista .catdet__fila { border-color: color-mix(in srgb, var(--accent) 20%, transparent); }
+.catdet__fila > [class*="avatar"] { flex: none !important; }

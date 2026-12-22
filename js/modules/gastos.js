@@ -1007,9 +1007,9 @@ function resumenView(items) {
         h('div', { class: 'bar-item__total' }, h('span', {}, 'Total'), h('b', {}, fmtMoney(total, baseCurrency()))),
         ...tipos.map(([k, v], i) =>
           h(
-            'div',
-            { class: 'bar-item bar-item--sep' },
-            h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, catIcon(k, 16), k), h('span', { class: 'bar-item__val' }, fmtMoney(v, baseCurrency()))),
+            'button',
+            { class: 'bar-item bar-item--sep bar-item--tap', type: 'button', 'aria-label': 'Ver los pagos de ' + k, onClick: () => detalleCategoria(k, gastos.filter((g) => g.tipo !== 'ingreso' && (g.categoria || 'Otros') === k), todo) },
+            h('div', { class: 'bar-item__top' }, h('span', { class: 'bar-item__label' }, catIcon(k, 16), k), h('span', { class: 'bar-item__val' }, fmtMoney(v, baseCurrency()), icon('chevron', { size: 14, strokeWidth: 2.4 }))),
             h('div', { class: 'bar' }, h('span', { style: { width: Math.round((v / maxTipo) * 100) + '%', background: catColor(k, i) } })),
             h('small', { class: 'bar-item__sub' }, (sumTipos ? Math.round((v / sumTipos) * 100) : 0) + ' % del gasto')
           )
@@ -1058,6 +1058,51 @@ function smoothPath(pts, yBase) {
 }
 
 let _gid = 0;
+// Ventana con los pagos de una categoría y lo que le toca a cada persona.
+// Administrador y Claudia ven a todos; el resto, solo su parte.
+function detalleCategoria(cat, gs, todo) {
+  const eur = (c) => fmtMoney(c / 100, baseCurrency());
+  const ev = everyone(storeList('gastos'));
+  const yo = me();
+  const acum = new Map();
+  const filas = [...gs]
+    .sort((a, b) => ((b.fecha || '') + (b.hora || '')).localeCompare((a.fecha || '') + (a.hora || '')))
+    .map((g) => {
+      const partes = sharesOf(g, baseOf(g), ev);
+      for (const [p, c] of partes) acum.set(p, (acum.get(p) || 0) + c);
+      const mostrar = [...partes.entries()].filter(([p]) => todo || p === yo);
+      return h(
+        'div',
+        { class: 'catdet__pago' },
+        h('div', { class: 'catdet__cab' }, h('b', {}, g.descripcion || cat), todo ? h('span', {}, fmtMoney(baseOf(g), baseCurrency())) : null),
+        h('small', { class: 'catdet__meta' }, [g.fecha ? fmtDate(g.fecha) : null, g.pagado_por ? 'Pagó ' + g.pagado_por : null].filter(Boolean).join(' · ')),
+        h('div', { class: 'catdet__partes' }, ...mostrar.map(([p, c]) => h('span', { class: 'catdet__parte' + (p === yo ? ' catdet__parte--yo' : '') }, avatar(p, 'sm'), h('span', {}, todo ? p : 'Tu parte'), h('b', {}, eur(c)))))
+      );
+    });
+  const resumen = [...acum.entries()].filter(([p]) => todo || p === yo).sort((a, b) => b[1] - a[1]);
+  // Lo que he pagado yo de mi bolsillo en esta categoría.
+  const pagadosPorMi = gs.filter((g) => g.pagado_por === yo);
+  const totalPagado = pagadosPorMi.reduce((s, g) => s + baseOf(g), 0);
+  const yoPague = h(
+    'div',
+    { class: 'catdet__yo' },
+    h('div', { class: 'catdet__yotit' }, h('span', {}, 'Yo he pagado en ' + cat.toLowerCase() + ':'), h('b', {}, fmtMoney(totalPagado, baseCurrency()))),
+    pagadosPorMi.length
+      ? h('div', { class: 'catdet__yolista' }, ...pagadosPorMi.map((g) => h('div', { class: 'catdet__fila' }, h('span', {}, g.descripcion || cat), h('b', {}, fmtMoney(baseOf(g), baseCurrency())))))
+      : h('small', { class: 'catdet__meta' }, 'No has pagado nada en esta categoría.')
+  );
+  const body = h(
+    'div',
+    { class: 'catdet' },
+    yoPague,
+    h('div', { class: 'section__header' }, todo ? 'Lo que le toca a cada persona' : 'Lo que te toca a ti'),
+    h('div', { class: 'list catdet__resumen' }, ...resumen.map(([p, c]) => h('div', { class: 'catdet__fila' }, avatar(p, 'sm'), h('span', {}, p + (p === yo ? ' (yo)' : '')), h('b', {}, eur(c))))),
+    h('div', { class: 'section__header' }, gs.length + (gs.length === 1 ? ' pago' : ' pagos')),
+    ...filas
+  );
+  const sh = openSheet({ title: cat, body, trailing: h('button', { class: 'nav-btn nav-btn--strong', type: 'button', onClick: () => exitOverlay(sh._overlay) }, 'Cerrar') });
+}
+
 // Gráfico de líneas (SVG). keys: columnas del eje X; series: [{ name, color, map: Map(clave -> importe) }]
 function linePlot(keys, labels, series, maxD, hoyKey, titleFn) {
   const W = 350, H = 160, top = 24, bot = 6, left = 30;
