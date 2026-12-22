@@ -1107,17 +1107,48 @@ button.copybtn > span, button.copybtn > svg { color: inherit !important; font-si
 .tab--add.tab--hover .tab__plus { transform: scale(1.15); transition: transform .2s cubic-bezier(.2, 1.4, .4, 1); }
 :root[data-theme="dark"] .tab.tab--hover:not(.tab--add) .tab__ic { background: rgba(255, 255, 255, .2) !important; color: #fff !important; }
 
-/* ===== Nivel de transparencia (Configuración → Transparencia) ===== */
-:root, :root[data-glass="media"] { --glass-mix: 58%; --glass-blur: 10px; --glass-hoja: 94%; --glass-tarj: 100%; }
-:root[data-glass="baja"] { --glass-mix: 94%; --glass-blur: 6px; --glass-hoja: 100%; --glass-tarj: 100%; }
-:root[data-glass="alta"] { --glass-mix: 34%; --glass-blur: 16px; --glass-hoja: 82%; --glass-tarj: 86%; }
-.appbar { background: color-mix(in srgb, var(--bg) var(--glass-mix), transparent) !important; -webkit-backdrop-filter: saturate(160%) blur(var(--glass-blur)) !important; backdrop-filter: saturate(160%) blur(var(--glass-blur)) !important; }
-.tabbar { background: color-mix(in srgb, var(--bg) calc(var(--glass-mix) + 4%), transparent) !important; -webkit-backdrop-filter: saturate(160%) blur(var(--glass-blur)) !important; backdrop-filter: saturate(160%) blur(var(--glass-blur)) !important; }
-.appbar .nav-btn--icon { background: color-mix(in srgb, var(--surface) calc(var(--glass-mix) - 10%), transparent) !important; }
-/* Hojas (formularios, detalles): el mismo cristal, más suave para que se lea bien */
-.sheet { background: color-mix(in srgb, var(--bg) var(--glass-hoja), transparent) !important; -webkit-backdrop-filter: saturate(160%) blur(calc(var(--glass-blur) * 2)); backdrop-filter: saturate(160%) blur(calc(var(--glass-blur) * 2)); }
-/* Tarjetas: solo se vuelven translúcidas con transparencia alta */
+/* ===== Liquid Glass (estilo iOS 26) con nivel de transparencia (Configuración → Transparencia) ===== */
+:root, :root[data-glass="media"] { --lg-a: .36; --lg-blur: 14px; --lg-sat: 190%; --lg-hoja: .78; }
+:root[data-glass="baja"] { --lg-a: .82; --lg-blur: 10px; --lg-sat: 160%; --lg-hoja: .96; }
+:root[data-glass="alta"] { --lg-a: .16; --lg-blur: 18px; --lg-sat: 210%; --lg-hoja: .6; }
+:root { --lg-rgb: 255, 255, 255; --lg-luz: rgba(255, 255, 255, .95); --lg-luz2: rgba(255, 255, 255, .4); --lg-sombra: 0 10px 30px rgba(16, 24, 40, .16), 0 1px 3px rgba(16, 24, 40, .08); }
+:root[data-theme="dark"] { --lg-rgb: 40, 42, 52; --lg-luz: rgba(255, 255, 255, .28); --lg-luz2: rgba(255, 255, 255, .08); --lg-sombra: 0 10px 30px rgba(0, 0, 0, .45); }
+/* Receta del cristal: fondo translúcido, desenfoque con saturación, borde de luz arriba, reflejo suave abajo y sombra flotante */
+.lg, .tabbar__inner, .appbar .nav-btn--icon, .sheet, .toast {
+  background: rgba(var(--lg-rgb), var(--lg-a)) !important;
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) !important;
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) !important;
+  box-shadow: inset 0 1px 1px var(--lg-luz), inset 0 -1px 1px var(--lg-luz2), inset 0 0 0 .5px var(--lg-luz2), var(--lg-sombra) !important;
+  border: 0 !important;
+}
+/* Barra inferior flotante en forma de cápsula */
+.tabbar { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; padding: 0 14px calc(env(safe-area-inset-bottom) + 8px) !important; }
+.tabbar__inner { position: relative; max-width: 440px; margin: 0 auto; height: 66px; padding: 0 8px; border-radius: 34px; overflow: visible; transform: scale(calc(1 - var(--sp, 0) * .045)); transform-origin: 50% 100%; transition: transform .25s ease; }
+.tabbar__inner::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(180deg, rgba(255, 255, 255, .45) 0%, rgba(255, 255, 255, 0) 48%); mix-blend-mode: soft-light; }
+.tab { position: relative; z-index: 1; }
+/* Botón elegido: una lente de cristal más clara */
+.tab--active .tab__ic, .tab.tab--hover:not(.tab--add) .tab__ic {
+  background: rgba(var(--lg-rgb), calc(var(--lg-a) + .45)) !important;
+  box-shadow: inset 0 1px 1px var(--lg-luz), inset 0 0 0 .5px var(--lg-luz2), 0 4px 14px rgba(16, 24, 40, .14) !important;
+  color: var(--accent) !important;
+}
+.tab--active .tab__ic svg, .tab.tab--hover:not(.tab--add) .tab__ic svg { color: var(--accent) !important; }
+.tab__plus { box-shadow: inset 0 1px 1px rgba(255, 255, 255, .55), inset 0 -2px 4px rgba(0, 0, 0, .15), 0 8px 20px rgba(47, 91, 255, .4) !important; }
+/* Cabecera: sin franja; el contenido se desvanece al pasar por debajo y los botones son de cristal */
+.appbar { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 82%, transparent) 0%, color-mix(in srgb, var(--bg) 40%, transparent) 70%, transparent 100%) !important; -webkit-backdrop-filter: blur(4px) !important; backdrop-filter: blur(4px) !important; -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent); mask-image: linear-gradient(180deg, #000 72%, transparent); box-shadow: none !important; }
+.appbar .nav-btn--icon { border-radius: 50%; }
+.appbar .clima { background: rgba(250, 238, 218, calc(var(--lg-a) + .4)) !important; -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)); backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .9), inset 0 -1px 1px rgba(255, 255, 255, .35), 0 6px 18px rgba(120, 80, 20, .14) !important; }
+.appbar .clima--cool { background: rgba(230, 241, 251, calc(var(--lg-a) + .4)) !important; }
+.appbar .clima--night { background: rgba(30, 42, 85, calc(var(--lg-a) + .5)) !important; }
+:root[data-theme="dark"] .appbar .clima:not(.clima--cool):not(.clima--night) { background: rgba(74, 52, 19, calc(var(--lg-a) + .45)) !important; }
+/* Hojas: cristal más opaco para que se lea bien */
+.sheet { background: rgba(var(--lg-rgb), var(--lg-hoja)) !important; border-radius: 30px 30px 0 0 !important; -webkit-backdrop-filter: blur(calc(var(--lg-blur) * 2)) saturate(var(--lg-sat)) !important; backdrop-filter: blur(calc(var(--lg-blur) * 2)) saturate(var(--lg-sat)) !important; }
+:root[data-theme="dark"] .sheet { background: rgba(28, 30, 38, calc(var(--lg-hoja) + .1)) !important; }
+/* Avisos: cápsula de cristal oscuro */
+.toast { background: rgba(20, 22, 28, calc(var(--lg-a) + .45)) !important; color: #fff !important; }
+.toast--error { background: rgba(200, 40, 40, .88) !important; }
+/* Tarjetas: con transparencia alta también son de cristal */
 :root[data-glass="alta"] .list, :root[data-glass="alta"] .grupo-res, :root[data-glass="alta"] .hm-tile, :root[data-glass="alta"] .hm-count, :root[data-glass="alta"] .opt, :root[data-glass="alta"] .catdet__pago {
-  background: color-mix(in srgb, var(--surface) var(--glass-tarj), transparent) !important;
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  background: rgba(var(--lg-rgb), .5) !important; -webkit-backdrop-filter: blur(12px) saturate(180%); backdrop-filter: blur(12px) saturate(180%);
+  box-shadow: inset 0 1px 1px var(--lg-luz), inset 0 0 0 .5px var(--lg-luz2), 0 4px 16px rgba(16, 24, 40, .08) !important; border-color: transparent !important;
 }
