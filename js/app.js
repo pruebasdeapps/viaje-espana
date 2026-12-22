@@ -9,6 +9,7 @@ import { openSearch } from './modules/buscar.js';
 import { chipClima } from './climaBarra.js';
 import { iniciarIndicadores } from './indicador.js';
 import { iniciarPlegado } from './plegado.js';
+import { iniciarBarra } from './barra.js';
 import { iniciarTabDeslizar } from './tabdeslizar.js';
 import { aplicarCristal } from './cristal.js';
 import { iniciarLente } from './lente.js';
@@ -641,6 +642,7 @@ async function boot() {
   iniciarIndicadores();
   iniciarPlegado();
   iniciarTabDeslizar();
+  iniciarBarra();
   iniciarLente();
   iniciarToque();
 
