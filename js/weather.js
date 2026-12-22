@@ -204,14 +204,3 @@ export async function forecast(lat, lng, fecha, { ahora = false } = {}) {
   return { kind, desc: wxDesc(kind), ico: wxLegacyIcon(kind), tmax: data.tmax[idx], tmin: data.tmin[idx], temp, code: data.code[idx] };
 }
 
-// Mensajes predeterminados según la temperatura mínima del día.
-export function tempAdvice(tmin) {
-  const t = Math.round(tmin);
-  if (t <= 0) return { text: 'Helada: abrigo grueso, gorro y guantes', level: 'cold' };
-  if (t <= 5) return { text: 'Mucho frío: abrigo y bufanda', level: 'cold' };
-  if (t <= 11) return { text: 'Fresco: lleva chaqueta', level: 'cool' };
-  if (t <= 17) return { text: 'Templado: una capa ligera', level: 'mild' };
-  if (t <= 24) return { text: 'Agradable: ropa cómoda', level: 'mild' };
-  if (t <= 31) return { text: 'Calor: agua y protección solar', level: 'hot' };
-  return { text: 'Mucho calor: evita las horas centrales', level: 'hot' };
-}

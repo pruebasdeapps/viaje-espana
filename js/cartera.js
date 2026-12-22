@@ -6,7 +6,6 @@ import { getArchivoBlob } from './modules/documentos.js';
 import { openFile, loadPdfJs } from './docviewer.js';
 import { checkinUrl, checkinTexto } from './aerolineas.js';
 import { abrirCheckinCopiando } from './checkin.js';
-import { openExternal } from './platform.js';
 
 export const nombreEntrada = (d) => (/^entrada/i.test(d.titulo || '') ? d.titulo : (d.tipo === 'Entrada' ? 'Entrada ' : '') + (d.titulo || ''));
 

@@ -2,7 +2,7 @@
 import { h, toast, fmtDate, todayISO } from '../ui.js';
 import { list as storeList } from '../store.js';
 import { get as getSetting, all as settingsAll } from '../settings.js';
-import { amountInBase, balancesCents, settleCents, settleProporcionalCents, sharesOf, groupTotalCents, myShareCents, participantsOf, TIPOS } from '../split.js';
+import { amountInBase, balancesCents, settleProporcionalCents, sharesOf, groupTotalCents, myShareCents, participantsOf, TIPOS } from '../split.js';
 import { isAdmin } from '../profiles.js';
 import { penRate } from '../fx.js';
 

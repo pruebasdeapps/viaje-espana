@@ -1,4 +1,4 @@
-const CACHE = 'viaje-v143';
+const CACHE = 'viaje-v144';
 const SHARE = 'viaje-share';
 
 const APP_SHELL = [
@@ -25,6 +25,7 @@ const APP_SHELL = [
   './js/device.js',
   './js/media.js',
   './js/tour.js',
+  './js/search.js',
   './js/theme-boot.js',
   './js/modules/recordatorios.js',
   './js/modules/mapa.js',
@@ -61,7 +62,6 @@ const APP_SHELL = [
   './img/aerolineas/easyjet.png',
   './img/aerolineas/ryanair.png',
   './img/aerolineas/vueling.png',
-  './js/search.js',
   './js/seed.js',
   './js/modules/common.js',
   './js/modules/hoy.js',

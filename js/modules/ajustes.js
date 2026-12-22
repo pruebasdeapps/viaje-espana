@@ -4,10 +4,10 @@ import { misDocumentos } from './cartera.js';
 import { CONFIG, SYNC_ENABLED } from '../config.js';
 import { get, set, setRate, all as settingsAll } from '../settings.js';
 import { exportJSON, importJSON, resetAll, list as storeList, dedupeLocal } from '../store.js';
-import { login, signup, logout, currentUser, onStatus, syncNow } from '../sync.js';
+import { login, logout, currentUser, onStatus, syncNow } from '../sync.js';
 import { icsExport } from '../platform.js';
 import { section, row, list } from './common.js';
-import { verComo, setVerComo, myProfile, isAdmin, profilesMode, adminCall, changeMyPassword, loadMyProfile, FAMILIA_PREDETERMINADA } from '../profiles.js';
+import { setVerComo, myProfile, isAdmin, profilesMode, adminCall, changeMyPassword, loadMyProfile, FAMILIA_PREDETERMINADA } from '../profiles.js';
 import { avatar } from '../ui.js';
 import { renderHistory } from './itinerario.js';
 
@@ -131,7 +131,7 @@ function openListEditor(key, title, addPlaceholder = 'Nuevo') {
     if (!items.length) return h('p', { class: 'section__footer' }, 'Sin elementos todavía.');
     const rows = items.map((name, i) => {
       const input = h('input', { type: 'text', value: name, onInput: (e) => { items[i] = e.target.value; } });
-      const del = h('button', { class: 'icon-btn', title: 'Quitar', onClick: () => { items.splice(i, 1); set(key, [...items]); rebuild(); } }, icon('cerrar', { size: 16 }));
+      const del = h('button', { class: 'icon-btn', title: 'Quitar', onClick: () => { items.splice(i, 1); set(key, [...items]); listWrap.replaceChildren(build()); } }, icon('cerrar', { size: 16 }));
       return h('div', { class: 'field' }, input, del);
     });
     return list(...rows);
@@ -193,29 +193,12 @@ function openAuth() {
   const email = h('input', { type: 'email', autocomplete: 'username', placeholder: 'correo@familia.com' });
   const pass = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Contraseña' });
   const entrar = h('button', { class: 'btn btn--primary btn--block' }, 'Entrar');
-  const crear = h('button', { class: 'btn btn--block' }, 'Crear cuenta');
   entrar.addEventListener('click', async () => {
     try {
       await login(email.value.trim(), pass.value);
       toast('Sesión iniciada', 'success');
       closeSheet();
       await syncNow();
-      refresh();
-      ensurePerson();
-    } catch (e) {
-      toast(e.message, 'error');
-    }
-  });
-  crear.addEventListener('click', async () => {
-    try {
-      await signup(email.value.trim(), pass.value);
-      if (!currentUser()) {
-        toast('Cuenta creada: revisa tu correo para confirmarla', 'info');
-        return;
-      }
-      toast('Cuenta creada', 'success');
-      closeSheet();
-      await syncNow({ quiet: true });
       refresh();
       ensurePerson();
     } catch (e) {
@@ -229,7 +212,7 @@ function openAuth() {
       h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Correo'), email),
       h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Contraseña'), pass)
     ),
-    h('div', { class: 'row-actions', style: { marginTop: '18px' } }, entrar, crear),
+    h('div', { class: 'row-actions', style: { marginTop: '18px' } }, entrar),
     h('p', { class: 'section__footer' }, 'Todos los miembros con cuenta ven el mismo viaje.')
   );
   openSheet({ title: 'Cuenta familiar', body, leading: h('button', { class: 'nav-btn', onClick: closeSheet }, 'Cancelar') });
@@ -597,14 +580,13 @@ function cuentaSection() {
       })
     );
   } else {
-    rows.push(row({ iconName: 'candado', iconColor: 'tint', title: 'Iniciar sesión o crear cuenta', sub: 'Para compartir el viaje con la familia', chevron: true, onClick: openAuth }));
+    rows.push(row({ iconName: 'candado', iconColor: 'tint', title: 'Iniciar sesión', sub: 'Para compartir el viaje con la familia', chevron: true, onClick: openAuth }));
   }
   return section('Sincronización', list(...rows));
 }
 
 export function render() {
   const fragment = h('div', {});
-  const rates = settingsAll().rates;
   const base = get('currency');
   const me = myProfile();
   const profilesOn = profilesMode() === 'ready' && !!me;

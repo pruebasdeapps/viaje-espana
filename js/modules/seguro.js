@@ -2,7 +2,7 @@
 import { h, icon, openForm, toast, fmtDate } from '../ui.js';
 import { telUrl, openExternal } from '../platform.js';
 import { list as storeList, save } from '../store.js';
-import { section, row, list, empty } from './common.js';
+import { section, empty } from './common.js';
 
 export const meta = { key: 'seguro', label: 'Seguro', icon: 'candado' };
 

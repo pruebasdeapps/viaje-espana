@@ -84,7 +84,6 @@ const DESC = {
 // Icono de una sola línea equivalente (para sitios donde solo caben los iconos simples de la app)
 const LEGACY = { despejado: 'sol', casi: 'sol', parcial: 'parcial', nublado: 'nube', niebla: 'niebla', llovizna: 'lluvia', lluvia: 'lluvia', 'lluvia-fuerte': 'lluvia', 'lluvia-sol': 'parcial', tormenta: 'tormenta', nieve: 'nieve', aguanieve: 'nieve', noche: 'nube', 'noche-casi': 'nube', 'noche-parcial': 'nube', atardecer: 'sol', 'atardecer-nubes': 'parcial' };
 
-export const wxKinds = Object.keys(SHAPES);
 export const wxDesc = (kind) => DESC[kind] || 'Tiempo';
 export const wxLegacyIcon = (kind) => LEGACY[kind] || 'nube';
 

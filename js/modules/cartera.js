@@ -1,10 +1,9 @@
 // Cartera: todas mis entradas y billetes, para abrirlos a pantalla completa.
-import { h, icon, fmtDate, currentPerson, openSheet, closeSheet } from '../ui.js';
+import { h, icon, currentPerson, openSheet, closeSheet } from '../ui.js';
 import { list as storeList } from '../store.js';
-import { section, row, list, empty, badge } from './common.js';
+import { section, empty } from './common.js';
 import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
 import { esDe, aerolineaDe, checkinUrl, checkinTexto } from '../aerolineas.js';
-import { openExternal } from '../platform.js';
 import { fichaVuelo, botonCopiar, abrirCheckinCopiando } from '../checkin.js';
 import { isAdmin } from '../profiles.js';
 

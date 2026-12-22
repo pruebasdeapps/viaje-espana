@@ -35,7 +35,7 @@ La búsqueda (lupa de la barra superior) cubre itinerario, lugares, gastos, rese
 ├─ css/                    # Estilos
 ├─ js/
 │  ├─ app.js               # Arranque, router por hash, navegación
-│  ├─ config.js            # Supabase, monedas y colecciones
+│  ├─ config.js            # Supabase y monedas
 │  ├─ db.js, store.js      # IndexedDB y estado local
 │  ├─ sync.js              # Cliente REST de Supabase + auth
 │  ├─ weather.js           # Tiempo con Open-Meteo
@@ -93,7 +93,7 @@ Sin configurar Supabase la app funciona igual en modo **solo local**.
 - **Navegador:** CSP estricta sin scripts en línea, HTTPS forzado (HSTS), anti-iframe, `nosniff`,
   política de referrer y de recursos entre orígenes en `vercel.json`. Si se añade un servicio
   externo, hay que permitir su dominio en `connect-src`. No se usan cookies, así que no aplica CSRF.
-- **Dependencias:** librerías incluidas en `vendor/` (pdf.js 4.10, jsPDF 4.2, Leaflet 1.9.4, fflate, bwip-js).
+- **Dependencias:** librerías incluidas en `vendor/` (pdf.js 4.10, jsPDF 4.2, fflate, bwip-js).
   Al actualizarlas, comprobar sus avisos de seguridad.
 - **Pendiente en el panel de Supabase:** activar *Leaked password protection* (Auth → Providers → Email)
   y, si alguna vez se usó, revocar la clave de DeepSeek.

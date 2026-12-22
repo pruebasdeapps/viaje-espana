@@ -106,8 +106,3 @@ export function icon(name, { size = 24, cls = '', fill = false } = {}) {
   return svg;
 }
 
-export function iconHTML(name, size = 20) {
-  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || PATHS.info}</svg>`;
-}
-
-export const ICONS = Object.keys(PATHS);

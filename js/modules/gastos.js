@@ -1,9 +1,9 @@
 // Gastos compartidos con reparto por persona: Gastos · Saldos · Resumen
 import { grupoPlegable, abrirGrupo } from '../plegable.js';
-import { h, icon, toast, fmtMoney, fmtDate, todayISO, addDaysISO, localISO, attachContextMenu, openSheet, exitOverlay, confirmDialog, actionSheet, avatar, avatarColor } from '../ui.js';
+import { h, icon, toast, fmtMoney, fmtDate, todayISO, addDaysISO, localISO, attachContextMenu, openSheet, exitOverlay, confirmDialog, avatar, avatarColor } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { all as settingsAll, get as getSetting } from '../settings.js';
-import { section, row, list, empty, chips } from './common.js';
+import { row, list, empty } from './common.js';
 import { penNote } from '../fx.js';
 import { pickImage, storeReceipt, receiptBlob, deleteReceipt, isPending } from '../media.js';
 import { openImage } from '../docviewer.js';
@@ -12,7 +12,7 @@ import { uid } from '../ui.js';
 import { budgetCard, myBudget, openBudgetForm } from './presupuesto.js';
 import { downloadExpenseReport } from './informe.js';
 import { isAdmin } from '../profiles.js';
-import { amountInBase, balancesCents, settleCents, settleProporcionalCents, sharesOf, myShareCents, groupTotalCents, validateSplit, participantsOf as splitParticipants, TIPOS } from '../split.js';
+import { amountInBase, balancesCents, settleProporcionalCents, sharesOf, myShareCents, groupTotalCents, validateSplit, participantsOf as splitParticipants } from '../split.js';
 
 export const meta = { key: 'gastos', label: 'Gastos', icon: 'euro' };
 
@@ -82,9 +82,6 @@ function everyone(items) {
 export function baseOf(g) {
   return amountInBase(g, { base: baseCurrency(), rates: rates() });
 }
-export function toBase(monto, moneda) {
-  return amountInBase({ monto, moneda }, { base: baseCurrency(), rates: rates() });
-}
 export function participantsOf(g, all) {
   return splitParticipants(g, all || people());
 }
@@ -93,17 +90,6 @@ export function paidByPerson(items) {
     label: p,
     value: items.filter((g) => g.tipo !== 'reembolso' && g.tipo !== 'ingreso' && g.pagado_por === p).reduce((s, g) => s + baseOf(g), 0),
   }));
-}
-export function computeBalances(items) {
-  const bal = balancesCents(items, { everyone: everyone(items), base: baseCurrency(), rates: rates() });
-  return new Map([...bal].map(([k, v]) => [k, v / 100]));
-}
-export function settle(balances) {
-  const cents = new Map([...balances].map(([k, v]) => [k, Math.round(v * 100)]));
-  return settleProporcionalCents(cents).map((t) => ({ from: t.from, to: t.to, amount: t.cents / 100 }));
-}
-export function groupTotal(items) {
-  return groupTotalCents(items, { base: baseCurrency(), rates: rates() }) / 100;
 }
 
 // ---------- Formulario con reparto por persona ----------
@@ -973,7 +959,6 @@ function saldosView(items) {
 function resumenView(items) {
   const frag = h('div', {});
   const todo = veTodosLosGastos();
-  const todos = storeList('gastos');
   frag.append(
     h(
       'button',
@@ -1160,35 +1145,17 @@ function linePlot(keys, labels, series, maxD, hoyKey, titleFn) {
 function gastoPorDia(gastos, total, all, yo) {
   const base = baseCurrency();
   const hoy = todayISO();
-  const horaDe = (g) => {
-    const m = /^(\d{1,2}):/.exec(g.hora || '');
-    if (m) return Number(m[1]);
-    if (g.created_at) {
-      const d = new Date(g.created_at);
-      if (!isNaN(d) && localISO(d) === g.fecha) return d.getHours();
-    }
-    return null;
-  };
-  const mk = (key, name, color) => ({ key, name, color, dia: new Map(), hora: new Map() });
-  const add = (s, fecha, h, v) => {
-    s.dia.set(fecha, (s.dia.get(fecha) || 0) + v);
-    if (h == null) return;
-    if (!s.hora.has(fecha)) s.hora.set(fecha, new Map());
-    const m = s.hora.get(fecha);
-    m.set(String(h), (m.get(String(h)) || 0) + v);
-  };
+  const mk = (key, name, color) => ({ key, name, color, dia: new Map() });
+  const add = (s, fecha, v) => s.dia.set(fecha, (s.dia.get(fecha) || 0) + v);
   const todos = mk('todos', 'Todos', 'var(--accent)');
   const personas = new Map();
-  let sinHora = 0;
   for (const g of gastos) {
     if (!g.fecha) continue;
     const sg = g.tipo === 'ingreso' ? -1 : 1;
-    const hr = horaDe(g);
-    if (hr == null) sinHora++;
-    add(todos, g.fecha, hr, sg * baseOf(g));
+    add(todos, g.fecha, sg * baseOf(g));
     for (const [n, cents] of sharesOf(g, baseOf(g), all)) {
       if (!personas.has(n)) personas.set(n, mk(n, n, 'var(--c-' + avatarColor(n) + ')'));
-      add(personas.get(n), g.fecha, hr, (sg * cents) / 100);
+      add(personas.get(n), g.fecha, (sg * cents) / 100);
     }
   }
   const mio = yo ? personas.get(yo) || mk(yo, yo, 'var(--accent)') : null;
@@ -1200,23 +1167,12 @@ function gastoPorDia(gastos, total, all, yo) {
   const monday = (iso) => addDaysISO(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7));
   const semanas = [];
   for (let m = monday(fechas[0]); m <= monday(fechas[fechas.length - 1]); m = addDaysISO(m, 7)) semanas.push(m);
-  const diasConGasto = fechas.filter((f) => (mio || todos).hora.has(f));
-  let modo = 'dia';
-  const paginas = () => (modo === 'dia' ? semanas : diasConGasto);
-  const inicio = () => {
-    const p = paginas();
-    const i = modo === 'dia' ? p.indexOf(monday(hoy)) : p.indexOf(hoy);
-    return i < 0 ? p.length - 1 : i;
-  };
-  let cur = inicio();
+  const semanaActual = semanas.indexOf(monday(hoy));
+  let cur = semanaActual < 0 ? semanas.length - 1 : semanaActual;
   const nomD = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-  const horas = Array.from({ length: 24 }, (_, i) => String(i));
   const sel = () => series.filter((s) => activos.has(s.key));
-  const mapaDe = (s, pag) => (modo === 'dia' ? s.dia : s.hora.get(pag) || new Map());
-  const sumPag = (pag, ss) => {
-    if (modo === 'dia') return Array.from({ length: 7 }, (_, k) => addDaysISO(pag, k)).reduce((a, f) => a + ss.reduce((b, s) => b + Math.max(0, s.dia.get(f) || 0), 0), 0);
-    return ss.reduce((b, s) => b + Math.max(0, s.dia.get(pag) || 0), 0);
-  };
+  const diasDe = (lunes) => Array.from({ length: 7 }, (_, k) => addDaysISO(lunes, k));
+  const sumSemana = (lunes, ss) => diasDe(lunes).reduce((a, f) => a + ss.reduce((b, s) => b + Math.max(0, s.dia.get(f) || 0), 0), 0);
 
   const track = h('div', { class: 'wdots__track-wrap' });
   const head = h('div', { class: 'wk__head' });
@@ -1229,57 +1185,38 @@ function gastoPorDia(gastos, total, all, yo) {
     h('summary', { class: 'ppick-sel__head' }, h('span', { class: 'opt__ic' }, icon('personas', { size: 18, strokeWidth: 2 })), selTxt, h('small', {}, 'Cambiar'), icon('chevron', { size: 16, strokeWidth: 2.4 })),
     chips
   );
-  const modos = h('div', { class: 'wk__modo', role: 'group', 'aria-label': 'Ver por' });
   const pager = h('div', { class: 'wdots__pager' });
   const foot = h('div', { class: 'wk__foot muted small' });
   const prev = h('button', { class: 'wk__nav', type: 'button', 'aria-label': 'Anterior', onClick: () => go(cur - 1) }, icon('chevronL', { size: 20, strokeWidth: 2.2 }));
   const next = h('button', { class: 'wk__nav', type: 'button', 'aria-label': 'Siguiente', onClick: () => go(cur + 1) }, icon('chevron', { size: 20, strokeWidth: 2.2 }));
 
   function paintHead() {
-    const p = paginas();
-    const pag = p[cur];
+    const p = semanas;
+    const lunes = p[cur];
     const ss = sel();
-    const lbl = modo === 'dia' ? fmtDate(pag) + ' – ' + fmtDate(addDaysISO(pag, 6)) : fmtDate(pag);
-    const t = fmtMoney(sumPag(pag, ss), base);
+    const lbl = fmtDate(lunes) + ' – ' + fmtDate(addDaysISO(lunes, 6));
+    const t = fmtMoney(sumSemana(lunes, ss), base);
     head.replaceChildren(prev, h('div', { class: 'wk__ttl' }, h('small', {}, lbl), h('b', {}, ss.length > 1 ? t + ' en total' : t)), next);
     prev.disabled = cur === 0;
     next.disabled = cur === p.length - 1;
     pager.replaceChildren(...(p.length > 7 ? [h('small', { class: 'wk__count' }, cur + 1 + ' / ' + p.length)] : p.map((_, i) => h('span', { class: 'wdots__dot' + (i === cur ? ' wdots__dot--on' : '') }))));
   }
   function paintSlides() {
-    const p = paginas();
     const ss = sel();
-    const maxD = Math.max(0.01, ...p.flatMap((pag) => ss.flatMap((s) => (modo === 'dia' ? [...s.dia.values()] : [...(s.hora.get(pag) || new Map()).values()]))));
+    const maxD = Math.max(0.01, ...ss.flatMap((s) => [...s.dia.values()]));
+    const ser = ss.map((s) => ({ name: s.name, color: s.color, map: s.dia }));
     track.replaceChildren(
-      ...p.map((pag) => {
-        const ser = ss.map((s) => ({ name: s.name, color: s.color, map: mapaDe(s, pag) }));
-        const plot =
-          modo === 'dia'
-            ? linePlot(Array.from({ length: 7 }, (_, k) => addDaysISO(pag, k)), (f, k) => [nomD[k], String(Number(f.slice(8, 10)))], ser, maxD, hoy, (f, sr) => fmtDate(f) + ': ' + sr.map((x) => x.name + ' ' + fmtMoney(x.map.get(f) || 0, base)).join(' · '))
-            : linePlot(horas, (hh, k) => [k % 3 === 0 ? hh + 'h' : ''], ser, maxD, '', (hh, sr) => hh + ':00 · ' + sr.map((x) => x.name + ' ' + fmtMoney(x.map.get(hh) || 0, base)).join(' · '));
-        return h('div', { class: 'wdots__slide' }, plot);
-      })
+      ...semanas.map((lunes) =>
+        h(
+          'div',
+          { class: 'wdots__slide' },
+          linePlot(diasDe(lunes), (f, k) => [nomD[k], String(Number(f.slice(8, 10)))], ser, maxD, hoy, (f, sr) => fmtDate(f) + ': ' + sr.map((x) => x.name + ' ' + fmtMoney(x.map.get(f) || 0, base)).join(' · '))
+        )
+      )
     );
     track.scrollLeft = cur * track.clientWidth;
     const dias = Math.max(1, (mio || todos).dia.size);
-    foot.textContent =
-      modo === 'hora'
-        ? sinHora ? sinHora + ' gasto' + (sinHora > 1 ? 's' : '') + ' sin hora no salen aquí' : 'Gasto por hora del día'
-        : ss.length === 1 && (mio || ss[0].key === 'todos') ? 'Media: ' + fmtMoney(total / dias, base) + ' por día' : 'Parte que le corresponde a cada persona';
-  }
-  function paintModos() {
-    modos.replaceChildren(
-      ...[['dia', 'Por día'], ['hora', 'Por hora']].map(([k, l]) =>
-        h('button', { type: 'button', class: 'wk__seg' + (modo === k ? ' wk__seg--on' : ''), 'aria-pressed': String(modo === k), onClick: () => {
-          if (modo === k) return;
-          modo = k;
-          cur = inicio();
-          paintModos();
-          paintHead();
-          paintSlides();
-        } }, l)
-      )
-    );
+    foot.textContent = ss.length === 1 && (mio || ss[0].key === 'todos') ? 'Media: ' + fmtMoney(total / dias, base) + ' por día' : 'Parte que le corresponde a cada persona';
   }
   function paintChips() {
     selTxt.textContent = activos.has('todos') ? 'Todos' : series.filter((x) => activos.has(x.key)).map((x) => x.name).join(', ') || 'Todos';
@@ -1311,19 +1248,18 @@ function gastoPorDia(gastos, total, all, yo) {
     );
   }
   function go(i) {
-    cur = Math.max(0, Math.min(paginas().length - 1, i));
+    cur = Math.max(0, Math.min(semanas.length - 1, i));
     track.scrollTo({ left: cur * track.clientWidth, behavior: 'smooth' });
     paintHead();
   }
   track.addEventListener('scroll', () => {
     if (!track.clientWidth) return;
     const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
-    if (i !== cur && i >= 0 && i < paginas().length) {
+    if (i !== cur && i >= 0 && i < semanas.length) {
       cur = i;
       paintHead();
     }
   }, { passive: true });
-  paintModos();
   paintChips();
   paintHead();
   paintSlides();

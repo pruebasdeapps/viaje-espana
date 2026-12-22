@@ -2,7 +2,7 @@ import { h, openForm, confirmDialog, toast, attachContextMenu, actionSheet, icon
 import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting } from '../settings.js';
 import { CITY_COUNTRY, CITY_ORDER } from '../geo.js';
-import { section, row, list, empty, stars, placeActions, chips, mapButton } from './common.js';
+import { row, list, empty, placeActions } from './common.js';
 import { planSeg } from './common.js';
 import { mapUrl, openExternal } from '../platform.js';
 import { grupoPlegable } from '../plegable.js';

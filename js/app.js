@@ -1,8 +1,8 @@
 import { CONFIG, SYNC_ENABLED } from './config.js';
 import { initStore, subscribe, getDedupeCount } from './store.js';
 import { get as getSetting, subscribe as onSetting } from './settings.js';
-import { initSync, onStatus, currentUser, syncNow, login, signup, logout } from './sync.js';
-import { verComo, setVerComo, loadMyProfile, myProfile, fetchLoginList, cachedLoginList, claimAdmin, clearProfile, verifyAccessCode } from './profiles.js';
+import { initSync, onStatus, currentUser, syncNow, login, logout } from './sync.js';
+import { verComo, setVerComo, loadMyProfile, myProfile, fetchLoginList, cachedLoginList, clearProfile, verifyAccessCode } from './profiles.js';
 import { persistStorage } from './db.js';
 import { h, clear, toast, icon, ensurePerson, onViewCleanup, runViewCleanup, avatar, overlayOpen, closeTopOverlay } from './ui.js';
 import { openSearch } from './modules/buscar.js';
@@ -207,35 +207,9 @@ function updateScrolled() {
 
 let loginGateActivo = false;
 let gated = false;
-let fab = null;
-let fabLabel = null;
-
-function ensureFab() {
-  return; // el botón + vive en la barra inferior
-  if (fab) return;
-  fabLabel = h('span', { class: 'fab__label' });
-  fab = h('button', { class: 'fab', type: 'button' }, icon('plus', { size: 26, strokeWidth: 2.6 }), fabLabel);
-  fab.addEventListener('click', () => fab._action && fab._action());
-  document.body.append(fab);
-}
-
-function setFab(action) {
-  return;
-  ensureFab();
-  fab._action = action ? action.onClick : null;
-  fab.setAttribute('aria-label', action ? action.label || 'Añadir' : '');
-  fabLabel.textContent = action ? action.label || 'Añadir' : '';
-  fab.classList.toggle('fab--hidden', !action || gated);
-}
-
-function setFabVisible(visible) {
-  if (fab) fab.classList.toggle('fab--hidden', !visible || !fab._action);
-}
 
 function showApp() {
   gated = false;
-  ensureFab();
-  setFabVisible(true);
   document.getElementById('tabbar').style.display = '';
   lastRenderedKey = null;
   renderChrome();
@@ -252,8 +226,7 @@ async function checkProfile({ fromLogin = false } = {}) {
     return;
   }
   if (r.status === 'none') {
-    if (r.hasAdmin) renderNoAccess();
-    else renderClaimAdmin();
+    renderNoAccess();
     return;
   }
   if (fromLogin || gated) showApp();
@@ -265,7 +238,6 @@ function gateShell(...children) {
   gated = true;
   loginGateActivo = false;
   runViewCleanup();
-  setFabVisible(false);
   document.getElementById('tabbar').style.display = 'none';
   clear(document.getElementById('appbar'));
   const view = document.getElementById('view');
@@ -298,7 +270,6 @@ function renderLoginGate() {
   const passField = h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Contraseña'), pass);
   const error = h('p', { class: 'gate__error' });
   const entrar = h('button', { class: 'btn btn--primary btn--block', type: 'button' }, 'Entrar');
-  const crear = h('button', { class: 'btn btn--block', type: 'button' }, 'Crear cuenta');
   const toggle = h('button', { class: 'link-btn gate__switch', type: 'button' });
   const sub = h('p', { class: 'gate__sub' });
 
@@ -334,8 +305,6 @@ function renderLoginGate() {
     emailField.style.display = emailMode ? '' : 'none';
     passField.style.display = emailMode || selected ? '' : 'none';
     entrar.style.display = !esperando && (emailMode || selected) ? '' : 'none';
-    // Crear cuenta solo para la puesta en marcha (cuando aún no hay perfiles).
-    crear.style.display = emailMode && !hasProfiles ? '' : 'none';
     toggle.style.display = hasProfiles || esperando ? '' : 'none';
     toggle.style.visibility = esperando ? 'hidden' : '';
     if (esperando) toggle.textContent = 'Entrar con correo';
@@ -368,25 +337,7 @@ function renderLoginGate() {
     if (e.key === 'Enter') entrarFn();
   });
 
-  crear.addEventListener('click', async () => {
-    crear.disabled = true;
-    error.textContent = '';
-    try {
-      await signup(email.value.trim(), pass.value);
-      if (!currentUser()) {
-        error.textContent = 'Cuenta creada. Revisa tu correo para confirmarla y luego entra.';
-        return;
-      }
-      toast('Cuenta creada', 'success');
-      await checkProfile({ fromLogin: true });
-    } catch (e) {
-      error.textContent = e.message || 'No se pudo crear la cuenta';
-    } finally {
-      crear.disabled = false;
-    }
-  });
-
-  gateShell(sub, listWrap, emailField, passField, h('div', { class: 'gate__actions' }, entrar, crear), error, toggle);
+  gateShell(sub, listWrap, emailField, passField, h('div', { class: 'gate__actions' }, entrar), error, toggle);
   paint(cachedLoginList());
   fetchLoginList().then((list) => {
     const eraCargando = cargando;
@@ -397,34 +348,6 @@ function renderLoginGate() {
     ultima = nueva;
     paint(list);
   });
-}
-
-function renderClaimAdmin() {
-  const people = getSetting('people') || [];
-  const nombre = h('input', { type: 'text', value: people[0] || 'Sebastian', placeholder: 'Tu nombre' });
-  const error = h('p', { class: 'gate__error' });
-  const ok = h('button', { class: 'btn btn--primary btn--block', type: 'button' }, 'Soy el administrador');
-  ok.addEventListener('click', async () => {
-    ok.disabled = true;
-    error.textContent = '';
-    try {
-      await claimAdmin(nombre.value.trim() || 'Admin');
-      toast('Listo: eres el administrador', 'success');
-      showApp();
-      syncNow({ quiet: true });
-      setTimeout(() => (location.hash = '#/ajustes'), 400);
-    } catch (e) {
-      error.textContent = e.message;
-    } finally {
-      ok.disabled = false;
-    }
-  });
-  gateShell(
-    h('p', { class: 'gate__sub' }, 'Primer paso: esta cuenta será la del administrador del viaje. Luego podrás crear los perfiles de la familia desde Configuración.'),
-    h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Tu nombre'), nombre),
-    h('div', { class: 'gate__actions' }, ok, h('button', { class: 'btn btn--block', type: 'button', onClick: doLogout }, 'Cerrar sesión')),
-    error
-  );
 }
 
 function renderCodeGate() {

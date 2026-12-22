@@ -17,7 +17,3 @@ export const CITY_COUNTRY = {
 
 export const CITY_ORDER = ['Madrid', 'Toledo', 'Barcelona', 'Granada', 'Sevilla', 'Roma', 'Pisa', 'Florencia', 'Venecia', 'París', 'Niza', 'Lyon'];
 
-export function countryOfCity(ciudad) {
-  if (!ciudad) return null;
-  return CITY_COUNTRY[ciudad] || null;
-}
