@@ -12,12 +12,12 @@ export function nivelCristal() {
 export function aplicarCristal(nivel = nivelCristal()) {
   const t = Math.max(0, Math.min(100, nivel)) / 100;
   const r = document.documentElement.style;
-  r.setProperty('--lg-a', (0.92 - 0.8 * t).toFixed(3));
-  r.setProperty('--lg-blur', (8 + 14 * t).toFixed(1) + 'px');
-  r.setProperty('--lg-sat', Math.round(140 + 80 * t) + '%');
-  r.setProperty('--lg-hoja', (0.97 - 0.42 * t).toFixed(3));
-  r.setProperty('--lg-tarj', (1 - 0.5 * t).toFixed(3));
-  r.setProperty('--lg-fondo', (0.3 + 0.7 * t).toFixed(3));
+  r.setProperty('--lg-a', (0.95 - 0.93 * t).toFixed(3));
+  r.setProperty('--lg-blur', (20 - 15 * t).toFixed(1) + 'px');
+  r.setProperty('--lg-sat', Math.round(150 + 70 * t) + '%');
+  r.setProperty('--lg-hoja', (0.98 - 0.55 * t).toFixed(3));
+  r.setProperty('--lg-tarj', (1 - 0.78 * t).toFixed(3));
+  r.setProperty('--lg-fondo', (0.15 + 0.85 * t).toFixed(3));
   document.documentElement.setAttribute('data-glass', t < 0.34 ? 'baja' : t < 0.7 ? 'media' : 'alta');
   window.dispatchEvent(new Event('viaje:cristal'));
 }
