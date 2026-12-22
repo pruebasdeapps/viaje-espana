@@ -8,6 +8,7 @@ import { h, clear, toast, icon, ensurePerson, onViewCleanup, runViewCleanup, ava
 import { openSearch } from './modules/buscar.js';
 import { chipClima } from './climaBarra.js';
 import { iniciarIndicadores } from './indicador.js';
+import { iniciarPlegado } from './plegado.js';
 
 import * as hoy from './modules/hoy.js';
 import * as itinerario from './modules/itinerario.js';
@@ -693,6 +694,7 @@ async function boot() {
   });
   window.addEventListener('scroll', updateScrolled, { passive: true });
   iniciarIndicadores();
+  iniciarPlegado();
 
   let authPendiente = false;
   window.addEventListener('viaje:auth', () => {
