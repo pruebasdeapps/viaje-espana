@@ -81,7 +81,7 @@ function setExpanded(fecha, open) {
 const FIELDS = [
   { name: 'fecha', label: 'Fecha', type: 'date', required: true, section: 'Cuándo' },
   { name: 'hora', label: 'Hora', type: 'time', section: 'Cuándo' },
-  { name: 'duracion', label: 'Duración estimada de la visita', placeholder: 'Ej.: 1,5 h', section: 'Cuándo' },
+  { name: 'duracion', label: 'Duración', placeholder: 'Ej.: 1,5 h', section: 'Cuándo' },
   { name: 'titulo', label: 'Actividad', required: true, section: 'Qué' },
   { name: 'categoria', label: 'Categoría', type: 'select', options: CATEGORIAS, section: 'Qué' },
   { name: 'pais', label: 'País', type: 'combobox', options: PAISES, section: 'Qué' },

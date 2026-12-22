@@ -341,7 +341,26 @@ export function actionSheet({ title, items = [], onClose } = {}) {
   return mountOverlay(overlay, { onClose });
 }
 
+// Botones de la cabecera de las hojas al estilo iOS 26: círculos de cristal con ✕ (cerrar) y ✓ (guardar).
+const TXT_CERRAR = /^(cancelar|cerrar|volver)$/i;
+const TXT_OK = /^(guardar|guardar cambios|añadir|hecho|crear|listo|ok|aceptar)$/i;
+function botonCirculo(btn) {
+  if (!btn || btn.tagName !== 'BUTTON' || btn.dataset.circulo) return btn;
+  const txt = (btn.textContent || '').trim();
+  const cerrar = TXT_CERRAR.test(txt);
+  const ok = TXT_OK.test(txt);
+  if (!cerrar && !ok) return btn;
+  btn.dataset.circulo = '1';
+  btn.setAttribute('aria-label', txt);
+  btn.title = txt;
+  btn.classList.add('hoja-circ', ok ? 'hoja-circ--ok' : 'hoja-circ--x');
+  btn.replaceChildren(icon(ok ? 'check' : 'cerrar', { size: 19, strokeWidth: 2.6 }));
+  return btn;
+}
+
 export function openSheet({ title, body, leading, trailing, dismissible = true } = {}) {
+  botonCirculo(leading);
+  botonCirculo(trailing);
   const sheet = h(
     'div',
     { class: 'sheet' },
@@ -652,6 +671,8 @@ export function openForm({ title, fields, values = {}, onSubmit, submitText = 'G
   const cancel = h('button', { class: 'nav-btn', type: 'button', onClick: close }, 'Cancelar');
   const done = h('button', { class: 'nav-btn nav-btn--strong', type: 'submit' }, submitText);
   done.setAttribute('form', formId);
+  botonCirculo(cancel);
+  botonCirculo(done);
 
   if (onDelete) {
     form.append(
