@@ -1,7 +1,8 @@
 import { grupoPlegable, abrirGrupo } from '../plegable.js';
-import { h, openForm, confirmDialog, fmtMoney, todayISO, toast, attachContextMenu } from '../ui.js';
+import { h, openForm, openSheet, closeSheet, fmtDateLong, confirmDialog, fmtMoney, todayISO, toast, attachContextMenu } from '../ui.js';
 import { list as storeList, save, remove } from '../store.js';
 import { get as getSetting, set as setSetting } from '../settings.js';
+import { directionsUrl, mapUrl, openExternal } from '../platform.js';
 import { empty, placeActions, checkEl } from './common.js';
 import { planSeg } from './common.js';
 import { icon } from '../ui.js';
@@ -120,6 +121,61 @@ function edit(item) {
   });
 }
 
+// Ficha del plan: primero se ven los detalles; «Editar» está dentro.
+export function verPlan(it) {
+  const st = styleFor(it.categoria);
+  const place = { nombre: it.lugar, direccion: it.direccion, lat: it.lat, lng: it.lng };
+  const hayMapa = !!(it.lugar || it.direccion || (it.lat && it.lng));
+  if (!CIUDAD_DIA.size) prepararCiudades();
+  const ciudad = CIUDAD_DIA.get(it.fecha) || cityForDay(it.fecha);
+  const dato = (ic, k, v) => (v ? h('div', { class: 'plan__dato' }, h('span', { class: 'plan__ic' }, icon(ic, { size: 18, strokeWidth: 2 })), h('span', { class: 'plan__tx' }, h('small', {}, k), h('b', {}, v))) : null);
+  let hecho = !!it.hecho;
+  const estado = h('button', { class: 'btn btn--block', type: 'button' });
+  const pintarEstado = () => {
+    estado.replaceChildren(icon(hecho ? 'refrescar' : 'check', { size: 18, strokeWidth: 2.2 }), hecho ? 'Marcar como pendiente' : 'Marcar como terminado');
+    chip.hidden = !hecho;
+  };
+  const chip = h('span', { class: 'plan__chip plan__chip--ok' }, 'Terminado');
+  estado.addEventListener('click', async () => {
+    hecho = !hecho;
+    pintarEstado();
+    await save('itinerario', { id: it.id, hecho });
+  });
+  pintarEstado();
+  const abrirEditar = () => {
+    closeSheet();
+    setTimeout(() => edit(storeList('itinerario').find((x) => x.id === it.id) || it), 30);
+  };
+  const datos = [
+    dato('calendario', 'Día', it.fecha ? cap(fmtDateLong(it.fecha)) : ''),
+    dato('reloj', 'Hora', [it.hora, it.duracion ? 'duración ' + it.duracion : ''].filter(Boolean).join(' · ')),
+    dato('ubicacion', 'Lugar', it.lugar && it.lugar !== it.titulo ? it.lugar : ''),
+    dato('mapa', 'Dirección', it.direccion),
+    dato('casa', 'Ciudad', [ciudad, it.pais && it.pais !== ciudad ? it.pais : ''].filter(Boolean).join(', ')),
+    dato('euro', 'Costo', it.costo ? fmtMoney(it.costo) : ''),
+  ].filter(Boolean);
+  openSheet({
+    title: 'Plan',
+    trailing: h('button', { class: 'nav-btn plan__editar', type: 'button', onClick: abrirEditar }, icon('lapiz', { size: 16, strokeWidth: 2.2 }), 'Editar'),
+    body: h(
+      'div',
+      { class: 'plan' },
+      h('div', { class: 'plan__cab' }, h('span', { class: 'plan__gran row__icon--' + st.iconColor }, icon(st.iconName, { size: 28, strokeWidth: 1.9 })), h('div', {}, h('h2', {}, it.titulo || 'Actividad'), h('div', { class: 'plan__chips' }, it.categoria ? h('span', { class: 'plan__chip' }, it.categoria) : null, chip))),
+      h('div', { class: 'plan__datos' }, ...datos),
+      it.nota ? h('div', { class: 'plan__nota' }, h('small', {}, 'Notas'), h('p', {}, it.nota)) : null,
+      hayMapa
+        ? h(
+            'div',
+            { class: 'plan__acc' },
+            h('button', { class: 'btn btn--primary', type: 'button', onClick: () => openExternal(directionsUrl(place)) }, icon('navegar', { size: 18, strokeWidth: 2 }), 'Cómo llegar'),
+            h('button', { class: 'btn', type: 'button', onClick: () => openExternal(mapUrl(place)) }, icon('mapa', { size: 18, strokeWidth: 2 }), 'Ver mapa')
+          )
+        : null,
+      estado
+    ),
+  });
+}
+
 async function removeItem(it) {
   if (await confirmDialog('¿Eliminar «' + it.titulo + '»?', { title: 'Eliminar actividad' })) {
     await remove(it.id);
@@ -160,10 +216,10 @@ function activityRow(it) {
       tabindex: '0',
       onClick: (e) => {
         if (e.target.closest('button')) return;
-        edit(it);
+        verPlan(it);
       },
       onKeydown: (e) => {
-        if (e.key === 'Enter' && e.target === e.currentTarget) edit(it);
+        if (e.key === 'Enter' && e.target === e.currentTarget) verPlan(it);
       },
     },
     h('span', { class: 'act__time' }, it.hora || '—'),
