@@ -54,7 +54,15 @@ export async function downloadFile(bucket, path) {
   const res = await fetch(`${base()}/storage/v1/object/authenticated/${bucket}/${path}`, {
     headers: headers(),
   });
-  if (!res.ok) throw new Error('No se pudo descargar el archivo (HTTP ' + res.status + ')');
+  if (!res.ok) {
+    // 400/404: el archivo no llegó a subirse al servidor (o se borró).
+    if (res.status === 400 || res.status === 404) {
+      const e = new Error('Este archivo no está en la nube: se adjuntó en otro móvil y no llegó a subirse. Vuelve a adjuntarlo desde Reservas.');
+      e.noSubido = true;
+      throw e;
+    }
+    throw new Error('No se pudo descargar el archivo. Comprueba la conexión y vuelve a intentarlo.');
+  }
   return res.blob();
 }
 

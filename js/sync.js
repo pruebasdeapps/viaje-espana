@@ -276,15 +276,36 @@ export async function pushAll() {
   pushing = true;
   try {
     setStatus({ state: 'syncing', message: 'Subiendo…' });
-    const items = allLocal().filter((i) => i.updated_at);
+    // Filas que el servidor rechaza siempre (por ejemplo, una nota ajena que quedó guardada en este móvil)
+    // se apartan para que no bloqueen la subida de todo lo demás.
+    let apartados = new Set();
+    try { apartados = new Set(JSON.parse(localStorage.getItem('viaje.pushApartados') || '[]')); } catch (_) {}
+    const items = allLocal().filter((i) => i.updated_at && !apartados.has(i.id));
     const rows = items.map(rowFor);
     const versionAtStart = getVersion();
-    for (let i = 0; i < rows.length; i += 500) {
-      await rest(`${TABLE}?on_conflict=id`, {
+    const subir = (lote) =>
+      rest(`${TABLE}?on_conflict=id`, {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify(rows.slice(i, i + 500)),
+        body: JSON.stringify(lote),
       });
+    for (let i = 0; i < rows.length; i += 500) {
+      const lote = rows.slice(i, i + 500);
+      try {
+        await subir(lote);
+      } catch (e) {
+        if (!/Supabase 403/.test(String(e && e.message))) throw e;
+        // Un lote rechazado: se sube fila a fila y se apartan las que fallan.
+        for (const r of lote) {
+          try {
+            await subir([r]);
+          } catch (e2) {
+            if (/Supabase 403/.test(String(e2 && e2.message))) apartados.add(r.id);
+            else throw e2;
+          }
+        }
+        try { localStorage.setItem('viaje.pushApartados', JSON.stringify([...apartados])); } catch (_) {}
+      }
     }
     setStatus({ state: 'ok', message: 'Sincronizado', last: new Date() });
     lastPushedVersion = versionAtStart;
