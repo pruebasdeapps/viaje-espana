@@ -169,6 +169,31 @@ async function getBlob(d) {
   return blob;
 }
 
+// Si un archivo está en este móvil pero nunca llegó a la nube, lo sube solo. Cada archivo se comprueba una vez.
+const KEY_OK = 'viaje.archivosEnNube';
+export async function rescatarArchivos() {
+  if (!navigator.onLine) return;
+  let ok = [];
+  try { ok = JSON.parse(localStorage.getItem(KEY_OK) || '[]'); } catch (_) {}
+  const rutas = [...new Set(storeList('documentos').map((d) => d.archivo).filter((p) => p && !ok.includes(p)))];
+  for (const path of rutas) {
+    const rec = await getFile(path).catch(() => null);
+    if (!rec || !rec.blob) continue;
+    try {
+      await signedUrl('entradas', path, 60);
+    } catch (e) {
+      if (!/HTTP 40[04]/.test(e.message)) continue; // sin red o sin permiso: ya se probará
+      try {
+        await uploadFile('entradas', path, rec.blob, rec.blob.type || (rec.type === 'pdf' ? 'application/pdf' : undefined));
+      } catch (_) {
+        continue;
+      }
+    }
+    ok.push(path);
+    try { localStorage.setItem(KEY_OK, JSON.stringify(ok)); } catch (_) {}
+  }
+}
+
 export async function openArchivo(d) {
   try {
     toast('Abriendo…');
@@ -211,16 +236,18 @@ export async function saveOffline(docs, { quiet = false } = {}) {
       offline.add(d.archivo);
       ok++;
     } catch (e) {
+      if (e && e.noSubido) perdidos.add(d.archivo);
       console.warn('offline', d.archivo, e);
     }
   }
   if (!quiet) toast(ok + ' de ' + pending.length + ' guardados para usar sin conexión', ok ? 'success' : 'error');
-  refresh();
+  if (ok || !quiet) refresh();
   return ok;
 }
 
 // Tras sincronizar: guarda en segundo plano los documentos de la persona actual
 let autoRunning = false;
+const perdidos = new Set(); // no están en la nube: no se reintentan en cada sincronización
 export async function autoSaveMine() {
   if (autoRunning || !canUpload() || !navigator.onLine) return;
   if (getSetting('syncWifiOnly')) {
@@ -231,7 +258,7 @@ export async function autoSaveMine() {
   try {
     if (!offlineLoaded) await loadOffline();
     const person = currentPerson();
-    const mine = storeList('documentos').filter((d) => d.archivo && (!d.asignado || esDe(d, person)));
+    const mine = storeList('documentos').filter((d) => d.archivo && !perdidos.has(d.archivo) && (!d.asignado || esDe(d, person)));
     await saveOffline(mine, { quiet: true });
   } finally {
     autoRunning = false;

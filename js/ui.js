@@ -215,7 +215,9 @@ window.addEventListener('popstate', (e) => {
 });
 
 // Si se cambia de página con una hoja abierta (por ejemplo, desde la barra inferior), se cierran las hojas.
-window.addEventListener('hashchange', () => {
+// Los avisos internos de «redibuja la pantalla» no son un cambio de página: no deben cerrar nada.
+window.addEventListener('hashchange', (e) => {
+  if (!e.isTrusted) return;
   while (overlayStack.length) {
     const el = overlayStack.pop();
     removeOverlayEl(el);
