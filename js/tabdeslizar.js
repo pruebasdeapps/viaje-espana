@@ -3,6 +3,46 @@
 let inicio = null;
 let movido = false;
 let actual = null;
+let lupa = null;
+
+// Lupa de cristal que sigue al dedo (como la barra de iOS 26) y agranda los iconos que tiene cerca, como un dock.
+function moverLupa(nav, x) {
+  const inner = nav.querySelector('.tabbar__inner');
+  if (!inner) return;
+  if (!lupa || lupa.parentElement !== inner) {
+    lupa = document.createElement('span');
+    lupa.className = 'tabbar__lupa';
+    lupa.setAttribute('aria-hidden', 'true');
+    inner.append(lupa);
+    requestAnimationFrame(() => lupa && lupa.classList.add('tabbar__lupa--on'));
+  }
+  const r = inner.getBoundingClientRect();
+  const w = 76;
+  const left = Math.max(-6, Math.min(r.width - w + 6, x - r.left - w / 2));
+  lupa.style.transform = 'translateX(' + left + 'px)';
+  for (const t of inner.querySelectorAll('.tab')) {
+    const tr = t.getBoundingClientRect();
+    const d = Math.abs(tr.left + tr.width / 2 - x);
+    const k = Math.max(0, 1 - d / 80);
+    t.style.setProperty('--lupa', (1 + 0.42 * k * k).toFixed(3));
+  }
+}
+
+function quitarLupa(nav, destino) {
+  const inner = nav.querySelector('.tabbar__inner');
+  if (inner) inner.querySelectorAll('.tab').forEach((t) => t.style.removeProperty('--lupa'));
+  if (!lupa) return;
+  const l = lupa;
+  lupa = null;
+  if (destino && inner) {
+    const r = inner.getBoundingClientRect();
+    const tr = destino.getBoundingClientRect();
+    l.style.transition = 'transform .28s cubic-bezier(.2, 1.3, .4, 1), opacity .3s ease .15s';
+    l.style.transform = 'translateX(' + (tr.left + tr.width / 2 - r.left - 38) + 'px)';
+  }
+  l.classList.remove('tabbar__lupa--on');
+  setTimeout(() => l.remove(), 450);
+}
 
 function tabEn(x, y) {
   const el = document.elementFromPoint(x, y);
@@ -38,6 +78,7 @@ export function iniciarTabDeslizar() {
       movido = false;
       marcar(tabEn(t.clientX, t.clientY));
       nav.classList.add('tabbar--arrastre');
+      moverLupa(nav, t.clientX);
     },
     { passive: true }
   );
@@ -54,6 +95,7 @@ export function iniciarTabDeslizar() {
         const y = Math.min(r.bottom - 10, Math.max(r.top + 10, t.clientY));
         marcar(tabEn(t.clientX, y));
       }
+      moverLupa(nav, t.clientX);
     },
     { passive: false }
   );
@@ -63,6 +105,7 @@ export function iniciarTabDeslizar() {
       if (!inicio) return;
       const elegido = actual;
       const fueArrastre = movido;
+      quitarLupa(nav, elegido);
       terminar(nav);
       if (!fueArrastre) return; // un toque normal lo atiende el clic de siempre
       e.preventDefault(); // evita el clic sintético sobre el botón donde empezó el dedo
@@ -76,5 +119,5 @@ export function iniciarTabDeslizar() {
     },
     { passive: false }
   );
-  nav.addEventListener('touchcancel', () => terminar(nav), { passive: true });
+  nav.addEventListener('touchcancel', () => { quitarLupa(nav, null); terminar(nav); }, { passive: true });
 }
