@@ -5,7 +5,7 @@
 import { nivelCristal } from './cristal.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
-const OBJETIVOS = ['.tabbar__inner', '.appbar .nav-btn--icon', '.appbar .clima'];
+const OBJETIVOS = ['.tabbar__inner', '.appbar .nav-btn--icon', '.appbar .clima', '.sheet', '.toast', '.tabs:not(.tabs--main)', '.hm-tile', '.hm-count', '.list', '.grupo-res', '.opt', '.ppick-sel', '.card', '.budget', '.title-add'];
 let raiz = null;
 let n = 0;
 const vivos = new Map(); // id del filtro → elemento
@@ -29,7 +29,7 @@ function mapa(w, h, radio) {
   const img = ctx.createImageData(W, H);
   const hx = W / 2, hy = H / 2;
   const r = Math.min(radio * esc, hx, hy);
-  const bisel = Math.max(4, Math.min(hy, hx) * 0.9);
+  const bisel = Math.max(4, Math.min(Math.min(hy, hx) * 0.9, 18));
   const sdf = (x, y) => {
     const qx = Math.abs(x - hx) - (hx - r);
     const qy = Math.abs(y - hy) - (hy - r);
@@ -94,7 +94,7 @@ function filtroPara(el) {
   const disp = document.createElementNS(SVGNS, 'feDisplacementMap');
   disp.setAttribute('in', 'suave');
   disp.setAttribute('in2', 'mapa');
-  disp.setAttribute('scale', String(Math.round(Math.min(hh, 70) * (0.5 + 0.7 * t))));
+  disp.setAttribute('scale', String(Math.round(Math.min(hh, 60) * (0.45 + 0.75 * t))));
   disp.setAttribute('xChannelSelector', 'R');
   disp.setAttribute('yChannelSelector', 'G');
   disp.setAttribute('result', 'curvo');

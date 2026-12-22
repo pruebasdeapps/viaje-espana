@@ -1204,3 +1204,29 @@ body::before {
 .tabbar--arrastre .tab .tab__ic, .tabbar--arrastre .tab .tab__plus { transform: scale(var(--lupa, 1)) !important; transition: transform .12s ease-out !important; }
 .tabbar--arrastre .tab:not(.tab--add) .tab__ic { background: transparent !important; box-shadow: none !important; }
 .tabbar--arrastre .tab:not(.tab--add) { opacity: 1 !important; }
+
+/* ===== Toque de cristal en todos los elementos pulsables ===== */
+.lg-rel { position: relative; }
+.lg-toque::after, .lg-suelta::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
+  background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), rgba(255, 255, 255, .55) 0, rgba(255, 255, 255, .18) 28%, rgba(255, 255, 255, 0) 60%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45);
+  mix-blend-mode: soft-light; opacity: 1; transition: opacity .35s ease;
+}
+.lg-suelta::after { opacity: 0; }
+:root[data-theme="dark"] .lg-toque::after { background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), rgba(255, 255, 255, .35) 0, rgba(255, 255, 255, .1) 30%, rgba(255, 255, 255, 0) 60%); mix-blend-mode: screen; }
+/* El cristal se hincha al pulsar (en lugar de hundirse) y vuelve con un pequeño rebote */
+.lg-toque:not(.tab__plus):not(.tabs__btn) { transform: scale(1.025) !important; transition: transform .22s cubic-bezier(.2, 1.4, .4, 1) !important; }
+.lg-suelta:not(.tab__plus):not(.tabs__btn) { transform: scale(1) !important; transition: transform .38s cubic-bezier(.2, 1.6, .4, 1) !important; }
+.tab__plus.lg-toque { transform: scale(1.1) !important; transition: transform .2s cubic-bezier(.2, 1.4, .4, 1) !important; }
+
+/* ===== Modo oscuro: ajustes finos ===== */
+:root[data-theme="dark"] body::before { filter: saturate(140%) brightness(.85); }
+:root[data-theme="dark"] .tab--active .tab__ic, :root[data-theme="dark"] .tab--active .tab__ic svg { color: #8fb0ff !important; }
+:root[data-theme="dark"] .tabbar__inner::before { background: linear-gradient(180deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, 0) 45%); mix-blend-mode: normal; }
+:root[data-theme="dark"] .appbar .clima { color: #ffe7bd; }
+:root[data-theme="dark"] .appbar .clima--cool { background: rgba(24, 52, 86, calc(var(--lg-a) + .45)) !important; color: #dcecff; }
+:root[data-theme="dark"] .appbar .clima--cool .clima__col small { color: #9cc6f2; }
+:root[data-theme="dark"] .catdet__yo { background: rgba(70, 100, 255, .16); }
+:root[data-theme="dark"] .copybtn--ok { background: #0f8a5f !important; }
+@media (prefers-reduced-motion: reduce) { .lg-toque, .lg-suelta { transform: none !important; } }
