@@ -600,10 +600,13 @@ body {
 .jcard__mood { display: inline-grid; place-items: center; color: var(--accent); }
 .emo__clip svg { color: var(--ink-2); }
 
-/* Barras fijas de verdad: capa propia, sin rebote de la página ni saltos al hacer scroll rápido */
+/* Barras fijas de verdad: sin rebote de la página y sin nada más ancho que la pantalla (Safari agranda la página y descoloca lo fijo) */
 html, body { overscroll-behavior-y: none; }
-.tabbar, .appbar { transform: translate3d(0, 0, 0); -webkit-transform: translate3d(0, 0, 0); will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.tabbar { bottom: 0 !important; }
+html { overflow-x: clip; }
+.appbar { transform: translate3d(0, 0, 0); }
+/* --barra-y lo pone barra.js solo si el navegador la ha descolocado */
+.tabbar { bottom: 0; transform: translate3d(0, var(--barra-y, 0px), 0); }
+.tabbar--oculta .tabbar__inner, .tabbar--teclado .tabbar__inner { transform: translate3d(0, calc(100% + env(safe-area-inset-bottom) + 24px), 0) !important; opacity: 0; pointer-events: none; }
 
 /* Cuenta atrás con calendario */
 .hm-count--cal { display: block; padding: 12px 14px 14px; cursor: default; }
@@ -928,7 +931,7 @@ button.copybtn > span, button.copybtn > svg { color: inherit !important; font-si
 }
 /* Barra inferior flotante en forma de cápsula */
 .tabbar { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; padding: 0 14px calc(env(safe-area-inset-bottom) + 8px) !important; }
-.tabbar__inner { position: relative; max-width: 440px; margin: 0 auto; height: 66px; padding: 0 8px; border-radius: 34px; overflow: visible; transform: scale(calc(1 - var(--sp, 0) * .045)); transform-origin: 50% 100%; transition: transform .25s ease; }
+.tabbar__inner { position: relative; max-width: 440px; margin: 0 auto; height: 66px; padding: 0 8px; border-radius: 34px; overflow: visible; transform: scale(calc(1 - var(--sp, 0) * .045)); transform-origin: 50% 100%; transition: transform .38s cubic-bezier(.2, .8, .2, 1), opacity .28s ease; }
 .tabbar__inner::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(180deg, rgba(255, 255, 255, .45) 0%, rgba(255, 255, 255, 0) 48%); mix-blend-mode: soft-light; }
 .tab { position: relative; z-index: 1; }
 /* Botón elegido: una lente de cristal más clara */
@@ -960,7 +963,7 @@ button.copybtn > span, button.copybtn > svg { color: inherit !important; font-si
 
 /* ===== Cristal de verdad: fondo de color detrás para que el cristal se note ===== */
 body::before {
-  content: ""; position: fixed; inset: -10%; z-index: -1; pointer-events: none;
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   opacity: var(--lg-fondo, .6);
   background:
     radial-gradient(38% 30% at 12% 8%, rgba(47, 91, 255, .30), transparent 70%),
@@ -1155,9 +1158,11 @@ body::before {
 
 /* Celebraciones del día de salida y del de regreso */
 .confeti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 900; pointer-events: none; }
-.escena { width: 100%; aspect-ratio: 3 / 2; margin: 2px 0 10px; border-radius: 18px; overflow: hidden; background: #fbd3bf; isolation: isolate; }
+.escena { position: relative; width: 100%; aspect-ratio: 3 / 2; margin: 2px 0 10px; border-radius: 18px; overflow: hidden; background: #fbd3bf; isolation: isolate; }
 .escena--beso { background: #f98a9c; }
-.escena video, .escena img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.escena--despegue { background: #2a1c58; }
+.escena--aterrizaje { background: #a9d8f7; }
+.escena video, .escena img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .cal2__si { margin: -6px 0 10px; font-size: 14.5px; font-weight: 700; color: var(--ink-2); }
 .cal2__si--on { animation: calPop .5s 2.4s both; }
 

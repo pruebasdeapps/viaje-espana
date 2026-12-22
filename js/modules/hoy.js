@@ -1,4 +1,4 @@
-import { h, fmtDateLong, fmtDate, todayISO, icon } from '../ui.js';
+import { h, fmtDateLong, fmtDate, todayISO, addDaysISO, icon } from '../ui.js';
 import { openExternal, telUrl, directionsUrl } from '../platform.js';
 import { list as storeList } from '../store.js';
 import { get as getSetting } from '../settings.js';
@@ -174,7 +174,7 @@ function diasDeTraslado(tripStart, tripEnd) {
 // y solo debe cerrarse con la ✕. `letras` es por dónde va el mensaje tecleado.
 // `mes` es el mes que se está mirando y `escena`, la animación en 3D del día abierto.
 const abierto = { iso: null, mes: '', letras: 0, escena: null };
-const ANIO_BODA = 2023;
+const ANIO_BODA = 2022;
 const MS_LETRA = 135;
 
 // Calendario de la cuenta atrás: los días pasados se apagan, hoy en azul, la salida en rojo, el regreso en rojo claro y los cambios de ciudad en amarillo.
@@ -272,7 +272,12 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
   // Mensaje que se teclea solo en el día de salida y en el de regreso (siguen las fechas del viaje).
   let tecleo = null;
   const esAniversario = (iso) => storeList('itinerario').some((i) => i.fecha === iso && /aniversario/i.test(i.titulo || ''));
-  const escenaDe = (iso) => (iso === fin && fin !== tripStart ? 'abrazo' : esAniversario(iso) ? 'beso' : null);
+  const escenaDe = (iso) => {
+    if (iso === tripStart) return 'despegue';
+    if (iso === fin) return 'abrazo';
+    if (esAniversario(iso)) return 'beso';
+    return iso === addDaysISO(tripStart, 1) ? 'aterrizaje' : null;
+  };
   function mensajeTecleado(iso) {
     const texto = iso === tripStart ? 'Nos vamos a España' : iso === fin ? 'Ha sido un viaje inolvidable' : esAniversario(iso) ? 'Feliz aniversario' : null;
     if (!texto) return null;
@@ -403,7 +408,7 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
   if (abierto.iso) llenar(abierto.iso);
   // Tras redibujar, la animación sigue donde iba; y las del mes se dejan listas en segundo plano.
   requestAnimationFrame(() => abierto.escena && abierto.escena.seguir && abierto.escena.seguir());
-  setTimeout(() => { for (const n of ['beso', 'abrazo']) prepararEscena(n).catch(() => {}); }, 2500);
+  setTimeout(() => { for (const n of ['despegue', 'aterrizaje', 'beso', 'abrazo']) prepararEscena(n).catch(() => {}); }, 2500);
   const dot = (c, t, anillo) => h('span', { class: 'cal2__leg' }, h('i', { style: 'background:' + c + (anillo ? ';box-shadow:inset 0 0 0 1.5px var(--c-red)' : '') }), t);
   return h(
     'div',
