@@ -11,6 +11,7 @@ import { iniciarIndicadores } from './indicador.js';
 import { iniciarPlegado } from './plegado.js';
 import { iniciarTabDeslizar } from './tabdeslizar.js';
 import { aplicarCristal } from './cristal.js';
+import { iniciarLente } from './lente.js';
 
 import * as hoy from './modules/hoy.js';
 import * as itinerario from './modules/itinerario.js';
@@ -699,6 +700,7 @@ async function boot() {
   iniciarIndicadores();
   iniciarPlegado();
   iniciarTabDeslizar();
+  iniciarLente();
 
   let authPendiente = false;
   window.addEventListener('viaje:auth', () => {
