@@ -10,6 +10,7 @@ import { chipClima } from './climaBarra.js';
 import { iniciarIndicadores } from './indicador.js';
 import { iniciarPlegado } from './plegado.js';
 import { iniciarTabDeslizar } from './tabdeslizar.js';
+import { aplicarCristal } from './cristal.js';
 
 import * as hoy from './modules/hoy.js';
 import * as itinerario from './modules/itinerario.js';
@@ -471,7 +472,7 @@ function applyTheme() {
   const t = getSetting('theme');
   const root = document.documentElement;
   root.setAttribute('data-theme', t === 'dark' || t === 'system' ? t : 'light');
-  root.setAttribute('data-glass', getSetting('transparencia') || 'media');
+  aplicarCristal();
   const meta = document.querySelector('meta[name="theme-color"]');
   const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   if (meta) meta.setAttribute('content', dark ? '#14161c' : '#fbf8f3');
