@@ -9,7 +9,7 @@
     r.setProperty('--lg-a', (0.95 - 0.93 * g).toFixed(3));
     r.setProperty('--lg-blur', (20 - 15 * g).toFixed(1) + 'px');
     r.setProperty('--lg-sat', Math.round(150 + 70 * g) + '%');
-    r.setProperty('--lg-hoja', (0.98 - 0.55 * g).toFixed(3));
+    r.setProperty('--lg-hoja', (0.98 - 0.36 * g).toFixed(3));
     r.setProperty('--lg-tarj', (1 - 0.78 * g).toFixed(3));
     r.setProperty('--lg-fondo', (0.15 + 0.85 * g).toFixed(3));
     document.documentElement.setAttribute('data-glass', g < 0.34 ? 'baja' : g < 0.7 ? 'media' : 'alta');
