@@ -1,3 +1,4 @@
+import { aplicarCristal, nivelCristal } from '../cristal.js';
 import { h, openSheet, confirmDialog, toast, closeSheet, actionSheet, openForm, fmtDate, ensurePerson, onViewCleanup, icon } from '../ui.js';
 import { misDocumentos } from './cartera.js';
 import { CONFIG, SYNC_ENABLED } from '../config.js';
@@ -36,6 +37,22 @@ function switchEl(checked, onChange, label = 'Activar o desactivar') {
 
 function switchRow({ iconName, iconColor, title, sub, checked, onChange }) {
   return row({ iconName, iconColor, title, sub, accessory: switchEl(checked, onChange, title) });
+}
+
+// Barra deslizante del cristal: a la izquierda más sólido, a la derecha más transparente. Se ve el cambio al momento.
+function sliderCristal() {
+  const val = nivelCristal();
+  const input = h('input', { type: 'range', min: '0', max: '100', step: '1', value: String(val), class: 'cristal__range', 'aria-label': 'Nivel de transparencia' });
+  const pinta = () => input.style.setProperty('--v', input.value + '%');
+  input.addEventListener('input', () => { pinta(); aplicarCristal(Number(input.value)); });
+  input.addEventListener('change', () => set('transparenciaNivel', Number(input.value)));
+  pinta();
+  return h(
+    'div',
+    { class: 'row cristal' },
+    h('div', { class: 'cristal__top' }, h('b', {}, 'Transparencia'), h('small', {}, 'Desliza para ajustar el cristal')),
+    h('div', { class: 'cristal__barra' }, icon('cuadrado', { size: 18, strokeWidth: 2.2 }), input, icon('cristal', { size: 18, strokeWidth: 2 }))
+  );
 }
 
 function pickerRow({ iconName, iconColor, title, value, options, onChange }) {
@@ -615,18 +632,7 @@ export function render() {
               ],
               onChange: (v) => set('theme', v),
             }),
-            pickerRow({
-              iconName: 'tema',
-              iconColor: 'tint',
-              title: 'Transparencia',
-              value: get('transparencia') || 'media',
-              options: [
-                { value: 'baja', label: 'Baja' },
-                { value: 'media', label: 'Media' },
-                { value: 'alta', label: 'Alta' },
-              ],
-              onChange: (v) => set('transparencia', v),
-            })
+            sliderCristal()
           )
         )
       );
@@ -658,18 +664,7 @@ export function render() {
           ],
           onChange: (v) => set('theme', v),
         }),
-        pickerRow({
-          iconName: 'tema',
-          iconColor: 'tint',
-          title: 'Transparencia',
-          value: get('transparencia') || 'media',
-          options: [
-            { value: 'baja', label: 'Baja' },
-            { value: 'media', label: 'Media' },
-            { value: 'alta', label: 'Alta' },
-          ],
-          onChange: (v) => set('transparencia', v),
-        }),
+        sliderCristal(),
         textRow({
           iconName: 'casa',
           iconColor: 'teal',
