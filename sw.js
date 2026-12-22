@@ -1,4 +1,4 @@
-const CACHE = 'viaje-v148';
+const CACHE = 'viaje-v149';
 const SHARE = 'viaje-share';
 
 const APP_SHELL = [
@@ -26,6 +26,10 @@ const APP_SHELL = [
   './js/media.js',
   './js/tour.js',
   './js/celebra.js',
+  './media/abrazo.mp4',
+  './media/abrazo.webp',
+  './media/beso.mp4',
+  './media/beso.webp',
   './js/search.js',
   './js/theme-boot.js',
   './js/modules/recordatorios.js',

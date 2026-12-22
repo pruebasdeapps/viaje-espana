@@ -6,7 +6,7 @@ import { section, list } from './common.js';
 import { myBudget } from './presupuesto.js';
 import { allReminders, reminderRow } from './recordatorios.js';
 import { openDay, verPlan } from './itinerario.js';
-import { estallarConfeti, abrazo } from '../celebra.js';
+import { estallarConfeti, escena, prepararEscena } from '../celebra.js';
 import { openArchivo } from './documentos.js';
 import { current as seguroActual } from './seguro.js';
 import { abrirCheckins, checkinsPendientes } from '../checkin.js';
@@ -172,8 +172,9 @@ function diasDeTraslado(tripStart, tripEnd) {
 
 // Resumen abierto del calendario: se recuerda aquí porque Inicio se vuelve a dibujar al sincronizar
 // y solo debe cerrarse con la ✕. `letras` es por dónde va el mensaje tecleado.
-// `mes` es el mes que se está mirando y `fin`, cuándo acabó de teclearse (arranca la animación).
-const abierto = { iso: null, mes: '', letras: 0, fin: null };
+// `mes` es el mes que se está mirando y `escena`, la animación en 3D del día abierto.
+const abierto = { iso: null, mes: '', letras: 0, escena: null };
+const ANIO_BODA = 2023;
 const MS_LETRA = 135;
 
 // Calendario de la cuenta atrás: los días pasados se apagan, hoy en azul, la salida en rojo, el regreso en rojo claro y los cambios de ciudad en amarillo.
@@ -270,8 +271,10 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
   }
   // Mensaje que se teclea solo en el día de salida y en el de regreso (siguen las fechas del viaje).
   let tecleo = null;
+  const esAniversario = (iso) => storeList('itinerario').some((i) => i.fecha === iso && /aniversario/i.test(i.titulo || ''));
+  const escenaDe = (iso) => (iso === fin && fin !== tripStart ? 'abrazo' : esAniversario(iso) ? 'beso' : null);
   function mensajeTecleado(iso) {
-    const texto = iso === tripStart ? 'Nos vamos a España' : iso === fin ? 'Ha sido un viaje inolvidable' : null;
+    const texto = iso === tripStart ? 'Nos vamos a España' : iso === fin ? 'Ha sido un viaje inolvidable' : esAniversario(iso) ? 'Feliz aniversario' : null;
     if (!texto) return null;
     const vivo = h('span', { 'aria-hidden': 'true' });
     const el = h('p', { class: 'cal2__msg', role: 'img', 'aria-label': texto }, vivo, h('i', { 'aria-hidden': 'true' }));
@@ -293,7 +296,6 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
       visto = true;
       vivo.textContent = texto.slice(0, ++abierto.letras);
       if (abierto.letras >= texto.length) {
-        abierto.fin = performance.now();
         if (iso === tripStart) estallarConfeti(el);
         clearInterval(este);
         el.classList.add('cal2__msg--fin');
@@ -305,7 +307,7 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
   // Resumen del día dentro de la tarjeta: se puede seguir navegando por el calendario con él abierto.
   function resumen(iso) {
     if (abierto.iso === iso) return; // ya está abierto: solo se cierra con la ✕
-    Object.assign(abierto, { iso, mes: meses[cur].join('-'), letras: 0, fin: null });
+    Object.assign(abierto, { iso, mes: meses[cur].join('-'), letras: 0, escena: escenaDe(iso) && escena(escenaDe(iso)) });
     pintar();
     llenar(iso);
     panel.classList.remove('cal2__pop--on');
@@ -336,7 +338,8 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
     const partes = [
       h('div', { class: 'cal2__pophead' }, h('div', {}, h('b', {}, fmtDateLong(iso)), ciudad ? h('small', {}, ciudad) : null), h('button', { class: 'cal2__x', type: 'button', 'aria-label': 'Cerrar resumen', onClick: cerrar }, icon('cerrar', { size: 16, strokeWidth: 2.6 }))),
       mensajeTecleado(iso),
-      iso === fin && fin !== tripStart ? abrazo(() => abierto.fin) : null,
+      esAniversario(iso) ? h('p', { class: 'cal2__si' + (abierto.letras ? '' : ' cal2__si--on') }, 'Claudia y Roberto · ' + (Number(iso.slice(0, 4)) - ANIO_BODA) + ' años desde el sí') : null,
+      abierto.escena,
       filas.length ? h('div', { class: 'cal2__filas' }, ...filas) : h('small', { class: 'cal2__vacio' }, 'Nada apuntado todavía para este día.'),
       entradas ? h('small', { class: 'cal2__mas' }, entradas + (entradas === 1 ? ' entrada guardada' : ' entradas guardadas') + ' para este día') : null,
       acts.length ? h('button', { class: 'cal2__ver', type: 'button', onClick: () => openDay(iso) }, 'Ver el día completo', icon('chevron', { size: 14, strokeWidth: 2.6 })) : null
@@ -345,9 +348,10 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
     panel.hidden = false;
   }
   function cerrar() {
-    abierto.iso = null;
+    abierto.iso = abierto.escena = null;
     clearInterval(tecleo);
     panel.hidden = true;
+    panel.replaceChildren(); // para también el vídeo
     pintar();
   }
   svgBox.addEventListener('click', (e) => {
@@ -397,6 +401,9 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
   svgBox.addEventListener('pointercancel', soltar);
   pintar();
   if (abierto.iso) llenar(abierto.iso);
+  // Tras redibujar, la animación sigue donde iba; y las del mes se dejan listas en segundo plano.
+  requestAnimationFrame(() => abierto.escena && abierto.escena.seguir && abierto.escena.seguir());
+  setTimeout(() => { for (const n of ['beso', 'abrazo']) prepararEscena(n).catch(() => {}); }, 2500);
   const dot = (c, t, anillo) => h('span', { class: 'cal2__leg' }, h('i', { style: 'background:' + c + (anillo ? ';box-shadow:inset 0 0 0 1.5px var(--c-red)' : '') }), t);
   return h(
     'div',
