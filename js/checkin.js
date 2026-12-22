@@ -51,6 +51,7 @@ export function copiarTexto(texto) {
 
 // Botón con contraste para copiar un código de reserva; muestra «Copiado» un momento.
 export function botonCopiar(texto, etiqueta = 'código') {
+  if (String(texto).includes('***')) return null; // código oculto por privacidad: no hay nada útil que copiar
   const lbl = h('span', {}, 'Copiar');
   const b = h(
     'button',
@@ -77,7 +78,7 @@ export function botonCopiar(texto, etiqueta = 'código') {
 
 // Abre el check-in copiando antes el código de reserva, para pegarlo sin volver a la app.
 export function abrirCheckinCopiando(d, url) {
-  if (d.numero) copiarTexto(String(d.numero)).then((ok) => ok && toast('Código ' + d.numero + ' copiado: pégalo en la aerolínea', 'success'));
+  if (d.numero && !String(d.numero).includes('***')) copiarTexto(String(d.numero)).then((ok) => ok && toast('Código ' + d.numero + ' copiado: pégalo en la aerolínea', 'success'));
   openExternal(url);
 }
 
