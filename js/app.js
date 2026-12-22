@@ -471,6 +471,7 @@ function applyTheme() {
   const t = getSetting('theme');
   const root = document.documentElement;
   root.setAttribute('data-theme', t === 'dark' || t === 'system' ? t : 'light');
+  root.setAttribute('data-glass', getSetting('transparencia') || 'media');
   const meta = document.querySelector('meta[name="theme-color"]');
   const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   if (meta) meta.setAttribute('content', dark ? '#14161c' : '#fbf8f3');
