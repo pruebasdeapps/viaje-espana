@@ -5,7 +5,8 @@ import { get as getSetting } from '../settings.js';
 import { section, list } from './common.js';
 import { myBudget } from './presupuesto.js';
 import { allReminders, reminderRow } from './recordatorios.js';
-import { openDay } from './itinerario.js';
+import { openDay, verPlan } from './itinerario.js';
+import { estallarConfeti, abrazo } from '../celebra.js';
 import { openArchivo } from './documentos.js';
 import { current as seguroActual } from './seguro.js';
 import { abrirCheckins, checkinsPendientes } from '../checkin.js';
@@ -171,8 +172,9 @@ function diasDeTraslado(tripStart, tripEnd) {
 
 // Resumen abierto del calendario: se recuerda aquí porque Inicio se vuelve a dibujar al sincronizar
 // y solo debe cerrarse con la ✕. `letras` es por dónde va el mensaje tecleado.
-const abierto = { iso: null, mes: 0, letras: 0 };
-const MS_LETRA = 95;
+// `mes` es el mes que se está mirando y `fin`, cuándo acabó de teclearse (arranca la animación).
+const abierto = { iso: null, mes: '', letras: 0, fin: null };
+const MS_LETRA = 135;
 
 // Calendario de la cuenta atrás: los días pasados se apagan, hoy en azul, la salida en rojo, el regreso en rojo claro y los cambios de ciudad en amarillo.
 function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
@@ -189,7 +191,7 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
     meses.push([y, m]);
     if (y === fy && m === fm - 1) break;
   }
-  let cur = abierto.iso ? Math.min(abierto.mes, meses.length - 1) : 0;
+  let cur = Math.max(0, meses.findIndex((x) => x.join('-') === abierto.mes));
   const panel = h('div', { class: 'cal2__pop', hidden: true });
   // Días con algo apuntado (actividades, reservas, alojamientos): se pueden tocar para ver el resumen.
   const conCosas = () => {
@@ -203,14 +205,11 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
   const svgBox = h('div', { class: 'cal2__svg' });
   const prev = h('button', { class: 'cal2__nav', type: 'button', 'aria-label': 'Mes anterior', onClick: () => ir(cur - 1) }, icon('chevronL', { size: 18, strokeWidth: 2.4 }));
   const next = h('button', { class: 'cal2__nav', type: 'button', 'aria-label': 'Mes siguiente', onClick: () => ir(cur + 1) }, icon('chevron', { size: 18, strokeWidth: 2.4 }));
-  function pintar() {
-    const [y, m] = meses[cur];
-    titulo.textContent = MESES[m] + ' ' + y;
-    prev.disabled = cur === 0;
-    next.disabled = cur === meses.length - 1;
+  // Un mes dibujado. `alto` es la altura de su viewBox (5 o 6 semanas).
+  const altoDe = ([y, m]) => 36 + Math.ceil(((new Date(y, m, 1).getDay() + 6) % 7 + new Date(y, m + 1, 0).getDate()) / 7) * 34 - 12;
+  function mesSvg([y, m], marcados) {
     const primero = (new Date(y, m, 1).getDay() + 6) % 7;
     const nd = new Date(y, m + 1, 0).getDate();
-    const marcados = conCosas();
     let g = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((l, i) => `<text x="${22 + i * 44}" y="12" text-anchor="middle" font-size="11" fill="var(--ink-3)">${l}</text>`).join('');
     for (let d = 1; d <= nd; d++) {
       const k = primero + d - 1;
@@ -236,18 +235,38 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
       if (marcados.has(iso) && !fill) g += `<circle cx="${cx}" cy="${cy + 11}" r="2" fill="var(--accent)"/>`;
       if (tocable) g += `<rect class="cal2__hit" data-iso="${iso}" x="${cx - 20}" y="${cy - 16}" width="40" height="32" rx="10" fill="transparent"/>`;
     }
-    svgBox.innerHTML = `<svg viewBox="0 0 308 ${36 + Math.ceil((primero + nd) / 7) * 34 - 12}" width="100%" role="img" aria-label="Calendario de ${MESES[m]}">${g}</svg>`;
+    return `<svg viewBox="0 0 308 ${altoDe([y, m])}" width="100%" role="img" aria-label="Calendario de ${MESES[m]}">${g}</svg>`;
+  }
+  const pista = h('div', { class: 'cal2__pista' });
+  svgBox.append(pista);
+  // Coloca la pista: `p` va de -1 (mes anterior) a 1 (mes siguiente); la altura acompaña al dedo.
+  function colocar(p, animar) {
+    pista.style.transition = svgBox.style.transition = animar ? '' : 'none';
+    pista.style.transform = `translate3d(${(-(cur + p) * 100).toFixed(3)}%, 0, 0)`;
+    const a = altoDe(meses[cur]);
+    const v = meses[cur + Math.sign(p)];
+    svgBox.style.aspectRatio = '308 / ' + (v ? a + (altoDe(v) - a) * Math.min(1, Math.abs(p)) : a).toFixed(2);
+  }
+  // Todos los meses están dibujados, uno al lado del otro.
+  function pintar() {
+    const marcados = conCosas();
+    pista.innerHTML = meses.map((x) => `<div class="cal2__pag">${mesSvg(x, marcados)}</div>`).join('');
+    cabecera();
+    colocar(0, false);
+  }
+  function cabecera() {
+    const [y, m] = meses[cur];
+    titulo.textContent = MESES[m] + ' ' + y;
+    prev.disabled = cur === 0;
+    next.disabled = cur === meses.length - 1;
+    [...pista.children].forEach((x, i) => (i === cur ? x.removeAttribute('aria-hidden') : x.setAttribute('aria-hidden', 'true')));
   }
   function ir(i) {
-    const nuevo = Math.max(0, Math.min(meses.length - 1, i));
-    if (nuevo === cur) return;
-    const dir = nuevo > cur ? 'sig' : 'ant';
-    cur = abierto.mes = nuevo;
-    pintar();
-    // El mes nuevo entra deslizándose desde el lado hacia el que se avanza.
-    svgBox.classList.remove('cal2--sig', 'cal2--ant');
-    void svgBox.offsetWidth;
-    svgBox.classList.add('cal2--' + dir);
+    cur = Math.max(0, Math.min(meses.length - 1, i));
+    abierto.mes = meses[cur].join('-'); // se recuerda aunque Inicio se redibuje o se cambie de sección
+    void pista.offsetWidth;
+    cabecera();
+    colocar(0, true);
   }
   // Mensaje que se teclea solo en el día de salida y en el de regreso (siguen las fechas del viaje).
   let tecleo = null;
@@ -274,6 +293,8 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
       visto = true;
       vivo.textContent = texto.slice(0, ++abierto.letras);
       if (abierto.letras >= texto.length) {
+        abierto.fin = performance.now();
+        if (iso === tripStart) estallarConfeti(el);
         clearInterval(este);
         el.classList.add('cal2__msg--fin');
       }
@@ -284,12 +305,16 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
   // Resumen del día dentro de la tarjeta: se puede seguir navegando por el calendario con él abierto.
   function resumen(iso) {
     if (abierto.iso === iso) return; // ya está abierto: solo se cierra con la ✕
-    Object.assign(abierto, { iso, mes: cur, letras: 0 });
+    Object.assign(abierto, { iso, mes: meses[cur].join('-'), letras: 0, fin: null });
     pintar();
     llenar(iso);
     panel.classList.remove('cal2__pop--on');
     void panel.offsetWidth;
     panel.classList.add('cal2__pop--on');
+    // Baja lo justo para que el resumen no quede tapado por la barra inferior.
+    const r = panel.getBoundingClientRect();
+    const falta = Math.min(r.bottom - (innerHeight - 110), r.top - 90);
+    if (falta > 0) scrollBy({ top: falta, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   function llenar(iso) {
     clearInterval(tecleo);
@@ -298,18 +323,20 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
     const entra = storeList('hospedajes').filter((a) => a.fecha_in === iso);
     const sale = storeList('hospedajes').filter((a) => a.fecha_out === iso && a.fecha_in !== iso);
     const ciudad = iso === tripStart ? 'Lima → Madrid' : cityForDay(iso);
-    const fila = (ic, txt, sub) => h('div', { class: 'cal2__fila' }, h('span', { class: 'cal2__fic' }, icon(ic, { size: 16, strokeWidth: 2 })), h('span', { class: 'cal2__ftx' }, h('b', {}, txt), sub ? h('small', {}, sub) : null));
+    // Cada línea se puede tocar: abre la ficha del plan o el billete.
+    const fila = (ic, txt, sub, abrir) => h(abrir ? 'button' : 'div', { class: 'cal2__fila' + (abrir ? ' cal2__fila--ir' : ''), ...(abrir ? { type: 'button', onClick: abrir } : {}) }, h('span', { class: 'cal2__fic' }, icon(ic, { size: 16, strokeWidth: 2 })), h('span', { class: 'cal2__ftx' }, h('b', {}, txt), sub ? h('small', {}, sub) : null), abrir ? icon('chevron', { size: 15, strokeWidth: 2.4 }) : null);
     const filas = [];
     for (const a of entra) filas.push(fila('casa', 'Entrada: ' + (a.nombre || 'alojamiento'), a.ciudad || ''));
     for (const a of sale) filas.push(fila('casa', 'Salida: ' + (a.nombre || 'alojamiento'), a.ciudad || ''));
-    for (const d of docs.filter((d) => d.tipo === 'Vuelo' || d.tipo === 'Tren' || d.tipo === 'Bus')) filas.push(fila('avion', d.titulo || d.tipo, d.hora || ''));
+    for (const d of docs.filter((d) => d.tipo === 'Vuelo' || d.tipo === 'Tren' || d.tipo === 'Bus')) filas.push(fila('avion', d.titulo || d.tipo, d.hora || '', () => abrirBillete(d)));
     const resto = acts.filter((a) => !docs.some((d) => d.titulo && a.titulo && d.titulo === a.titulo));
-    for (const a of resto.slice(0, 5)) filas.push(fila(/^(Vuelo|Tren|Bus)\b/.test(a.titulo || '') ? 'avion' : 'lugares', a.titulo || 'Actividad', [a.hora, a.duracion ? 'Visita: ' + a.duracion : ''].filter(Boolean).join(' · ')));
+    for (const a of resto.slice(0, 5)) filas.push(fila(/^(Vuelo|Tren|Bus)\b/.test(a.titulo || '') ? 'avion' : 'lugares', a.titulo || 'Actividad', [a.hora, a.duracion ? 'Visita: ' + a.duracion : ''].filter(Boolean).join(' · '), () => verPlan(a)));
     if (resto.length > 5) filas.push(h('small', { class: 'cal2__mas' }, '+ ' + (resto.length - 5) + ' más'));
     const entradas = docs.filter((d) => d.tipo === 'Entrada').length;
     const partes = [
       h('div', { class: 'cal2__pophead' }, h('div', {}, h('b', {}, fmtDateLong(iso)), ciudad ? h('small', {}, ciudad) : null), h('button', { class: 'cal2__x', type: 'button', 'aria-label': 'Cerrar resumen', onClick: cerrar }, icon('cerrar', { size: 16, strokeWidth: 2.6 }))),
       mensajeTecleado(iso),
+      iso === fin && fin !== tripStart ? abrazo(() => abierto.fin) : null,
       filas.length ? h('div', { class: 'cal2__filas' }, ...filas) : h('small', { class: 'cal2__vacio' }, 'Nada apuntado todavía para este día.'),
       entradas ? h('small', { class: 'cal2__mas' }, entradas + (entradas === 1 ? ' entrada guardada' : ' entradas guardadas') + ' para este día') : null,
       acts.length ? h('button', { class: 'cal2__ver', type: 'button', onClick: () => openDay(iso) }, 'Ver el día completo', icon('chevron', { size: 14, strokeWidth: 2.6 })) : null
@@ -325,17 +352,49 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
   }
   svgBox.addEventListener('click', (e) => {
     const hit = e.target.closest && e.target.closest('[data-iso]');
-    if (hit) resumen(hit.getAttribute('data-iso'));
+    if (hit && Date.now() > anuloClic) resumen(hit.getAttribute('data-iso'));
   });
-  let x0 = null;
-  svgBox.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
-  svgBox.addEventListener('touchend', (e) => {
-    if (x0 == null) return;
-    const dx = e.changedTouches[0].clientX - x0;
-    x0 = null;
-    if (dx < -40) ir(cur + 1);
-    else if (dx > 40) ir(cur - 1);
+  // El mes sigue al dedo; al soltar, pasa al siguiente o vuelve a su sitio según lo recorrido o la velocidad.
+  let gesto = null;
+  let anuloClic = 0;
+  svgBox.addEventListener('pointerdown', (e) => {
+    if (e.button || gesto) return;
+    gesto = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, eje: null, dx: 0, ux: e.clientX, ut: e.timeStamp, v: 0 };
   });
+  svgBox.addEventListener('pointermove', (e) => {
+    if (!gesto || e.pointerId !== gesto.id) return;
+    const dx = e.clientX - gesto.x;
+    const dy = e.clientY - gesto.y;
+    if (!gesto.eje) {
+      if (Math.hypot(dx, dy) < 8) return;
+      if (Math.abs(dx) <= Math.abs(dy)) { gesto = null; return; }
+      gesto.eje = 'x';
+      gesto.x = e.clientX; // sin salto al empezar a moverse
+      document.body.dataset.tocando = '1';
+      try { svgBox.setPointerCapture(e.pointerId); } catch (_) {}
+      return;
+    }
+    if (e.timeStamp > gesto.ut) gesto.v = 0.6 * ((e.clientX - gesto.ux) / (e.timeStamp - gesto.ut)) + 0.4 * gesto.v;
+    gesto.ux = e.clientX;
+    gesto.ut = e.timeStamp;
+    gesto.dx = dx;
+    let p = -dx / svgBox.clientWidth;
+    if (!meses[cur + Math.sign(p)]) p *= 0.25; // en los extremos ofrece resistencia
+    colocar(Math.max(-1, Math.min(1, p)), false);
+  });
+  const soltar = (e) => {
+    if (!gesto || e.pointerId !== gesto.id) return;
+    const f = gesto;
+    gesto = null;
+    delete document.body.dataset.tocando;
+    if (!f.eje) return;
+    anuloClic = Date.now() + 350;
+    const v = e.timeStamp - f.ut > 90 ? 0 : f.v;
+    const pasa = e.type === 'pointerup' && (Math.abs(f.dx) > svgBox.clientWidth * 0.28 || (Math.abs(v) > 0.35 && v * f.dx > 0));
+    ir(cur + (pasa ? -Math.sign(f.dx) : 0));
+  };
+  svgBox.addEventListener('pointerup', soltar);
+  svgBox.addEventListener('pointercancel', soltar);
   pintar();
   if (abierto.iso) llenar(abierto.iso);
   const dot = (c, t, anillo) => h('span', { class: 'cal2__leg' }, h('i', { style: 'background:' + c + (anillo ? ';box-shadow:inset 0 0 0 1.5px var(--c-red)' : '') }), t);

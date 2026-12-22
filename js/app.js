@@ -422,6 +422,7 @@ function alLlegarDatos(remoto) {
 
 function queueRender() {
   if (renderQueued) return;
+  if (document.body.dataset.tocando) return void setTimeout(queueRender, 250); // no redibujar con el dedo puesto
   renderQueued = true;
   requestAnimationFrame(() => {
     renderQueued = false;
