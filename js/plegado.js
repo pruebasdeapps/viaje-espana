@@ -18,11 +18,16 @@ function animar(det, abrir) {
   const a = det.animate({ height: [desde + 'px', hasta + 'px'] }, { duration: DUR, easing: EASE });
   det._anim = a;
   a.onfinish = () => {
+    if (det._anim !== a) return;
     det._anim = null;
     det.style.overflow = '';
     if (!abrir) det.open = false;
+    // Dentro de una ventana, lo que se acaba de abrir se desplaza hasta quedar entero a la vista.
+    else if (det.closest('.sheet')) det.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
+  // El aviso de cancelación llega tarde: solo cuenta si no hay ya otra animación en marcha.
   a.oncancel = () => {
+    if (det._anim !== a) return;
     det._anim = null;
     det.style.overflow = '';
   };

@@ -384,10 +384,32 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
     void svgBox.offsetWidth;
     svgBox.classList.add('cal2--' + dir);
   }
+  // Mensaje que se teclea solo en el día de salida y en el de regreso (siguen las fechas del viaje).
+  let tecleo = null;
+  function mensajeTecleado(iso) {
+    const texto = iso === tripStart ? 'Nos vamos a España' : iso === fin ? 'Ha sido un viaje inolvidable' : null;
+    if (!texto) return null;
+    const vivo = h('span', { 'aria-hidden': 'true' });
+    const el = h('p', { class: 'cal2__msg', role: 'img', 'aria-label': texto }, vivo, h('i', { 'aria-hidden': 'true' }));
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      vivo.textContent = texto;
+      return el;
+    }
+    let n = 0;
+    tecleo = setInterval(() => {
+      vivo.textContent = texto.slice(0, ++n);
+      if (n >= texto.length || !panel.isConnected) {
+        clearInterval(tecleo);
+        el.classList.add('cal2__msg--fin');
+      }
+    }, 38);
+    return el;
+  }
   // Resumen del día dentro de la tarjeta: se puede seguir navegando por el calendario con él abierto.
   function resumen(iso) {
     if (elegido === iso) { cerrar(); return; }
     elegido = iso;
+    clearInterval(tecleo);
     pintar();
     const acts = storeList('itinerario').filter((i) => i.fecha === iso).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
     const docs = storeList('documentos').filter((d) => d.fecha === iso && d.tipo !== 'Documento');
@@ -403,12 +425,14 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
     for (const a of resto.slice(0, 5)) filas.push(fila(/^(Vuelo|Tren|Bus)\b/.test(a.titulo || '') ? 'avion' : 'lugares', a.titulo || 'Actividad', [a.hora, a.duracion ? 'Visita: ' + a.duracion : ''].filter(Boolean).join(' · ')));
     if (resto.length > 5) filas.push(h('small', { class: 'cal2__mas' }, '+ ' + (resto.length - 5) + ' más'));
     const entradas = docs.filter((d) => d.tipo === 'Entrada').length;
-    panel.replaceChildren(
+    const partes = [
       h('div', { class: 'cal2__pophead' }, h('div', {}, h('b', {}, fmtDateLong(iso)), ciudad ? h('small', {}, ciudad) : null), h('button', { class: 'cal2__x', type: 'button', 'aria-label': 'Cerrar resumen', onClick: cerrar }, icon('cerrar', { size: 16, strokeWidth: 2.6 }))),
+      mensajeTecleado(iso),
       filas.length ? h('div', { class: 'cal2__filas' }, ...filas) : h('small', { class: 'cal2__vacio' }, 'Nada apuntado todavía para este día.'),
       entradas ? h('small', { class: 'cal2__mas' }, entradas + (entradas === 1 ? ' entrada guardada' : ' entradas guardadas') + ' para este día') : null,
       acts.length ? h('button', { class: 'cal2__ver', type: 'button', onClick: () => openDay(iso) }, 'Ver el día completo', icon('chevron', { size: 14, strokeWidth: 2.6 })) : null
-    );
+    ];
+    panel.replaceChildren(...partes.filter(Boolean));
     panel.hidden = false;
     panel.classList.remove('cal2__pop--on');
     void panel.offsetWidth;
@@ -416,6 +440,7 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
   }
   function cerrar() {
     elegido = null;
+    clearInterval(tecleo);
     panel.hidden = true;
     pintar();
   }

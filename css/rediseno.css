@@ -1315,3 +1315,25 @@ body::before {
 .cal2__ftx small { color: var(--ink-2); font-size: 12px; }
 .cal2__mas, .cal2__vacio { display: block; color: var(--ink-2); font-size: 12.5px; margin-top: 4px; }
 .cal2__ver { margin-top: 8px; width: 100%; min-height: 40px; border: 0; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 4px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+
+/* Ventanas flotantes (iOS 26): separadas del borde, redondeadas por los cuatro lados y siempre dentro de lo visible */
+.sheet-overlay { box-sizing: border-box; padding: calc(var(--vv-top, 0px) + env(safe-area-inset-top, 0px) + 10px) 8px calc(var(--vv-bot, 0px) + 8px) !important; }
+.sheet, .action-sheet { animation-fill-mode: backwards !important; }
+.sheet { max-height: 100% !important; margin: 0 !important; padding-top: 6px; border-radius: 34px !important; overflow: hidden; background: rgba(242, 243, 248, var(--lg-hoja)) !important; }
+.sheet--tall { height: 100%; }
+.sheet__body { flex: 1 1 auto; min-height: 0; padding: 4px 16px 24px !important; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 8px, #000 calc(100% - 20px), transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 8px, #000 calc(100% - 20px), transparent 100%); }
+.sheet .form { padding: 0; }
+.sheet__body > div > .list, .sheet__body > div > .section__footer, .sheet__body > div > .row-actions, .sheet__body > div > .stack, .sheet__body > div > div > .section { margin-left: 0; margin-right: 0; }
+.sheet .list, .sheet .opt, .sheet .ppick-sel, .sheet .card, .sheet .split, .sheet .catdet__pago { background: rgba(255, 255, 255, .86) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 20px !important; box-shadow: none !important; }
+:root[data-theme="dark"] .sheet .list, :root[data-theme="dark"] .sheet .opt, :root[data-theme="dark"] .sheet .ppick-sel, :root[data-theme="dark"] .sheet .card, :root[data-theme="dark"] .sheet .split, :root[data-theme="dark"] .sheet .catdet__pago { background: rgba(255, 255, 255, .08) !important; }
+.sheet .opt .list, .sheet .ppick-sel .list, :root[data-theme="dark"] .sheet .opt .list { background: transparent !important; }
+.action-sheet { max-height: 100%; padding: 0 !important; display: flex; flex-direction: column; }
+.action-sheet__group { flex: 0 1 auto; min-height: 0; max-height: none; margin-bottom: 0; }
+.action-sheet__cancel { flex: none; }
+.action-sheet__group, .action-sheet__cancel { border-radius: 26px !important; }
+/* Mensaje tecleado del día de salida y de regreso */
+.cal2__msg { margin: 2px 0 10px; min-height: 1.25em; font-size: 21px; font-weight: 800; line-height: 1.25; letter-spacing: -.4px; color: var(--c-red); }
+.cal2__msg i { display: inline-block; width: 2.5px; height: 1em; margin-left: 3px; vertical-align: -.12em; border-radius: 2px; background: currentColor; }
+.cal2__msg--fin i { animation: cursorFin 1.6s steps(1) forwards; }
+@keyframes cursorFin { 0%, 50% { opacity: 1; } 25%, 75%, 100% { opacity: 0; } }
+.sheet .xform, .sheet .docdet, .sheet .add-sheet, .sheet .checkins, .sheet .buscar { padding-left: 0; padding-right: 0; }

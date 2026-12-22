@@ -305,7 +305,7 @@ function showCode(nombre, codigo) {
     },
     'Copiar código'
   );
-  openSheet({ title: 'Código de acceso', body: h('div', { class: 'stack', style: { padding: '0 16px' } }, box, copy), leading: h('button', { class: 'nav-btn', type: 'button', onClick: closeSheet }, 'Cerrar') });
+  openSheet({ title: 'Código de acceso', body: h('div', { class: 'stack' }, box, copy), leading: h('button', { class: 'nav-btn', type: 'button', onClick: closeSheet }, 'Cerrar') });
 }
 
 function downloadCodes(codigos) {
