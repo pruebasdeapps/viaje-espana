@@ -203,13 +203,29 @@ export function closeTopOverlay() {
   if (el) exitOverlay(el);
 }
 
-window.addEventListener('popstate', () => {
+window.addEventListener('popstate', (e) => {
   if (suppressPop) {
     suppressPop = false;
     return;
   }
+  const st = e.state || history.state;
+  // «Adelante» hacia una hoja ya cerrada: esa entrada está vacía, así que se salta sin hacer nada.
+  if (st && st.ov && overlayStack.length < st.ov) {
+    suppressPop = true;
+    try { history.back(); } catch (_) { suppressPop = false; }
+    return;
+  }
   const el = overlayStack.pop();
   removeOverlayEl(el);
+  unlockScroll();
+});
+
+// Si se cambia de página con una hoja abierta (por ejemplo, desde la barra inferior), se cierran las hojas.
+window.addEventListener('hashchange', () => {
+  while (overlayStack.length) {
+    const el = overlayStack.pop();
+    removeOverlayEl(el);
+  }
   unlockScroll();
 });
 
