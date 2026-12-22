@@ -19,7 +19,8 @@ export function diaLabel(fecha) {
   return fmtDate(fecha);
 }
 
-export function openWallet(docs, start = 0) {
+// `datos(d, aviso)` dibuja los datos de la entrada: se muestran si su archivo no se puede abrir.
+export function openWallet(docs, start = 0, datos = null) {
   const items = docs.filter((d) => d.archivo);
   if (!items.length) return toast('No hay archivos para mostrar', 'info');
   let i = typeof start === 'number' ? start : items.indexOf(start);
@@ -80,7 +81,7 @@ export function openWallet(docs, start = 0) {
     try {
       blob = await getArchivoBlob(d);
     } catch (e) {
-      if (my === token) stage.replaceChildren(h('div', { class: 'cartera__msg' }, e.message || 'No se pudo abrir'));
+      if (my === token) stage.replaceChildren(datos ? datos(d, e.message) : h('div', { class: 'cartera__msg' }, e.message || 'No se pudo abrir'));
       return;
     }
     if (my !== token) return;

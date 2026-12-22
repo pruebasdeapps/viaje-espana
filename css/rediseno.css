@@ -1177,3 +1177,6 @@ body::before {
 .plan__nota p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 .plan__acc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .plan__editar { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* Datos de una entrada dentro de la cartera a pantalla completa (siempre sobre blanco) */
+.cartera .docdet { --ink: #101828; --ink-2: #566074; --ink-3: #8a93a6; --line: #e6e8ee; padding: 18px 18px 28px; color: var(--ink); }

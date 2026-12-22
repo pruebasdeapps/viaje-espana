@@ -603,6 +603,7 @@ async function boot() {
     clearTimeout(autoT);
     autoT = setTimeout(() => {
       flushUploads().catch(() => {});
+      documentos.rescatarArchivos().catch(() => {});
       autoSaveMine().catch(() => {});
     }, 3000);
   });
