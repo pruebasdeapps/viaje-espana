@@ -1295,3 +1295,23 @@ body::before {
 .sheet .list .field input:not([type=checkbox]):not([type=radio]):not([type=range]), .sheet .list .field select { background: transparent !important; text-align: right; min-width: 96px; flex: 1; padding-right: 0 !important; }
 .sheet .list .field textarea { background: color-mix(in srgb, var(--ink) 5%, transparent) !important; border-radius: 10px !important; }
 .sheet .list .field label, .sheet .list .field__label { white-space: nowrap; }
+
+/* Resumen de un día dentro del calendario */
+.cal2__hit { cursor: pointer; }
+.cal2__pop { margin-top: 10px; padding: 12px 14px; border-radius: 18px; background: rgba(var(--lg-rgb), calc(var(--lg-tarj, 1) * .9)); box-shadow: inset 0 1px 1px var(--lg-luz), inset 0 0 0 .5px var(--lg-luz2), 0 6px 18px rgba(16, 24, 40, .1); -webkit-backdrop-filter: blur(12px) saturate(180%); backdrop-filter: blur(12px) saturate(180%); }
+.cal2__pop[hidden] { display: none; }
+.cal2__pop--on { animation: calPop .32s cubic-bezier(.2, 1.3, .4, 1) both; transform-origin: 50% 0; }
+@keyframes calPop { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.cal2__pophead { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.cal2__pophead b { display: block; font-size: 15.5px; font-weight: 700; }
+.cal2__pophead b::first-letter { text-transform: uppercase; }
+.cal2__pophead small { color: var(--ink-2); font-weight: 600; }
+.cal2__x { width: 30px; height: 30px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink-2); cursor: pointer; }
+.cal2__filas { display: flex; flex-direction: column; gap: 2px; }
+.cal2__fila { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.cal2__fic { width: 28px; height: 28px; flex: none; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.cal2__ftx { min-width: 0; display: flex; flex-direction: column; }
+.cal2__ftx b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal2__ftx small { color: var(--ink-2); font-size: 12px; }
+.cal2__mas, .cal2__vacio { display: block; color: var(--ink-2); font-size: 12.5px; margin-top: 4px; }
+.cal2__ver { margin-top: 8px; width: 100%; min-height: 40px; border: 0; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 4px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }

@@ -9,7 +9,7 @@ import { openDay } from './itinerario.js';
 import { openArchivo, archivoLabel } from './documentos.js';
 import { current as seguroActual } from './seguro.js';
 import { abrirCheckins, checkinsPendientes } from '../checkin.js';
-import { forecast, resolveCoords, cityForMoment, tempAdvice } from '../weather.js';
+import { forecast, resolveCoords, cityForMoment, tempAdvice, cityForDay } from '../weather.js';
 import { wxIcon } from '../wxicons.js';
 import { CITY_COUNTRY } from '../geo.js';
 import { openWallet, nombreEntrada, diaLabel } from '../cartera.js';
@@ -324,6 +324,16 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
     if (y === fy && m === fm - 1) break;
   }
   let cur = 0;
+  let elegido = null;
+  const panel = h('div', { class: 'cal2__pop', hidden: true });
+  // Días con algo apuntado (actividades, reservas, alojamientos): se pueden tocar para ver el resumen.
+  const conCosas = () => {
+    const set = new Set();
+    for (const i of storeList('itinerario')) if (i.fecha) set.add(i.fecha);
+    for (const d of storeList('documentos')) if (d.fecha) set.add(d.fecha);
+    for (const a of storeList('hospedajes')) { if (a.fecha_in) set.add(a.fecha_in); if (a.fecha_out) set.add(a.fecha_out); }
+    return set;
+  };
   const titulo = h('b', { class: 'cal2__mes' });
   const svgBox = h('div', { class: 'cal2__svg' });
   const prev = h('button', { class: 'cal2__nav', type: 'button', 'aria-label': 'Mes anterior', onClick: () => ir(cur - 1) }, icon('chevronL', { size: 18, strokeWidth: 2.4 }));
@@ -335,6 +345,7 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
     next.disabled = cur === meses.length - 1;
     const primero = (new Date(y, m, 1).getDay() + 6) % 7;
     const nd = new Date(y, m + 1, 0).getDate();
+    const marcados = conCosas();
     let g = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((l, i) => `<text x="${22 + i * 44}" y="12" text-anchor="middle" font-size="11" fill="var(--ink-3)">${l}</text>`).join('');
     for (let d = 1; d <= nd; d++) {
       const k = primero + d - 1;
@@ -353,8 +364,12 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
       if (iso === fin && fin !== tripStart) { fill = 'color-mix(in srgb, var(--c-red) 22%, transparent)'; stroke = ' stroke="var(--c-red)" stroke-width="2"'; col = 'var(--c-red)'; }
       if (iso === tripStart) { fill = 'var(--c-red)'; col = '#fff'; }
       if (iso === hoy) { fill = 'var(--accent)'; stroke = ''; col = '#fff'; }
+      const tocable = marcados.has(iso) || (iso >= tripStart && iso <= fin);
+      if (iso === elegido) g += `<circle cx="${cx}" cy="${cy}" r="17" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
       if (fill) g += `<circle cx="${cx}" cy="${cy}" r="14" fill="${fill}"${stroke}/>`;
       g += `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="14" font-weight="${fill ? 700 : 500}" fill="${col}">${d}</text>`;
+      if (marcados.has(iso) && !fill) g += `<circle cx="${cx}" cy="${cy + 11}" r="2" fill="var(--accent)"/>`;
+      if (tocable) g += `<rect class="cal2__hit" data-iso="${iso}" x="${cx - 20}" y="${cy - 16}" width="40" height="32" rx="10" fill="transparent"/>`;
     }
     svgBox.innerHTML = `<svg viewBox="0 0 308 ${36 + Math.ceil((primero + nd) / 7) * 34 - 12}" width="100%" role="img" aria-label="Calendario de ${MESES[m]}">${g}</svg>`;
   }
@@ -369,6 +384,45 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
     void svgBox.offsetWidth;
     svgBox.classList.add('cal2--' + dir);
   }
+  // Resumen del día dentro de la tarjeta: se puede seguir navegando por el calendario con él abierto.
+  function resumen(iso) {
+    if (elegido === iso) { cerrar(); return; }
+    elegido = iso;
+    pintar();
+    const acts = storeList('itinerario').filter((i) => i.fecha === iso).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
+    const docs = storeList('documentos').filter((d) => d.fecha === iso && d.tipo !== 'Documento');
+    const entra = storeList('hospedajes').filter((a) => a.fecha_in === iso);
+    const sale = storeList('hospedajes').filter((a) => a.fecha_out === iso && a.fecha_in !== iso);
+    const ciudad = iso === tripStart ? 'Lima → Madrid' : cityForDay(iso);
+    const fila = (ic, txt, sub) => h('div', { class: 'cal2__fila' }, h('span', { class: 'cal2__fic' }, icon(ic, { size: 16, strokeWidth: 2 })), h('span', { class: 'cal2__ftx' }, h('b', {}, txt), sub ? h('small', {}, sub) : null));
+    const filas = [];
+    for (const a of entra) filas.push(fila('casa', 'Entrada: ' + (a.nombre || 'alojamiento'), a.ciudad || ''));
+    for (const a of sale) filas.push(fila('casa', 'Salida: ' + (a.nombre || 'alojamiento'), a.ciudad || ''));
+    for (const d of docs.filter((d) => d.tipo === 'Vuelo' || d.tipo === 'Tren' || d.tipo === 'Bus')) filas.push(fila('avion', d.titulo || d.tipo, d.hora || ''));
+    const resto = acts.filter((a) => !docs.some((d) => d.titulo && a.titulo && d.titulo === a.titulo));
+    for (const a of resto.slice(0, 5)) filas.push(fila(/^(Vuelo|Tren|Bus)\b/.test(a.titulo || '') ? 'avion' : 'lugares', a.titulo || 'Actividad', [a.hora, a.duracion ? 'Visita: ' + a.duracion : ''].filter(Boolean).join(' · ')));
+    if (resto.length > 5) filas.push(h('small', { class: 'cal2__mas' }, '+ ' + (resto.length - 5) + ' más'));
+    const entradas = docs.filter((d) => d.tipo === 'Entrada').length;
+    panel.replaceChildren(
+      h('div', { class: 'cal2__pophead' }, h('div', {}, h('b', {}, fmtDateLong(iso)), ciudad ? h('small', {}, ciudad) : null), h('button', { class: 'cal2__x', type: 'button', 'aria-label': 'Cerrar resumen', onClick: cerrar }, icon('cerrar', { size: 16, strokeWidth: 2.6 }))),
+      filas.length ? h('div', { class: 'cal2__filas' }, ...filas) : h('small', { class: 'cal2__vacio' }, 'Nada apuntado todavía para este día.'),
+      entradas ? h('small', { class: 'cal2__mas' }, entradas + (entradas === 1 ? ' entrada guardada' : ' entradas guardadas') + ' para este día') : null,
+      acts.length ? h('button', { class: 'cal2__ver', type: 'button', onClick: () => openDay(iso) }, 'Ver el día completo', icon('chevron', { size: 14, strokeWidth: 2.6 })) : null
+    );
+    panel.hidden = false;
+    panel.classList.remove('cal2__pop--on');
+    void panel.offsetWidth;
+    panel.classList.add('cal2__pop--on');
+  }
+  function cerrar() {
+    elegido = null;
+    panel.hidden = true;
+    pintar();
+  }
+  svgBox.addEventListener('click', (e) => {
+    const hit = e.target.closest && e.target.closest('[data-iso]');
+    if (hit) resumen(hit.getAttribute('data-iso'));
+  });
   let x0 = null;
   svgBox.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
   svgBox.addEventListener('touchend', (e) => {
@@ -385,6 +439,7 @@ function calendarioCuentaAtras({ tripStart, tripEnd, hoy }) {
     { class: 'cal2' },
     h('div', { class: 'cal2__head' }, prev, titulo, next),
     svgBox,
+    panel,
     h(
       'div',
       { class: 'cal2__legend' },
