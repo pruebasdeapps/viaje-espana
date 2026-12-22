@@ -293,6 +293,25 @@ function attachSwipeDown(sheet, overlay) {
   sheet.addEventListener('touchcancel', onEnd);
 }
 
+// Hueco realmente visible: descuenta el teclado y las barras del navegador, para que las ventanas nunca queden tapadas por abajo.
+function ajustarVisor() {
+  const v = window.visualViewport;
+  const ov = overlayStack[overlayStack.length - 1];
+  if (!v || !ov || !ov.isConnected || v.scale > 1.01) return;
+  const arriba = Math.max(0, Math.round(v.offsetTop));
+  const abajo = Math.max(0, Math.round(ov.offsetHeight - v.offsetTop - v.height));
+  const st = document.documentElement.style;
+  st.setProperty('--vv-top', arriba + 'px');
+  st.setProperty('--vv-bot', abajo + 'px');
+  // Con el teclado abierto, el campo que se está escribiendo queda a la vista.
+  const act = document.activeElement;
+  if (abajo > 80 && act && ov.contains(act) && /^(INPUT|TEXTAREA)$/.test(act.tagName)) act.scrollIntoView({ block: 'nearest' });
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', ajustarVisor);
+  window.visualViewport.addEventListener('scroll', ajustarVisor);
+}
+
 function mountOverlay(overlay, { dismissible = true, onClose } = {}) {
   if (dismissible) {
     overlay.addEventListener('click', (e) => {
@@ -303,6 +322,7 @@ function mountOverlay(overlay, { dismissible = true, onClose } = {}) {
   document.body.append(overlay);
   lockScroll();
   enterOverlay(overlay);
+  ajustarVisor();
   if (dismissible) {
     const sh = overlay.querySelector('.sheet, .action-sheet');
     if (sh) attachSwipeDown(sh, overlay);
@@ -359,6 +379,12 @@ function botonCirculo(btn) {
 }
 
 export function openSheet({ title, body, leading, trailing, dismissible = true } = {}) {
+  // ✕ siempre a la izquierda; si la ventana no trae botones, se le pone uno para cerrar.
+  if (!leading && trailing && TXT_CERRAR.test((trailing.textContent || '').trim())) {
+    leading = trailing;
+    trailing = null;
+  }
+  if (!leading && dismissible) leading = h('button', { class: 'nav-btn', type: 'button', onClick: () => exitOverlay(sheet._overlay) }, 'Cerrar');
   botonCirculo(leading);
   botonCirculo(trailing);
   const sheet = h(

@@ -5,7 +5,8 @@
 import { nivelCristal } from './cristal.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
-const OBJETIVOS = ['.tabbar__inner', '.appbar .nav-btn--icon', '.appbar .clima', '.sheet', '.toast', '.tabs:not(.tabs--main)', '.hm-tile', '.hm-count', '.list', '.grupo-res', '.opt', '.ppick-sel', '.card', '.budget', '.title-add'];
+// Solo piezas pequeñas: en superficies grandes (ventanas, tarjetas) la curva dibuja un marco feo por dentro.
+const OBJETIVOS = ['.tabbar__inner', '.appbar .nav-btn--icon', '.appbar .clima', '.title-add'];
 let raiz = null;
 let n = 0;
 const vivos = new Map(); // id del filtro → elemento
