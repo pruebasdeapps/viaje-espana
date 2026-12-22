@@ -1,5 +1,5 @@
 import { CONFIG, SYNC_ENABLED } from './config.js';
-import { applyRemote, allLocal, setSyncHook, getVersion, dedupeLocal } from './store.js';
+import { applyRemote, allLocal, get as getItem, setSyncHook, dedupeLocal } from './store.js';
 import { get as getSetting } from './settings.js';
 import { toast } from './ui.js';
 import { deviceToken } from './device.js';
@@ -7,9 +7,28 @@ import { deviceToken } from './device.js';
 const TABLE = 'trip_items';
 const listeners = new Set();
 let status = { state: SYNC_ENABLED ? 'idle' : 'disabled', last: null, message: '' };
-let pushing = false;
+let subiendo = null; // subida en curso
 let pushTimer = null;
-let lastPushedVersion = 0;
+let reintentar = 0; // tras un fallo, hora a partir de la cual se vuelve a probar
+
+// Lo que ha cambiado en este móvil y aún no está en la nube. Se guarda para que no se pierda al cerrar la app.
+const KEY_PEND = 'viaje.pendientes';
+function pendientes() {
+  try {
+    const raw = localStorage.getItem(KEY_PEND);
+    if (raw) return new Set(JSON.parse(raw));
+  } catch (_) {
+    /* noop */
+  }
+  return null;
+}
+function guardarPendientes(set) {
+  try { localStorage.setItem(KEY_PEND, JSON.stringify([...set])); } catch (_) {}
+}
+function hayPendientes() {
+  const p = pendientes();
+  return !!p && p.size > 0;
+}
 
 function baseUrl() {
   return CONFIG.supabaseUrl.replace(/\/$/, '');
@@ -130,6 +149,8 @@ export async function login(email, password) {
 }
 
 export async function logout() {
+  // Antes de salir se sube lo pendiente (sin esperar más de 4 s).
+  if (hayPendientes() && navigator.onLine) await Promise.race([pushAll().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
   localStorage.removeItem('viaje.session');
   localStorage.removeItem('viaje.profile');
   setStatus({ state: SYNC_ENABLED ? 'idle' : 'disabled', message: 'Sesión cerrada' });
@@ -195,7 +216,7 @@ async function rest(path, options = {}) {
 
 export async function pull() {
   if (!SYNC_ENABLED) return false;
-  if (!currentUser()) return false;
+  if (!currentUser() || !navigator.onLine) return false;
   setStatus({ state: 'syncing', message: 'Descargando…' });
   try {
     const rows = [];
@@ -241,8 +262,11 @@ function rowFor(item) {
 }
 
 export async function pushItem(item) {
-  if (!SYNC_ENABLED || !currentUser() || !item) return;
-  if (!getSetting('autoSync')) return;
+  if (!SYNC_ENABLED || !item) return;
+  const p = pendientes() || new Set();
+  p.add(item.id);
+  guardarPendientes(p);
+  if (!currentUser() || !getSetting('autoSync')) return;
   if (!networkAllowed()) return;
   schedulePush();
 }
@@ -259,48 +283,56 @@ function schedulePush() {
   pushTimer = setTimeout(pushAll, 1200);
 }
 
-export async function pushAll() {
-  if (!SYNC_ENABLED || !currentUser() || pushing) return;
-  pushing = true;
-  try {
-    setStatus({ state: 'syncing', message: 'Subiendo…' });
-    // Filas que el servidor rechaza siempre (por ejemplo, una nota ajena que quedó guardada en este móvil)
-    // se apartan para que no bloqueen la subida de todo lo demás.
-    let apartados = new Set();
-    try { apartados = new Set(JSON.parse(localStorage.getItem('viaje.pushApartados') || '[]')); } catch (_) {}
-    const items = allLocal().filter((i) => i.updated_at && !apartados.has(i.id));
-    const rows = items.map(rowFor);
-    const versionAtStart = getVersion();
-    const subir = (lote) =>
-      rest(`${TABLE}?on_conflict=id`, {
+// Sube solo lo cambiado aquí: así un móvil atrasado no pisa lo que otra persona editó después.
+export function pushAll() {
+  if (!SYNC_ENABLED || !currentUser() || !navigator.onLine) return Promise.resolve();
+  if (!subiendo) subiendo = subirPendientes().finally(() => (subiendo = null));
+  return subiendo;
+}
+
+async function subirPendientes() {
+  const ids = pendientes() || new Set();
+  const rows = [...ids].map(getItem).filter((i) => i && i.updated_at).map(rowFor);
+  if (!rows.length) {
+    if (ids.size) guardarPendientes(new Set());
+    return;
+  }
+  const hecho = (lote) => {
+    // Si algo se volvió a editar mientras subía, sigue pendiente.
+    const p = pendientes() || new Set();
+    for (const r of lote) {
+      const local = getItem(r.id);
+      if (!local || local.updated_at === r.updated_at) p.delete(r.id);
+    }
+    guardarPendientes(p);
+  };
+  const subir = async (lote) => {
+    try {
+      await rest(`${TABLE}?on_conflict=id`, {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify(lote),
       });
-    for (let i = 0; i < rows.length; i += 500) {
-      const lote = rows.slice(i, i + 500);
-      try {
-        await subir(lote);
-      } catch (e) {
-        if (!/Supabase 403/.test(String(e && e.message))) throw e;
-        // Un lote rechazado: se sube fila a fila y se apartan las que fallan.
-        for (const r of lote) {
-          try {
-            await subir([r]);
-          } catch (e2) {
-            if (/Supabase 403/.test(String(e2 && e2.message))) apartados.add(r.id);
-            else throw e2;
-          }
-        }
-        try { localStorage.setItem('viaje.pushApartados', JSON.stringify([...apartados])); } catch (_) {}
+    } catch (e) {
+      if (!/Supabase 403/.test(String(e && e.message))) throw e;
+      // El servidor rechaza alguna fila (p. ej. una nota ajena): se busca partiendo el lote y se descarta solo esa.
+      if (lote.length > 1) {
+        const mitad = Math.ceil(lote.length / 2);
+        await subir(lote.slice(0, mitad));
+        await subir(lote.slice(mitad));
+        return;
       }
     }
+    hecho(lote);
+  };
+  try {
+    setStatus({ state: 'syncing', message: 'Subiendo…' });
+    for (let i = 0; i < rows.length; i += 500) await subir(rows.slice(i, i + 500));
+    reintentar = 0;
     setStatus({ state: 'ok', message: 'Sincronizado', last: new Date() });
-    lastPushedVersion = versionAtStart;
   } catch (e) {
+    reintentar = Date.now() + 30000;
     setStatus({ state: 'error', message: e.message });
-  } finally {
-    pushing = false;
   }
 }
 
@@ -330,19 +362,22 @@ export function initSync() {
     return;
   }
   addEventListener('online', () => {
-    if (currentUser() && getSetting('autoSync') && networkAllowed()) pull();
-    if (currentUser() && getSetting('autoSync') && networkAllowed()) pushAll();
+    if (currentUser() && getSetting('autoSync') && networkAllowed()) pushAll().then(pull);
   });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && currentUser() && getSetting('autoSync') && networkAllowed()) pull();
   });
 
-  if (currentUser()) pull();
+  // Primera vez con esta versión: se sube todo una vez (el servidor ignora lo que esté más viejo).
+  if (!pendientes()) guardarPendientes(new Set(allLocal().map((i) => i.id)));
+  localStorage.removeItem('viaje.pushApartados');
+
+  if (currentUser()) (getSetting('autoSync') && networkAllowed() ? pushAll() : Promise.resolve()).then(pull);
 
   setInterval(() => {
     if (!SYNC_ENABLED || !currentUser() || !getSetting('autoSync') || !networkAllowed()) return;
-    if (getVersion() <= lastPushedVersion) return;
+    if (Date.now() < reintentar || !hayPendientes()) return;
     pushAll();
   }, 5000);
 

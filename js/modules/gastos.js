@@ -1142,6 +1142,9 @@ function linePlot(keys, labels, series, maxD, hoyKey, titleFn) {
 }
 
 // Una sola tarjeta: gasto por día (semanas) o por hora (un día), con chips para ver a todos o a cada persona
+// Nombres y semana elegidos en la gráfica: se recuerdan al redibujar la pantalla.
+const grafica = { activos: null, semana: null };
+
 function gastoPorDia(gastos, total, all, yo) {
   const base = baseCurrency();
   const hoy = todayISO();
@@ -1162,13 +1165,14 @@ function gastoPorDia(gastos, total, all, yo) {
   if (!(mio || todos).dia.size) return null;
   if (mio) total = [...mio.dia.values()].reduce((a, v) => a + v, 0);
   const series = mio ? [mio] : [todos, ...personas.values()];
-  const activos = new Set([mio ? mio.key : 'todos']);
+  const previos = (grafica.activos || []).filter((k) => series.some((s) => s.key === k));
+  const activos = new Set(previos.length ? previos : [mio ? mio.key : 'todos']);
   const fechas = [...(mio || todos).dia.keys()].sort();
   const monday = (iso) => addDaysISO(iso, -((new Date(iso + 'T12:00:00').getDay() + 6) % 7));
   const semanas = [];
   for (let m = monday(fechas[0]); m <= monday(fechas[fechas.length - 1]); m = addDaysISO(m, 7)) semanas.push(m);
   const semanaActual = semanas.indexOf(monday(hoy));
-  let cur = semanaActual < 0 ? semanas.length - 1 : semanaActual;
+  let cur = semanas.includes(grafica.semana) ? semanas.indexOf(grafica.semana) : semanaActual < 0 ? semanas.length - 1 : semanaActual;
   const nomD = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
   const sel = () => series.filter((s) => activos.has(s.key));
   const diasDe = (lunes) => Array.from({ length: 7 }, (_, k) => addDaysISO(lunes, k));
@@ -1193,6 +1197,7 @@ function gastoPorDia(gastos, total, all, yo) {
   function paintHead() {
     const p = semanas;
     const lunes = p[cur];
+    grafica.semana = lunes;
     const ss = sel();
     const lbl = fmtDate(lunes) + ' – ' + fmtDate(addDaysISO(lunes, 6));
     const t = fmtMoney(sumSemana(lunes, ss), base);
@@ -1237,6 +1242,7 @@ function gastoPorDia(gastos, total, all, yo) {
                 else activos.delete('todos');
                 activos.add(s.key);
               }
+              grafica.activos = [...activos];
               paintChips();
               paintHead();
               paintSlides();
