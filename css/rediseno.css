@@ -1155,7 +1155,11 @@ body::before {
 
 /* Celebraciones del día de salida y del de regreso */
 .confeti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 900; pointer-events: none; }
-.abrazo { display: block; width: 100%; max-width: 360px; height: auto; margin: -2px auto 6px; }
+.escena { width: 100%; aspect-ratio: 3 / 2; margin: 2px 0 10px; border-radius: 18px; overflow: hidden; background: #fbd3bf; isolation: isolate; }
+.escena--beso { background: #f98a9c; }
+.escena video, .escena img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cal2__si { margin: -6px 0 10px; font-size: 14.5px; font-weight: 700; color: var(--ink-2); }
+.cal2__si--on { animation: calPop .5s 2.4s both; }
 
 /* Ficha de un plan */
 .plan { display: flex; flex-direction: column; gap: 14px; }
