@@ -71,6 +71,15 @@ export async function wipe() {
   });
 }
 
+export async function wipeFiles() {
+  const store = await fileTx('readwrite');
+  return new Promise((resolve, reject) => {
+    const req = store.clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
 export async function persistStorage() {
   try {
     if (navigator.storage && navigator.storage.persist) {

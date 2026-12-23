@@ -1,3 +1,17 @@
+// La app solo funciona en su dirección oficial (o en local). Cualquier otra copia, como la de GitHub Pages,
+// no tiene las cabeceras de seguridad: se manda a la buena. Dentro de un marco ajeno tampoco se muestra.
+(function () {
+  var h = location.hostname;
+  var oficial = 'viaje-espana-ashy.vercel.app';
+  var local = h === 'localhost' || h === '127.0.0.1';
+  if (h !== oficial && !local && !/^viaje-espana-[a-z0-9-]+-cbs-56be\.vercel\.app$/.test(h)) {
+    document.documentElement.style.display = 'none';
+    location.replace('https://' + oficial + '/');
+  } else if (window.top !== window.self) {
+    document.documentElement.style.display = 'none';
+  }
+})();
+
 // Aplica el tema antes de pintar (evita parpadeo). Archivo aparte para permitir una CSP estricta.
 (function () {
   try {

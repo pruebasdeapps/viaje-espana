@@ -190,12 +190,12 @@ function openRatesSheet() {
 }
 
 function openAuth() {
-  const email = h('input', { type: 'email', autocomplete: 'username', placeholder: 'correo@familia.com' });
+  const nombre = h('input', { type: 'text', autocomplete: 'username', maxlength: 40, placeholder: 'Tu nombre' });
   const pass = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Contraseña' });
   const entrar = h('button', { class: 'btn btn--primary btn--block' }, 'Entrar');
   entrar.addEventListener('click', async () => {
     try {
-      await login(email.value.trim(), pass.value);
+      await login(nombre.value.trim(), pass.value);
       toast('Sesión iniciada', 'success');
       closeSheet();
       await syncNow();
@@ -209,7 +209,7 @@ function openAuth() {
     'div',
     {},
     list(
-      h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Correo'), email),
+      h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Nombre'), nombre),
       h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Contraseña'), pass)
     ),
     h('div', { class: 'row-actions', style: { marginTop: '18px' } }, entrar),
@@ -248,11 +248,12 @@ function openStorage() {
   openSheet({ title: 'Almacenamiento', body, leading: h('button', { class: 'nav-btn', onClick: closeSheet }, 'Listo') });
 }
 
-function passwordForm({ title, nombreFijo, onSubmit }) {
+function passwordForm({ title, nombreFijo, pedirActual, onSubmit }) {
   const fields = [];
+  if (pedirActual) fields.push({ name: 'actual', label: 'Contraseña actual', type: 'password', required: true, section: 'Acceso', attrs: { autocomplete: 'current-password' } });
   if (!nombreFijo) fields.push({ name: 'nombre', label: 'Nombre', required: true, section: 'Perfil', type: 'combobox', options: FAMILIA_PREDETERMINADA });
   fields.push(
-    { name: 'password', label: 'Contraseña', type: 'password', required: true, section: 'Acceso', attrs: { autocomplete: 'new-password', minlength: 8 } },
+    { name: 'password', label: 'Contraseña', type: 'password', required: true, section: 'Acceso', attrs: { autocomplete: 'new-password', minlength: 10 } },
     { name: 'password2', label: 'Repetir', type: 'password', required: true, section: 'Acceso', attrs: { autocomplete: 'new-password' } }
   );
   openForm({
@@ -260,15 +261,16 @@ function passwordForm({ title, nombreFijo, onSubmit }) {
     fields,
     submitText: 'Guardar',
     onSubmit: async (data) => {
-      if (data.password.length < 8) throw new Error('Mínimo 8 caracteres');
+      if (data.password.length < 10) throw new Error('Mínimo 10 caracteres');
       if (data.password !== data.password2) throw new Error('Las contraseñas no coinciden');
-      await onSubmit({ nombre: nombreFijo || data.nombre, password: data.password });
+      await onSubmit({ nombre: nombreFijo || data.nombre, password: data.password, actual: data.actual });
     },
   });
 }
 
 let familiaCache = null;
 let codigosCache = null;
+let correosVisibles = 0;
 
 function showCode(nombre, codigo) {
   const box = h('div', { class: 'codebox' }, h('small', {}, 'Código de acceso de ' + nombre), h('b', { class: 'codebox__code' }, codigo || '—'), h('p', { class: 'muted small' }, 'Dáselo en persona o por un mensaje privado. Lo pedirá la primera vez en cada móvil. No lo compartas en grupos.'));
@@ -424,6 +426,33 @@ function familiaSection() {
     rows.push(row({ iconName: 'plus', iconColor: 'olive', title: 'Añadir otra persona', onClick: () => crearPerfil(null) }));
     body.replaceChildren(
       list(...rows),
+      correosVisibles
+        ? h(
+            'div',
+            { class: 'row-actions', style: { marginTop: '12px' } },
+            h(
+              'button',
+              {
+                class: 'btn btn--small btn--primary',
+                type: 'button',
+                onClick: async (e) => {
+                  e.currentTarget.disabled = true;
+                  try {
+                    await adminCall('ocultar_correos');
+                    toast('Hecho: los correos de acceso ya no se pueden adivinar', 'success');
+                    refresh();
+                  } catch (err) {
+                    toast(err.message, 'error');
+                    refresh();
+                  }
+                },
+              },
+              icon('candado', { size: 16, strokeWidth: 2 }),
+              'Blindar los correos de acceso'
+            ),
+            h('p', { class: 'muted small' }, 'Cambia los correos internos por otros al azar. Nadie nota nada: se sigue entrando con el nombre y la contraseña.')
+          )
+        : null,
       codigosCache && codigosCache.some((c) => c.codigo)
         ? h('div', { class: 'row-actions', style: { marginTop: '12px' } }, h('button', { class: 'btn btn--small', type: 'button', onClick: () => downloadCodes(codigosCache) }, icon('importar', { size: 16, strokeWidth: 2 }), 'Descargar códigos (.local.json)'))
         : null
@@ -448,6 +477,7 @@ function familiaSection() {
     .then(([r, c]) => {
       codigosCache = c.codigos || [];
       familiaCache = r.perfiles || [];
+      correosVisibles = r.correos_visibles || 0;
       if (body.isConnected || !familiaCache) paint(familiaCache);
     })
     .catch((e) => {
@@ -480,6 +510,20 @@ function probarComoSection() {
   );
 }
 
+function filaCerrarSesion() {
+  return row({
+    iconName: 'tache',
+    iconColor: 'red',
+    title: 'Cerrar sesión',
+    onClick: async () => {
+      if (!(await confirmDialog('Se cerrará la sesión y se borrarán de este móvil los datos del viaje. Al volver a entrar se descargan otra vez.', { title: 'Cerrar sesión', okText: 'Cerrar sesión' }))) return;
+      if (!(await logout())) toast('Quedan cambios sin subir: se guardan en este móvil hasta que vuelvas a entrar', 'info');
+      history.replaceState(null, '', location.pathname);
+      setTimeout(() => location.reload(), 600);
+    },
+  });
+}
+
 function miPerfilSection() {
   const me = myProfile();
   if (!me) return null;
@@ -504,12 +548,14 @@ function miPerfilSection() {
           passwordForm({
             title: 'Mi contraseña',
             nombreFijo: me.nombre,
-            onSubmit: async ({ password }) => {
-              await changeMyPassword(password);
-              toast('Contraseña cambiada', 'success');
+            pedirActual: true,
+            onSubmit: async ({ password, actual }) => {
+              await changeMyPassword(actual, password);
+              toast('Contraseña cambiada. Tus otras sesiones se han cerrado.', 'success');
             },
           }),
-      })
+      }),
+      me.rol === 'admin' ? null : filaCerrarSesion()
     )
   );
 }
@@ -520,7 +566,7 @@ function cuentaSection() {
   if (!SYNC_ENABLED) {
     rows.push(row({ iconName: 'info', iconColor: 'gray', title: 'Sync no configurado', sub: 'La app funciona solo en este dispositivo', wrap: true }));
   } else if (user) {
-    rows.push(row({ iconName: 'persona', iconColor: 'green', title: user.email || 'Sesión activa', sub: 'Sincronizado entre dispositivos' }));
+    rows.push(row({ iconName: 'persona', iconColor: 'green', title: (myProfile() || {}).nombre || 'Sesión activa', sub: 'Sincronizado entre dispositivos' }));
     rows.push(
       switchRow({
         iconName: 'refrescar',
@@ -565,20 +611,7 @@ function cuentaSection() {
       })
     );
     rows.push(row({ iconName: 'refrescar', iconColor: 'indigo', title: 'Sincronizar ahora', onClick: () => syncNow(), chevron: true }));
-    rows.push(
-      row({
-        iconName: 'tache',
-        iconColor: 'red',
-        title: 'Cerrar sesión',
-        onClick: async () => {
-          if (await confirmDialog('¿Cerrar la sesión en este dispositivo?', { title: 'Cerrar sesión', okText: 'Cerrar sesión' })) {
-            await logout();
-            toast('Sesión cerrada');
-            window.dispatchEvent(new CustomEvent('viaje:auth'));
-          }
-        },
-      })
-    );
+    rows.push(filaCerrarSesion());
   } else {
     rows.push(row({ iconName: 'candado', iconColor: 'tint', title: 'Iniciar sesión', sub: 'Para compartir el viaje con la familia', chevron: true, onClick: openAuth }));
   }

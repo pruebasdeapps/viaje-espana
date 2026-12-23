@@ -1,5 +1,6 @@
 import { CONFIG, SYNC_ENABLED } from './config.js';
-import { applyRemote, allLocal, get as getItem, setSyncHook, dedupeLocal } from './store.js';
+import { applyRemote, allLocal, get as getItem, setSyncHook, dedupeLocal, resetAll } from './store.js';
+import { wipeFiles } from './db.js';
 import { get as getSetting } from './settings.js';
 import { toast } from './ui.js';
 import { deviceToken } from './device.js';
@@ -13,6 +14,7 @@ let reintentar = 0; // tras un fallo, hora a partir de la cual se vuelve a proba
 
 // Lo que ha cambiado en este móvil y aún no está en la nube. Se guarda para que no se pierda al cerrar la app.
 const KEY_PEND = 'viaje.pendientes';
+const KEY_DUENO = 'viaje.dueno'; // de quién son los datos guardados en este móvil
 function pendientes() {
   try {
     const raw = localStorage.getItem(KEY_PEND);
@@ -93,7 +95,7 @@ export async function ensureFreshSession() {
     pausar(PAUSA_OK);
     const correr = () =>
       refreshSession(session)
-        .catch((e) => {
+        .catch(async (e) => {
           const st = e && e.status;
           // Solo un token rechazado (400/401/403) obliga a volver a entrar.
           // Un 429 (demasiadas peticiones), un 5xx o un fallo de red no cierran la sesión: se reintenta más tarde.
@@ -102,6 +104,8 @@ export async function ensureFreshSession() {
             // Si otra pestaña ya renovó el token, no cerrar la sesión.
             if (actual && actual.refresh_token !== session.refresh_token) return;
             localStorage.removeItem('viaje.session');
+            // Sesión anulada por el servidor (contraseña cambiada, móvil perdido…): fuera también los datos.
+            if (/^(refresh_token_|session_|user_(not_found|banned))/.test(e.codigo || '')) await accesoRetirado();
             setStatus({ state: SYNC_ENABLED ? 'idle' : 'disabled', message: 'La sesión caducó. Vuelve a entrar.' });
             window.dispatchEvent(new CustomEvent('viaje:auth'));
           } else {
@@ -134,26 +138,74 @@ export function onStatus(fn) {
   return () => listeners.delete(fn);
 }
 
-export async function login(email, password) {
-  const res = await fetch(`${baseUrl()}/auth/v1/token?grant_type=password`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ email, password }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error_description || data.msg || 'Credenciales inválidas');
+// Se entra con el nombre: la función «entrar» busca la cuenta y limita los intentos.
+export async function login(usuario, password) {
+  let res;
+  try {
+    res = await fetch(`${baseUrl()}/functions/v1/entrar`, {
+      method: 'POST',
+      headers: { apikey: CONFIG.supabaseAnonKey, 'Content-Type': 'application/json', 'x-device-token': deviceToken() },
+      body: JSON.stringify({ usuario, password }),
+    });
+  } catch (_) {
+    throw new Error('No hay conexión con el servidor. Revisa internet y vuelve a probar.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) throw new Error(data.error || 'No se pudo iniciar sesión');
+  // En un móvil compartido, lo que guardó otra persona (sus notas, sus archivos) se borra antes de entrar.
+  const antes = localStorage.getItem(KEY_DUENO);
+  // Si no consta de quién eran (versión anterior), se borran solo si no hay nada sin subir.
+  const cola = pendientes();
+  if (antes ? antes !== data.user.id : cola && !cola.size) await borrarDatosLocales();
+  localStorage.setItem(KEY_DUENO, data.user.id);
   saveSession(data);
   try { localStorage.removeItem('viaje.refreshPausa'); } catch (_) {}
   setStatus({ state: 'idle', message: 'Sesión iniciada' });
   return data;
 }
 
+// Vacía de este móvil el viaje y los archivos descargados. El identificador del móvil se conserva.
+export async function borrarDatosLocales() {
+  await resetAll().catch(() => {});
+  await wipeFiles().catch(() => {});
+  for (const k of ['viaje.profile', 'viaje.uploadQueue', 'viaje.archivosEnNube']) localStorage.removeItem(k);
+  guardarPendientes(new Set());
+  if ('caches' in window) await caches.delete('viaje-share').catch(() => {});
+}
+
+// Cierra la sesión en el servidor (el token deja de valer) y borra los datos de este móvil.
+// Devuelve false si quedaban cambios sin subir: entonces los datos se conservan para no perderlos.
 export async function logout() {
-  // Antes de salir se sube lo pendiente (sin esperar más de 4 s).
-  if (hayPendientes() && navigator.onLine) await Promise.race([pushAll().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
+  const espera = (p, ms) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
+  if (hayPendientes() && navigator.onLine) await espera(pushAll(), 4000);
+  const s = readSession();
+  if (s && s.access_token && navigator.onLine) {
+    await espera(fetch(`${baseUrl()}/auth/v1/logout?scope=local`, { method: 'POST', headers: headers() }), 4000);
+  }
   localStorage.removeItem('viaje.session');
   localStorage.removeItem('viaje.profile');
+  const limpio = !hayPendientes();
+  if (limpio) await borrarDatosLocales();
   setStatus({ state: SYNC_ENABLED ? 'idle' : 'disabled', message: 'Sesión cerrada' });
+  return limpio;
+}
+
+// Si el administrador ha quitado el acceso a este móvil, no se dejan aquí los datos del viaje.
+export async function accesoRetirado() {
+  if (!hayPendientes()) await borrarDatosLocales();
+}
+
+// ¿El servidor sigue reconociendo esta sesión y este móvil? null = no se pudo saber.
+async function accesoVigente() {
+  try {
+    const e = await rest('rpc/estado_acceso', { method: 'POST', body: '{}' });
+    return !!(e && e.dispositivo_ok);
+  } catch (_) {
+    return null;
+  }
+}
+function avisarSinAcceso() {
+  window.dispatchEvent(new CustomEvent('viaje:acceso'));
 }
 
 export function currentUser() {
@@ -167,7 +219,7 @@ export function currentUser() {
   }
 }
 
-function saveSession(data) {
+export function saveSession(data) {
   const prev = readSession() || {};
   const session = {
     access_token: data.access_token,
@@ -188,6 +240,8 @@ async function refreshSession(session) {
   if (!res.ok) {
     const err = new Error('refresh failed');
     err.status = res.status;
+    const cuerpo = await res.json().catch(() => ({}));
+    err.codigo = String(cuerpo.error_code || cuerpo.code || '');
     throw err;
   }
   saveSession(await res.json());
@@ -225,6 +279,11 @@ export async function pull() {
       const page = await rest(`${TABLE}?select=id,collection,deleted,updated_at,created_at,data&order=id&limit=${PAGE}&offset=${offset}`);
       rows.push(...(page || []));
       if (!page || page.length < PAGE) break;
+    }
+    // Sin acceso, el servidor no da error: devuelve una lista vacía.
+    if (!rows.length && allLocal().length && (await accesoVigente()) === false) {
+      avisarSinAcceso();
+      throw new Error('Este móvil ya no tiene acceso al viaje');
     }
     const remote = rows.map((row) => ({
       ...(row.data || {}),
@@ -314,7 +373,13 @@ async function subirPendientes() {
         body: JSON.stringify(lote),
       });
     } catch (e) {
-      if (!/Supabase 403/.test(String(e && e.message))) throw e;
+      if (!/Supabase 403|"code":"(23514|54000)"/.test(String(e && e.message))) throw e;
+      // Si lo que falla es el acceso, no se descarta nada: seguirá pendiente.
+      const vigente = await accesoVigente();
+      if (!vigente) {
+        if (vigente === false) avisarSinAcceso();
+        throw e;
+      }
       // El servidor rechaza alguna fila (p. ej. una nota ajena): se busca partiendo el lote y se descarta solo esa.
       if (lote.length > 1) {
         const mitad = Math.ceil(lote.length / 2);
@@ -357,6 +422,7 @@ export async function syncNow({ quiet = false } = {}) {
 
 export function initSync() {
   setSyncHook(pushItem);
+  if (currentUser() && currentUser().id && !localStorage.getItem(KEY_DUENO)) localStorage.setItem(KEY_DUENO, currentUser().id);
   if (!SYNC_ENABLED) {
     setStatus({ state: 'disabled', message: 'Solo local' });
     return;

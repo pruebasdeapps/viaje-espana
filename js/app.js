@@ -1,7 +1,7 @@
 import { CONFIG, SYNC_ENABLED } from './config.js';
 import { initStore, subscribe, getDedupeCount } from './store.js';
 import { get as getSetting, subscribe as onSetting } from './settings.js';
-import { initSync, onStatus, currentUser, syncNow, login, logout } from './sync.js';
+import { initSync, onStatus, currentUser, syncNow, login, logout, accesoRetirado } from './sync.js';
 import { verComo, setVerComo, loadMyProfile, myProfile, fetchLoginList, cachedLoginList, clearProfile, verifyAccessCode } from './profiles.js';
 import { persistStorage } from './db.js';
 import { h, clear, toast, icon, ensurePerson, onViewCleanup, runViewCleanup, avatar, overlayOpen, closeTopOverlay } from './ui.js';
@@ -227,7 +227,14 @@ function showApp() {
 async function checkProfile({ fromLogin = false } = {}) {
   if (!SYNC_ENABLED || !currentUser()) return;
   const r = await loadMyProfile();
+  if (r.status === 'caducada') {
+    await accesoRetirado();
+    clearProfile();
+    renderLoginGate();
+    return;
+  }
   if (r.status === 'code') {
+    await accesoRetirado();
     renderCodeGate();
     return;
   }
@@ -265,14 +272,14 @@ function gateShell(...children) {
 
 function renderLoginGate() {
   let selected = null;
-  let userEmailMode = false;
+  let escribirNombre = false;
   let cargando = !cachedLoginList().length; // sin lista guardada: esperar a la del servidor antes de dibujar
   let ultima = JSON.stringify(cachedLoginList());
   loginGateActivo = true;
   const listWrap = h('div', { class: 'who' });
-  const email = h('input', { type: 'email', autocomplete: 'username', placeholder: 'correo@familia.com' });
+  const nombre = h('input', { type: 'text', autocomplete: 'username', autocapitalize: 'words', spellcheck: 'false', maxlength: 40, placeholder: 'Tu nombre' });
   const pass = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Tu contraseña' });
-  const emailField = h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Correo'), email);
+  const emailField = h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Nombre'), nombre);
   const passField = h('label', { class: 'field' }, h('span', { class: 'field__label' }, 'Contraseña'), pass);
   const error = h('p', { class: 'gate__error' });
   const entrar = h('button', { class: 'btn btn--primary btn--block', type: 'button' }, 'Entrar');
@@ -281,8 +288,8 @@ function renderLoginGate() {
 
   const paint = (list) => {
     const hasProfiles = list.length > 0;
-    const emailMode = userEmailMode || (!hasProfiles && !cargando);
-    sub.textContent = cargando && !hasProfiles ? ' ' : emailMode ? 'Entra con tu correo y contraseña.' : selected ? 'Hola, ' + selected.nombre + '. Escribe tu contraseña.' : '¿Quién eres?';
+    const emailMode = escribirNombre || (!hasProfiles && !cargando);
+    sub.textContent = cargando && !hasProfiles ? ' ' : emailMode ? 'Entra con tu nombre y contraseña.' : selected ? 'Hola, ' + selected.nombre + '. Escribe tu contraseña.' : '¿Quién eres?';
     listWrap.replaceChildren(
       ...(!emailMode
         ? list.map((p) =>
@@ -299,8 +306,7 @@ function renderLoginGate() {
                 },
               },
               avatar(p.nombre, 'lg'),
-              h('span', { class: 'who__name' }, p.nombre),
-              p.rol === 'admin' ? h('small', {}, 'Admin') : null
+              h('span', { class: 'who__name' }, p.nombre)
             )
           )
         : [])
@@ -313,27 +319,28 @@ function renderLoginGate() {
     entrar.style.display = !esperando && (emailMode || selected) ? '' : 'none';
     toggle.style.display = hasProfiles || esperando ? '' : 'none';
     toggle.style.visibility = esperando ? 'hidden' : '';
-    if (esperando) toggle.textContent = 'Entrar con correo';
-    toggle.textContent = userEmailMode ? '← Elegir mi nombre' : 'Entrar con correo';
+    if (esperando) toggle.textContent = 'Escribir mi nombre';
+    toggle.textContent = escribirNombre ? '← Elegir mi nombre' : 'Escribir mi nombre';
   };
   toggle.addEventListener('click', () => {
-    userEmailMode = !userEmailMode;
+    escribirNombre = !escribirNombre;
     selected = null;
     paint(cachedLoginList());
   });
 
   const entrarFn = async () => {
-    const mail = userEmailMode || !cachedLoginList().length ? email.value.trim() : selected && selected.email;
-    if (!mail) return;
+    const quien = escribirNombre || !cachedLoginList().length ? nombre.value.trim() : selected && selected.nombre;
+    if (!quien || !pass.value) return;
     entrar.disabled = true;
     error.textContent = '';
     try {
-      await login(mail, pass.value);
+      await login(quien, pass.value);
+      pass.value = '';
       toast('¡Bienvenido!', 'success');
       await checkProfile({ fromLogin: true });
       syncNow({ quiet: true });
     } catch (e) {
-      error.textContent = /invalid/i.test(e.message || '') ? 'Contraseña incorrecta' : e.message || 'No se pudo iniciar sesión';
+      error.textContent = e.message || 'No se pudo iniciar sesión';
     } finally {
       entrar.disabled = false;
     }
@@ -396,7 +403,13 @@ function renderNoAccess() {
 async function doLogout() {
   await logout();
   clearProfile();
-  renderLoginGate();
+  recargarLimpio();
+}
+
+// Recargar vacía también lo que quedaba en memoria.
+function recargarLimpio() {
+  history.replaceState(null, '', location.pathname);
+  location.reload();
 }
 
 function applyTheme() {
@@ -645,6 +658,18 @@ async function boot() {
   iniciarBarra();
   iniciarLente();
   iniciarToque();
+
+  // El servidor ya no reconoce este móvil (el administrador lo quitó o se cerró la sesión).
+  let revisando = false;
+  window.addEventListener('viaje:acceso', async () => {
+    if (revisando || gated) return;
+    revisando = true;
+    try {
+      await checkProfile();
+    } finally {
+      revisando = false;
+    }
+  });
 
   let authPendiente = false;
   window.addEventListener('viaje:auth', () => {

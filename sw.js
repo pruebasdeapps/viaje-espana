@@ -1,4 +1,4 @@
-const CACHE = 'viaje-v150';
+const CACHE = 'viaje-v151';
 const SHARE = 'viaje-share';
 
 const APP_SHELL = [
@@ -117,7 +117,9 @@ self.addEventListener('activate', (event) => {
 async function handleShare(request) {
   try {
     const form = await request.formData();
-    const files = form.getAll('archivos').filter((f) => f && typeof f === 'object' && 'size' in f);
+    // Cualquier web puede enviar un formulario aquí: solo se aceptan los tipos y tamaños de la app.
+    const vale = (f) => /^(application\/(pdf|vnd\.apple\.pkpass|octet-stream)|image\/(?!svg)[a-z0-9.+-]+)?$/i.test(f.type) && f.size > 0 && f.size <= 25 * 1024 * 1024;
+    const files = form.getAll('archivos').filter((f) => f && typeof f === 'object' && 'size' in f && vale(f)).slice(0, 20);
     const cache = await caches.open(SHARE);
     let n = 0;
     for (const f of files) {

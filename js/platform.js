@@ -19,7 +19,18 @@ function label(lugar) {
   return q(`${lugar.nombre || ''} ${lugar.direccion || ''} ${lugar.ciudad || ''} España`.trim());
 }
 
+// Solo se abren enlaces web, teléfono y correo: nunca «javascript:», «data:» ni similares.
+export function urlSegura(url) {
+  try {
+    const u = new URL(String(url).trim(), location.href);
+    return ['https:', 'http:', 'tel:', 'mailto:', 'blob:'].includes(u.protocol) ? u.href : '';
+  } catch (_) {
+    return '';
+  }
+}
+
 export function openExternal(url) {
+  url = urlSegura(url);
   if (!url) return;
   const a = document.createElement('a');
   a.href = url;
