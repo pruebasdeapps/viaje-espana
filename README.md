@@ -89,7 +89,8 @@ Todo lo decide el servidor; lo que oculta la app es solo comodidad.
   8 por persona y conexión y 30 por conexión cada 15 min, 40 por persona y hora; códigos, 5 cada 15 min y 20 al día.
 - Contraseñas nuevas de 10 caracteres o más. Para cambiar la propia hay que saber la actual, y se cierran las demás sesiones.
 - *Cerrar sesión* anula la sesión en el servidor y borra del móvil el viaje y los archivos. Si el administrador
-  revoca un móvil, la app también los borra al volver a conectarse (salvo que queden cambios sin subir).
+  revoca un móvil o cambia la contraseña de alguien, la app también los borra al volver a conectarse
+  (salvo que queden cambios sin subir).
 
 **Datos**
 - RLS en todas las tablas y permisos mínimos: la API no puede borrar filas ni tocar perfiles, móviles o códigos.

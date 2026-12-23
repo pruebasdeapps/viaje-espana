@@ -95,7 +95,7 @@ export async function ensureFreshSession() {
     pausar(PAUSA_OK);
     const correr = () =>
       refreshSession(session)
-        .catch((e) => {
+        .catch(async (e) => {
           const st = e && e.status;
           // Solo un token rechazado (400/401/403) obliga a volver a entrar.
           // Un 429 (demasiadas peticiones), un 5xx o un fallo de red no cierran la sesión: se reintenta más tarde.
@@ -104,6 +104,8 @@ export async function ensureFreshSession() {
             // Si otra pestaña ya renovó el token, no cerrar la sesión.
             if (actual && actual.refresh_token !== session.refresh_token) return;
             localStorage.removeItem('viaje.session');
+            // Sesión anulada por el servidor (contraseña cambiada, móvil perdido…): fuera también los datos.
+            if (/^(refresh_token_|session_|user_(not_found|banned))/.test(e.codigo || '')) await accesoRetirado();
             setStatus({ state: SYNC_ENABLED ? 'idle' : 'disabled', message: 'La sesión caducó. Vuelve a entrar.' });
             window.dispatchEvent(new CustomEvent('viaje:auth'));
           } else {
@@ -152,7 +154,9 @@ export async function login(usuario, password) {
   if (!res.ok || !data.access_token) throw new Error(data.error || 'No se pudo iniciar sesión');
   // En un móvil compartido, lo que guardó otra persona (sus notas, sus archivos) se borra antes de entrar.
   const antes = localStorage.getItem(KEY_DUENO);
-  if (antes && antes !== data.user.id) await borrarDatosLocales();
+  // Si no consta de quién eran (versión anterior), se borran solo si no hay nada sin subir.
+  const cola = pendientes();
+  if (antes ? antes !== data.user.id : cola && !cola.size) await borrarDatosLocales();
   localStorage.setItem(KEY_DUENO, data.user.id);
   saveSession(data);
   try { localStorage.removeItem('viaje.refreshPausa'); } catch (_) {}
@@ -236,6 +240,8 @@ async function refreshSession(session) {
   if (!res.ok) {
     const err = new Error('refresh failed');
     err.status = res.status;
+    const cuerpo = await res.json().catch(() => ({}));
+    err.codigo = String(cuerpo.error_code || cuerpo.code || '');
     throw err;
   }
   saveSession(await res.json());

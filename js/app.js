@@ -228,6 +228,7 @@ async function checkProfile({ fromLogin = false } = {}) {
   if (!SYNC_ENABLED || !currentUser()) return;
   const r = await loadMyProfile();
   if (r.status === 'caducada') {
+    await accesoRetirado();
     clearProfile();
     renderLoginGate();
     return;
