@@ -34,6 +34,7 @@ export function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [key, value] of Object.entries(props || {})) {
     if (value == null || value === false) continue;
+    if ((key === 'href' || key === 'src') && /^[\s\u0000-\u001f]*(javascript|vbscript|data:text)/i.test(String(value).replace(/[\t\n\r]/g, ''))) continue;
     if (key === 'class') el.className = value;
     else if (key === 'html') el.innerHTML = value;
     else if (key === 'dataset') Object.assign(el.dataset, value);

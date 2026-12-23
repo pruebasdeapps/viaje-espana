@@ -6,9 +6,10 @@
 //
 // Acciones (POST JSON { accion, ... }):
 //   listar                         → perfiles con su último acceso
-//   crear      { nombre, password, rol? }
+//   crear      { nombre, password }  → siempre como miembro
 //   contrasena { user_id, password }
 //   eliminar   { user_id }
+//   ocultar_correos                → correos internos de acceso al azar
 //   codigos                        → códigos de acceso de todos (solo admin)
 //   nuevo_codigo { user_id }       → genera (o regenera) el código de esa persona
 //   dispositivos                   → dispositivos autorizados de cada persona
@@ -37,7 +38,22 @@ function corsFor(req: Request, methods: string) {
 const jsonWith = (cors: Record<string, string>) => (obj: unknown, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MIN_PASSWORD = 8;
+
+// Contraseñas nuevas: 10 caracteres o más y nada evidente. Devuelve el motivo, o '' si vale.
+function claveDebil(p: string, nombre: string) {
+  if (p.length < 10 || new TextEncoder().encode(p).length > 72) return 'La contraseña debe tener entre 10 y 72 caracteres';
+  if (/^\d+$/.test(p)) return 'No uses solo números';
+  if (new Set(p.toLowerCase()).size < 5) return 'Usa caracteres más variados';
+  const n = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const q = p.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (n.length > 2 && q.includes(n)) return 'No pongas tu nombre en la contraseña';
+  if (/^(password|contrasena|qwerty|12345|abc123|brujula|viaje|espana)/.test(q)) return 'Esa contraseña es fácil de adivinar';
+  return '';
+}
+
+// Correo interno al azar: conocer el nombre de alguien no sirve para atacar su cuenta.
+const correoNuevo = () => `${crypto.randomUUID()}@${DOMINIO}`;
+const correoOculto = (e: string) => /^[0-9a-f]{8}-[0-9a-f-]{27}@/i.test(e ?? '');
 
 // Código legible de 8 caracteres sin letras confusas (0/O, 1/I/L)
 function newCode() {
@@ -47,89 +63,80 @@ function newCode() {
   return raw.slice(0, 4) + '-' + raw.slice(4);
 }
 
-async function sha256(text: string) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function slug(nombre: string) {
-  return nombre
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '.')
-    .replace(/^\.+|\.+$/g, '');
-}
-
 Deno.serve(async (req) => {
   const cors = corsFor(req, 'POST, OPTIONS');
-  const json = jsonWith(cors);
+  const json = jsonWith({ ...cors, 'Cache-Control': 'no-store' });
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
 
   try {
     const auth = req.headers.get('Authorization') ?? '';
-    const userClient = createClient(URL, ANON, { global: { headers: { Authorization: auth } } });
-    const { data: who, error: whoErr } = await userClient.auth.getUser();
+    const userClient = createClient(URL, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: auth, 'x-device-token': req.headers.get('x-device-token') ?? '' } } });
+    const { data: who, error: whoErr } = await userClient.auth.getUser(auth.replace(/^Bearer\s+/i, ''));
     if (whoErr || !who?.user) return json({ error: 'Sesión no válida' }, 401);
 
+    // La base de datos decide: administrador + sesión viva + móvil autorizado.
+    const { data: estado, error: eErr } = await userClient.rpc('estado_acceso');
+    if (eErr) throw eErr;
+    if (!estado?.dispositivo_ok) return json({ error: 'Este dispositivo no está autorizado' }, 403);
+    if (!estado?.es_admin) return json({ error: 'Solo el administrador puede gestionar perfiles' }, 403);
+
     const admin = createClient(URL, SERVICE, { auth: { persistSession: false } });
-    const { data: me } = await admin.from('profiles').select('rol').eq('user_id', who.user.id).maybeSingle();
-    if (!me || me.rol !== 'admin') return json({ error: 'Solo el administrador puede gestionar perfiles' }, 403);
-
-    // Si el admin ya tiene código, también se le exige estar en un dispositivo autorizado.
-    const { data: myCode } = await admin.from('access_codes').select('user_id').eq('user_id', who.user.id).maybeSingle();
-    if (myCode) {
-      const th = await sha256(req.headers.get('x-device-token') ?? '');
-      const { data: dev } = await admin.from('devices').select('id').eq('user_id', who.user.id).eq('token_hash', th).maybeSingle();
-      if (!dev) return json({ error: 'Este dispositivo no está autorizado' }, 403);
-    }
-
     const body = await req.json().catch(() => ({}));
     const accion = body?.accion;
 
     if (accion === 'listar') {
-      const { data: perfiles, error } = await admin.from('profiles').select('*').order('created_at');
+      const { data: perfiles, error } = await admin.from('profiles').select('user_id,nombre,rol,email,created_at').order('created_at');
       if (error) throw error;
       const { data: users } = await admin.auth.admin.listUsers({ perPage: 200 });
       const last = new Map((users?.users ?? []).map((u) => [u.id, u.last_sign_in_at]));
-      return json({ perfiles: (perfiles ?? []).map((p) => ({ ...p, ultimo_acceso: last.get(p.user_id) ?? null })) });
+      return json({
+        perfiles: (perfiles ?? []).map(({ email, ...p }) => ({ ...p, ultimo_acceso: last.get(p.user_id) ?? null })),
+        correos_visibles: (perfiles ?? []).filter((p) => !correoOculto(p.email)).length,
+      });
     }
 
     if (accion === 'crear') {
       const nombre = String(body.nombre ?? '').trim();
       const password = String(body.password ?? '');
-      const rol = body.rol === 'admin' ? 'admin' : 'miembro';
+      const rol = 'miembro'; // no se crean más administradores desde la app
       if (!nombre || nombre.length > 40) return json({ error: 'El nombre es obligatorio (máximo 40 caracteres)' }, 400);
-      if (password.length < MIN_PASSWORD || password.length > 72) return json({ error: `La contraseña debe tener entre ${MIN_PASSWORD} y 72 caracteres` }, 400);
-      const { data: dup } = await admin.from('profiles').select('user_id').ilike('nombre', nombre).maybeSingle();
+      const mal = claveDebil(password, nombre);
+      if (mal) return json({ error: mal }, 400);
+      const { data: dup } = await admin.from('profiles').select('user_id').ilike('nombre', nombre.replace(/[\\%_]/g, '\\$&')).maybeSingle();
       if (dup) return json({ error: 'Ya existe un perfil con ese nombre' }, 409);
 
-      const email = `${slug(nombre) || 'persona'}@${DOMINIO}`;
+      const email = correoNuevo();
       const { data: created, error: cErr } = await admin.auth.admin.createUser({
         email,
         password,
         email_confirm: true,
         user_metadata: { nombre },
       });
-      if (cErr || !created?.user) return json({ error: cErr?.message ?? 'No se pudo crear la cuenta' }, 400);
+      if (cErr || !created?.user) return json({ error: 'No se pudo crear la cuenta. Prueba con otra contraseña.' }, 400);
 
       const { error: pErr } = await admin.from('profiles').insert({ user_id: created.user.id, nombre, rol, email });
       if (pErr) {
         await admin.auth.admin.deleteUser(created.user.id);
-        return json({ error: pErr.message }, 400);
+        return json({ error: 'No se pudo crear el perfil' }, 400);
       }
       const code = newCode();
       await admin.from('access_codes').upsert({ user_id: created.user.id, code, updated_at: new Date().toISOString() });
-      return json({ ok: true, codigo: code, perfil: { user_id: created.user.id, nombre, rol, email } });
+      return json({ ok: true, codigo: code, perfil: { user_id: created.user.id, nombre, rol } });
     }
 
     if (accion === 'contrasena') {
       const password = String(body.password ?? '');
-      if (password.length < MIN_PASSWORD || password.length > 72) return json({ error: `La contraseña debe tener entre ${MIN_PASSWORD} y 72 caracteres` }, 400);
-      if (!UUID.test(String(body.user_id ?? ''))) return json({ error: 'Usuario no válido' }, 400);
-      const { error } = await admin.auth.admin.updateUserById(String(body.user_id), { password });
-      if (error) return json({ error: error.message }, 400);
+      const id = String(body.user_id ?? '');
+      if (!UUID.test(id)) return json({ error: 'Usuario no válido' }, 400);
+      const { data: p } = await admin.from('profiles').select('nombre').eq('user_id', id).maybeSingle();
+      if (!p) return json({ error: 'Ese perfil no existe' }, 404);
+      const mal = claveDebil(password, p.nombre);
+      if (mal) return json({ error: mal }, 400);
+      const { error } = await admin.auth.admin.updateUserById(id, { password });
+      if (error) return json({ error: 'No se pudo cambiar la contraseña. Prueba con otra.' }, 400);
+      // Quien tuviera la contraseña anterior queda fuera. El administrador no se cierra a sí mismo.
+      if (id !== who.user.id) await admin.rpc('cerrar_sesiones', { p_user: id });
       return json({ ok: true });
     }
 
@@ -138,8 +145,27 @@ Deno.serve(async (req) => {
       if (!UUID.test(id)) return json({ error: 'Usuario no válido' }, 400);
       if (id === who.user.id) return json({ error: 'No puedes eliminar tu propio perfil' }, 400);
       const { error } = await admin.auth.admin.deleteUser(id);
-      if (error) return json({ error: error.message }, 400);
+      if (error) return json({ error: 'No se pudo completar la operación' }, 400);
       return json({ ok: true });
+    }
+
+    // Cambia los correos internos de acceso por otros imposibles de adivinar. Nadie los usa: se entra con el nombre.
+    if (accion === 'ocultar_correos') {
+      const { data: perfiles, error } = await admin.from('profiles').select('user_id,email');
+      if (error) throw error;
+      let n = 0;
+      for (const p of (perfiles ?? []).filter((x) => !correoOculto(x.email))) {
+        const email = correoNuevo();
+        const { error: uErr } = await admin.auth.admin.updateUserById(p.user_id, { email, email_confirm: true });
+        if (uErr) throw uErr;
+        const { error: pErr } = await admin.from('profiles').update({ email }).eq('user_id', p.user_id);
+        if (pErr) {
+          await admin.auth.admin.updateUserById(p.user_id, { email: p.email, email_confirm: true }); // sin esto no podría entrar
+          throw pErr;
+        }
+        n++;
+      }
+      return json({ ok: true, cambiados: n });
     }
 
     if (accion === 'codigos') {
@@ -154,7 +180,7 @@ Deno.serve(async (req) => {
       if (!UUID.test(id)) return json({ error: 'Usuario no válido' }, 400);
       const code = newCode();
       const { error } = await admin.from('access_codes').upsert({ user_id: id, code, updated_at: new Date().toISOString() });
-      if (error) return json({ error: error.message }, 400);
+      if (error) return json({ error: 'No se pudo completar la operación' }, 400);
       // Un código nuevo invalida los dispositivos anteriores de esa persona (salvo el del propio admin actual)
       if (body.revocar !== false && id !== who.user.id) await admin.from('devices').delete().eq('user_id', id);
       return json({ ok: true, codigo: code });
@@ -166,9 +192,9 @@ Deno.serve(async (req) => {
     }
 
     if (accion === 'revocar_dispositivo') {
-      if (!/^\d{1,12}$/.test(String(body.id ?? '')) && !UUID.test(String(body.id ?? ''))) return json({ error: 'Dispositivo no válido' }, 400);
+      if (!UUID.test(String(body.id ?? ''))) return json({ error: 'Dispositivo no válido' }, 400);
       const { error } = await admin.from('devices').delete().eq('id', String(body.id ?? ''));
-      if (error) return json({ error: error.message }, 400);
+      if (error) return json({ error: 'No se pudo completar la operación' }, 400);
       return json({ ok: true });
     }
 

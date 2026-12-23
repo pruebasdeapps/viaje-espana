@@ -51,8 +51,10 @@ export async function signedUrl(bucket, path, expiresIn = 300) {
 
 export async function downloadFile(bucket, path) {
   await ensureFreshSession();
-  const res = await fetch(`${base()}/storage/v1/object/authenticated/${bucket}/${path}`, {
+  const res = await fetch(`${base()}/storage/v1/object/authenticated/${bucket}/${path}?u=${crypto.randomUUID()}`, {
+    // «u» hace única cada descarga: la CDN no puede servir una copia sin volver a comprobar el permiso.
     headers: headers(),
+    cache: 'no-store',
   });
   if (!res.ok) {
     // 400/404: el archivo no llegó a subirse al servidor (o se borró).

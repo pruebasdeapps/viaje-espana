@@ -3,7 +3,7 @@ import { list as storeList } from '../store.js';
 import { currentUser } from '../sync.js';
 import { SYNC_ENABLED } from '../config.js';
 import { section, row, list } from './common.js';
-import { isAdmin } from '../profiles.js';
+import { isAdmin, myProfile } from '../profiles.js';
 import { misDocumentos, detalle } from './cartera.js';
 import { abrirCheckins, checkinsPendientes } from '../checkin.js';
 
@@ -74,7 +74,7 @@ export function render() {
       admin ? 'Cuenta y ayuda' : 'Mi perfil',
       list(
         row({ iconName: admin ? 'ajustes' : 'persona', iconColor: admin ? 'gray' : 'olive', title: admin ? 'Configuración' : 'Mi perfil', sub: admin ? 'Viaje, familia y sincronización' : 'Contraseña, tema y cerrar sesión', chevron: true, onClick: go('ajustes') }),
-        admin ? row({ iconName: user ? 'persona' : 'candado', iconColor: user ? 'olive' : 'gray', title: user ? user.email || 'Sesión activa' : 'Iniciar sesión', sub: user ? 'Todo se sincroniza entre dispositivos' : SYNC_ENABLED ? 'Para compartir el viaje con la familia' : 'Solo en este dispositivo', chevron: true, onClick: go('ajustes') }) : null
+        admin ? row({ iconName: user ? 'persona' : 'candado', iconColor: user ? 'olive' : 'gray', title: user ? (myProfile() || {}).nombre || 'Sesión activa' : 'Iniciar sesión', sub: user ? 'Todo se sincroniza entre dispositivos' : SYNC_ENABLED ? 'Para compartir el viaje con la familia' : 'Solo en este dispositivo', chevron: true, onClick: go('ajustes') }) : null
       )
     )
   );

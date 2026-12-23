@@ -1,6 +1,6 @@
 // Perfiles de la familia: quién soy, quién es admin y gestión de cuentas.
 import { CONFIG, SYNC_ENABLED } from './config.js';
-import { ensureFreshSession, currentUser } from './sync.js';
+import { ensureFreshSession, currentUser, saveSession } from './sync.js';
 import { get as getSetting, setMany } from './settings.js';
 import { deviceToken, deviceName } from './device.js';
 
@@ -65,13 +65,13 @@ export function myProfile() {
 export function isAdmin() {
   if (verComo()) return false;
   const p = myProfile();
-  // Sin sistema de perfiles en el servidor, todos tienen las opciones de siempre.
-  if (mode !== 'ready') return true;
+  if (!SYNC_ENABLED) return true; // modo solo local
   return !!p && p.rol === 'admin';
 }
 
 export function cachedLoginList() {
-  return read(KEY_LIST) || [];
+  // Solo nombres (las versiones anteriores guardaban también el correo y el rol).
+  return (read(KEY_LIST) || []).map((x) => ({ nombre: x.nombre }));
 }
 
 function applyProfileToSettings(p, list) {
@@ -123,7 +123,7 @@ async function pedirLista() {
       return cachedLoginList();
     }
     mode = 'ready';
-    const list = Array.isArray(body) ? body : [];
+    const list = (Array.isArray(body) ? body : []).map((x) => ({ nombre: x.nombre }));
     write(KEY_LIST, list);
     return list;
   } catch (_) {
@@ -131,7 +131,7 @@ async function pedirLista() {
   }
 }
 
-// Carga mi perfil tras iniciar sesión. Devuelve { status: 'ok'|'none'|'legacy'|'offline', profile, hasAdmin }
+// Carga mi perfil tras iniciar sesión. Devuelve { status: 'ok'|'code'|'caducada'|'none'|'legacy'|'offline', profile }
 export async function loadMyProfile() {
   const u = currentUser();
   if (!SYNC_ENABLED || !u) return { status: 'legacy', profile: null };
@@ -144,8 +144,15 @@ export async function loadMyProfile() {
     let estado = null;
     const er = await fetch(base() + '/rest/v1/rpc/estado_acceso', { method: 'POST', headers: await headers(), body: '{}' });
     if (er.ok) estado = await er.json().catch(() => null);
+    // La sesión se cerró desde otro sitio (p. ej. al cambiar la contraseña): hay que volver a entrar.
+    if (estado && estado.sesion_viva === false) {
+      localStorage.removeItem('viaje.session');
+      return { status: 'caducada', profile: null };
+    }
+    // Móvil que ya se usaba antes de que el código fuera obligatorio: se autoriza solo, una vez.
+    if (estado && estado.registrar) await llamarAcceso({ accion: 'registrar', device_token: deviceToken(), nombre_dispositivo: deviceName() }).catch(() => {});
     if (estado && estado.tiene_perfil && estado.requiere_codigo && !estado.dispositivo_ok) {
-      return { status: 'code', profile: null, hasAdmin: true };
+      return { status: 'code', profile: null };
     }
     const res = await fetch(base() + '/rest/v1/profiles?select=*&user_id=eq.' + encodeURIComponent(uid), { headers: await headers() });
     const body = await res.json().catch(() => null);
@@ -160,7 +167,7 @@ export async function loadMyProfile() {
     write(KEY_ME, p);
     applyProfileToSettings(p, list);
     emit();
-    return { status: p ? 'ok' : 'none', profile: p, hasAdmin: list.some((x) => x.rol === 'admin') };
+    return { status: p ? 'ok' : 'none', profile: p };
   } catch (_) {
     const p = myProfile();
     if (p) mode = 'ready';
@@ -188,31 +195,23 @@ export async function adminCall(accion, payload = {}) {
   return body;
 }
 
-// Cada persona puede cambiar su propia contraseña.
-export async function changeMyPassword(password) {
-  if (!password || password.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres');
-  const res = await fetch(base() + '/auth/v1/user', {
-    method: 'PUT',
-    headers: await headers(),
-    body: JSON.stringify({ password }),
-  });
+async function llamarAcceso(datos) {
+  const res = await fetch(base() + '/functions/v1/acceso', { method: 'POST', headers: await headers(), body: JSON.stringify(datos) });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.msg || body.error_description || 'No se pudo cambiar la contraseña');
+  if (!res.ok) throw new Error(body.error || 'No se pudo conectar con el servidor');
+  return body;
+}
+
+// Cada persona puede cambiar su propia contraseña (sabiendo la actual). Cierra sus otras sesiones.
+export async function changeMyPassword(actual, nueva) {
+  const r = await llamarAcceso({ accion: 'contrasena', actual, nueva });
+  if (r.sesion) saveSession(r.sesion);
   return true;
 }
 
 // Autoriza este dispositivo con el código personal que da el admin.
 export async function verifyAccessCode(codigo) {
-  const res = await fetch(base() + '/functions/v1/acceso', {
-    method: 'POST',
-    headers: await headers(),
-    body: JSON.stringify({ codigo, device_token: deviceToken(), nombre_dispositivo: deviceName() }),
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    if (res.status === 404 && !body.error) throw new Error('Falta desplegar la función «acceso» en Supabase');
-    throw new Error(body.error || 'No se pudo comprobar el código');
-  }
+  await llamarAcceso({ codigo, device_token: deviceToken(), nombre_dispositivo: deviceName() });
   return true;
 }
 

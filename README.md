@@ -41,7 +41,7 @@ La búsqueda (lupa de la barra superior) cubre itinerario, lugares, gastos, rese
 │  ├─ weather.js           # Tiempo con Open-Meteo
 │  ├─ split.js, fx.js      # Reparto de gastos y tipo de cambio
 │  └─ modules/             # Una pantalla por archivo
-├─ supabase/               # SQL, migraciones y funciones (acceso, admin-usuarios, tipo-cambio)
+├─ supabase/               # SQL, migraciones y funciones (entrar, acceso, admin-usuarios, tipo-cambio)
 ├─ tests/                  # Pruebas con Node
 └─ vendor/                 # Librerías incluidas (sin CDN)
 ```
@@ -54,49 +54,66 @@ Los módulos ES y el Service Worker necesitan un servidor (no abrir el archivo d
 python3 -m http.server 8123
 ```
 
-Abre `http://localhost:8123`. Pruebas: `node tests/split.test.mjs` y `node tests/wx.test.mjs`.
+Abre `http://localhost:8123`. Pruebas: `node tests/split.test.mjs`, `node tests/wx.test.mjs` y `node tests/seguridad.test.mjs`.
 
 ## Puesta en marcha en Supabase (una sola vez)
 
-1. **SQL:** en *SQL Editor* ejecuta `supabase/setup_completo.sql`
-   (tablas, perfiles, códigos de acceso, dispositivos y permisos solo para miembros).
+1. **SQL:** en *SQL Editor* ejecuta `supabase/setup_completo.sql` y sigue su cabecera para crear
+   al administrador (la última orden devuelve su código de acceso).
 2. **Funciones** (CLI de Supabase, desde la carpeta del proyecto):
    ```bash
    supabase login
    supabase link --project-ref <ref-del-proyecto>
-   supabase functions deploy admin-usuarios
+   supabase functions deploy entrar --no-verify-jwt
    supabase functions deploy acceso
+   supabase functions deploy admin-usuarios
    supabase functions deploy tipo-cambio --no-verify-jwt
    ```
-3. Pega la URL del proyecto y la clave `anon public` en `js/config.js`.
+3. Pon la URL del proyecto y la clave publicable en `js/config.js`, y la dirección de la app en
+   `js/theme-boot.js` y en `ORIGENES` de las funciones.
 4. **Auth → Sign In / Providers → Email:** desactiva *Allow new users to sign up*.
-5. Entra con la cuenta de administrador y, en **Configuración → Familia y accesos**:
-   genera tu código de acceso, autoriza tu móvil y crea los perfiles de la familia
-   (el código de cada uno solo lo ve el administrador).
-6. Cada persona: toca su nombre → contraseña → la primera vez en cada móvil, su código.
+5. Cada persona entra con su nombre, su contraseña y, la primera vez en cada móvil, su código.
 
 Sin configurar Supabase la app funciona igual en modo **solo local**.
 
-### Seguridad
+## Seguridad
 
-- **Acceso:** solo entran los perfiles creados por el administrador (registro público desactivado).
-  Contraseñas de 8 caracteres o más, guardadas con hash por Supabase Auth. Cada móvil debe
-  autorizarse con un código personal; 5 fallos → bloqueo de 15 minutos; el administrador puede revocar móviles.
-- **Base de datos:** RLS activo en todas las tablas y en el bucket privado `entradas`
-  (archivos de hasta 25 MB, enlaces firmados de 5 minutos). `access_codes` y `access_attempts`
-  no tienen políticas: solo las funciones del servidor las leen.
-- **Claves:** el navegador solo tiene la clave pública (`sb_publishable_…`). La de servicio vive en Supabase.
-  No hay secretos en el repositorio ni en su historial; `.gitignore` excluye `.env*`, `*.key` y `*.local.js`.
-- **Servidor:** las funciones validan y limitan lo que reciben, aceptan peticiones solo desde la app
-  (CORS restringido a producción, sus vistas previas y localhost; más orígenes con el secreto
-  `ORIGENES_PERMITIDOS`) y no devuelven detalles internos en los errores.
-- **Navegador:** CSP estricta sin scripts en línea, HTTPS forzado (HSTS), anti-iframe, `nosniff`,
-  política de referrer y de recursos entre orígenes en `vercel.json`. Si se añade un servicio
-  externo, hay que permitir su dominio en `connect-src`. No se usan cookies, así que no aplica CSRF.
-- **Dependencias:** librerías incluidas en `vendor/` (pdf.js 4.10, jsPDF 4.2, fflate, bwip-js).
-  Al actualizarlas, comprobar sus avisos de seguridad.
-- **Pendiente en el panel de Supabase:** activar *Leaked password protection* (Auth → Providers → Email)
-  y, si alguna vez se usó, revocar la clave de DeepSeek.
+El repositorio y la web son públicos: **nada de lo que protege los datos depende de que el código sea secreto**.
+Todo lo decide el servidor; lo que oculta la app es solo comodidad.
+
+**Entrar**
+- Hacen falta tres cosas: contraseña, móvil autorizado (con el código personal) y sesión viva en el servidor.
+  Vale para todos, también para el administrador (`private.acceso_ok()`). Con la contraseña sola no se ve nada.
+- Se entra por nombre con la función `entrar`: el navegador no recibe correos ni sabe quién es el administrador.
+- Intentos limitados y contados antes de comprobar (sirve también contra peticiones en paralelo):
+  8 por persona y conexión y 30 por conexión cada 15 min, 40 por persona y hora; códigos, 5 cada 15 min y 20 al día.
+- Contraseñas nuevas de 10 caracteres o más. Para cambiar la propia hay que saber la actual, y se cierran las demás sesiones.
+- *Cerrar sesión* anula la sesión en el servidor y borra del móvil el viaje y los archivos. Si el administrador
+  revoca un móvil, la app también los borra al volver a conectarse (salvo que queden cambios sin subir).
+
+**Datos**
+- RLS en todas las tablas y permisos mínimos: la API no puede borrar filas ni tocar perfiles, móviles o códigos.
+  Lo que se cree en el futuro nace cerrado.
+- El servidor impone colecciones conocidas, 64 KB por registro, dueño real y fecha no futura. Las reservas y hoteles solo
+  los cambia el administrador; los demás solo marcan su check-in. Notas: solo su dueño. Presupuestos: su dueño,
+  la persona a la que pertenecen y el administrador.
+- `private.historial` guarda 180 días cómo estaba cada registro antes de cada cambio, para poder recuperarlo.
+- Archivos: almacén privado, 25 MB, solo PDF, pases e imágenes; los borra quien los subió o el administrador.
+
+**Navegador**
+- CSP estricta sin scripts en línea (en `vercel.json` y repetida en `index.html`), HSTS, anti-iframe, `nosniff`.
+- Fuera de su dirección oficial (p. ej. GitHub Pages) la app no arranca: redirige a la buena.
+- Solo se abren enlaces `https`, `http`, `tel` y `mailto`.
+
+**Límites conocidos**
+- Cualquier miembro autorizado puede leer todos los *gastos* por la API, aunque la app solo le enseñe los suyos:
+  los saldos se calculan en cada móvil y necesitan todos los importes.
+- Quien tenga un móvil autorizado **desbloqueado** ve lo mismo que su dueño. Remedio: revocarlo en
+  *Configuración → Familia y accesos → Móviles autorizados*.
+- Los nombres de pila de la familia aparecen en el código y en la pantalla de entrada.
+
+**Comprobarlo:** `node tests/seguridad.test.mjs`. El 23/12/2026 se buscaron claves en todo el historial y en todas las
+ramas: no apareció ninguna.
 
 ## Tiempo
 
